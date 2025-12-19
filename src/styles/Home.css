@@ -1,0 +1,73 @@
+.home-container {
+  padding-top: 60px;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px;
+  background-color: #f8f9fa;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+  border-radius: 8px;
+}
+
+.welcome-section {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 20px 40px;
+  padding: 20px;
+  background-color: #fff;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+  border-radius: 8px;
+}
+
+.welcome-section h3 {
+  font-weight: 900;
+}
+
+.welcome-section h5 {
+  color: green;
+}
+
+.recent-payments-title {
+  margin-left: 40px;
+  margin-bottom: 20px;
+  font-weight: bold;
+}
+
+
+.payment-list {
+  margin-left: 40px;
+  margin-bottom: 40px;
+}
+
+.user-not-found {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  height: 100vh;
+  background-color: #f8f9fa;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+  border-radius: 8px;
+}
+
+.user-not-found h1 {
+  margin-bottom: 40px;
+}
+
+.user-not-found .btn {
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+.graph-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 20px 0;
+}
+
+.bar-chart, .line-chart {
+  width: 100%;
+  max-width: 800px;
+  margin: 20px 0;
+}

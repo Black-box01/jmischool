@@ -1,0 +1,713 @@
+import React, { useState, useEffect } from "react";
+import 'bootstrap/dist/css/bootstrap.min.css';
+import "../styles/ResultCardComponent.css";
+import logo from '../assets/logo.jpg';
+import { useLocation } from "react-router-dom";
+import { supabase } from "../supabaseClient";
+import approved from '../assets/approved.png';
+import { useNavigate } from 'react-router-dom';
+import { ToastContainer, toast } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
+
+interface Settings {
+  id: number;
+  key: string;
+  session: string;
+  nextTermBegins: string;
+  term: string;
+  nextTermFees: number;
+  schoolOpened: number;
+}
+
+interface classList {
+  id: number;
+  key: string;
+  studentName: string;
+  studentClass: string;
+  studentId: number;
+  overall1st: overall;
+  overall2nd: overall[];
+  overall3rd: overall[];
+  term1Subjects: SubjectResult[];
+  term2Subjects: SubjectResult[];
+  term3Subjects: SubjectResult[];
+  token: string;
+  uploadResult: boolean;
+}
+
+interface SubjectResult {
+  test?: string;
+  project?: string;
+  examination?: string;
+  note?: string;
+  homework?: string;
+  ca1?: string;
+  exam?: string;
+  cbt?: string;
+  grade?: string;
+  total?: number;
+  remark?: string;
+  subjectName: string;
+}
+
+interface overall {
+  overallGrade: string;
+  overallTotal: number;
+  overallRemark: string;
+}
+
+const ResultCardComponent: React.FC = () => {
+  const location = useLocation();
+  const { studentData, passport, selectedTerm } = location.state || {};
+  const [settings, setSettings] = useState<Settings[]>([]);
+  const setting = settings[0];
+  const [studentList, setStudentList] = useState<classList[]>([]);
+  const [payments, setPayments] = useState<any[]>([]);
+  const [classBal, setClassBal] = useState<any[]>([]);
+  const navigate = useNavigate();
+
+  const getOverallScore = () => {
+    if (selectedTerm === "1st term") return studentData?.overall1st;
+    if (selectedTerm === "2nd term") return studentData?.overall2nd;
+    if (selectedTerm === "3rd term") return studentData?.overall3rd;
+    return null; // Default if no valid term is found
+  };
+
+  const overallScore = getOverallScore(); // Get the relevant overall score
+
+  const resultScore = (): SubjectResult[] | null => {
+    if (selectedTerm === "1st term") return studentData?.term1Subjects;
+    if (selectedTerm === "2nd term") return studentData?.term2Subjects;
+    if (selectedTerm === "3rd term") return studentData?.term3Subjects;
+    return null; // Default if no valid term is found
+  };
+
+  const termResult = resultScore()?.filter(
+    (result) =>
+      !(result.ca1 === null || result.ca1 === "") ||
+      !(result.note === null || result.note === "0") ||
+      !(result.homework === null || result.homework === "0") ||
+      !(result.exam === null || result.exam === "") ||
+      !(result.cbt === null || result.cbt === "0") // Include CBT field
+  );
+
+  const uploadResult = studentData?.uploadResult;
+
+  // Function to fetch the settings table
+  const fetchSettingsTable = async () => {
+    try {
+      // Query the 'settings' table
+      const { data, error } = await supabase.from('jmis_settings').select('*');
+
+      // Handle errors if any occur
+      if (error) {
+        throw error;
+      }
+
+      // Update state with the fetched data
+      setSettings(data);
+    } catch (err) {
+      console.error('Error fetching settings table');
+    }
+  };
+
+  // Fetch list of students in the same class
+  const classStudentsList = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('jmis_result')
+        .select('*')
+        .eq('studentClass', studentData?.studentClass);
+      if (error) throw error;
+      setStudentList(data); // Update state with the fetched data
+    } catch (err) {
+      console.error('Error fetching class student list');
+    }
+  };
+
+  const classFee = async () => {
+    try {
+      const { data: classFeesData, error: classFeesError } = await supabase
+        .from('jmis_classfees')
+        .select('*');
+      if (classFeesError) throw classFeesError;
+      setClassBal(classFeesData); // Update state with the fetched data
+    } catch (err) {
+      console.error('Error fetching class student list');
+    }
+  };
+
+  useEffect(() => {
+    const fetchPaymentData = async () => {
+      const set = selectedTerm;
+      try {
+        const { data: paymentsData, error: paymentsError } = await supabase
+          .from('jmis_paymentsinfo')
+          .select('*')
+          .eq('name', studentData?.studentName)
+          .eq('currentterm', set);
+        if (paymentsError) throw paymentsError;
+        setPayments(paymentsData); // Update state with the fetched data
+      } catch (err) {
+        console.error('Error fetching payment data:', err);
+        // setPaymentsError(err);
+      }
+    };
+
+    if (studentData && setting) {
+      fetchPaymentData();
+    }
+  }, [studentData, setting, selectedTerm]);
+
+  useEffect(() => {
+    classFee();
+    // paymentData();
+    fetchSettingsTable();
+    classStudentsList();
+  }, [classFee, fetchSettingsTable, classStudentsList]);
+
+  const ff = studentData?.studentClass.toLowerCase();
+  const db = classBal[0]?.[ff] - payments[0]?.amountpaid;
+
+  // Function to determine class level group
+  const getClassLevelGroup = (classKey: string) => {
+    const lowerClassKey = classKey.toLowerCase();
+    if (lowerClassKey.includes("pre nursery") || lowerClassKey.includes("nursery") || lowerClassKey.includes("creche")) {
+      return "early-years";
+    } else if (lowerClassKey.includes("year 1") || lowerClassKey.includes("year 2") || lowerClassKey.includes("year 3") ||
+      lowerClassKey.includes("year 4") || lowerClassKey.includes("year 5") || lowerClassKey.includes("year 6")) {
+      return "primary";
+    } else if (lowerClassKey.includes("year 7") || lowerClassKey.includes("year 8") || lowerClassKey.includes("year 9")) {
+      return "secondary";
+    }
+    return "primary"; // default
+  };
+
+  const classLevelGroup = getClassLevelGroup(studentData?.studentClass || "");
+
+  // Updated getColorForGrade function to match the new grading system
+  const getColorForGrade = (grade: string) => {
+    if (classLevelGroup === "early-years") {
+      // For early years: A, B, C, D, E
+      if (grade === "A") return "good-grade";
+      if (grade === "B" || grade === "C") return "average-grade";
+      if (grade === "D" || grade === "E") return "low-grade";
+    } else {
+      // For primary and secondary: A+, A, B+, B, C+, C, D, E
+      if (grade === "A+" || grade === "A") return "good-grade";
+      if (grade === "B+" || grade === "B" || grade === "C+") return "average-grade";
+      if (grade === "C" || grade === "D" || grade === "E") return "low-grade";
+    }
+    return ""; // default
+  };
+
+  // Updated Score Range and Grade Meaning table to match the new grading system
+  const renderGradingTable = () => {
+    if (classLevelGroup === "early-years") {
+      return (
+        <table className="table table-bordered table-sm redesigned-table">
+          <thead className="table-light">
+            <tr>
+              <th>Score Range</th>
+              <th>Grade</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>90-100</td>
+              <td>A</td>
+              <td>Excellent</td>
+            </tr>
+            <tr>
+              <td>80-89</td>
+              <td>B</td>
+              <td>Very Good</td>
+            </tr>
+            <tr>
+              <td>70-79</td>
+              <td>C</td>
+              <td>Good</td>
+            </tr>
+            <tr>
+              <td>60-69</td>
+              <td>D</td>
+              <td>Satisfactory</td>
+            </tr>
+            <tr>
+              <td>0-59</td>
+              <td>E</td>
+              <td>Needs Improvement</td>
+            </tr>
+          </tbody>
+        </table>
+      );
+    } else {
+      return (
+        <table className="table table-bordered table-sm redesigned-table">
+          <thead className="table-light">
+            <tr>
+              <th>Score Range</th>
+              <th>Grade</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>96-100</td>
+              <td>A+</td>
+              <td>Excellent</td>
+            </tr>
+            <tr>
+              <td>86-95</td>
+              <td>A</td>
+              <td>Very Good</td>
+            </tr>
+            <tr>
+              <td>80-85</td>
+              <td>B+</td>
+              <td>Good</td>
+            </tr>
+            <tr>
+              <td>70-79</td>
+              <td>B</td>
+              <td>Satisfactory</td>
+            </tr>
+            <tr>
+              <td>66-69</td>
+              <td>C+</td>
+              <td>Fair</td>
+            </tr>
+            <tr>
+              <td>56-65</td>
+              <td>C</td>
+              <td>Average</td>
+            </tr>
+            <tr>
+              <td>46-55</td>
+              <td>D</td>
+              <td>Below Average</td>
+            </tr>
+            <tr>
+              <td>0-45</td>
+              <td>E</td>
+              <td>Poor</td>
+            </tr>
+          </tbody>
+        </table>
+      );
+    }
+  };
+
+  // Calculate the student's position in class
+  const calculatePosition = () => {
+    if (!studentList || !Array.isArray(studentList) || !studentData || !overallScore) return null;
+
+    // Extract overall totals and sort in descending order
+    const sortedStudents = studentList.slice().sort((a, b) => {
+      const totalA = a.overall1st?.overallTotal || 0; // Get the total for 1st term
+      const totalB = b.overall1st?.overallTotal || 0;
+      return totalB - totalA; // Sort descending
+    });
+
+    // Find the position of the current student
+    const studentPosition = sortedStudents.findIndex(
+      student => student.studentId === studentData.studentId
+    );
+
+    return studentPosition >= 0 ? `${studentPosition + 1}${getOrdinalSuffix(studentPosition + 1)}` : null;
+  };
+
+  const calculatePositionUsingSubjectScores = () => {
+    if (!studentList || !Array.isArray(studentList) || !studentData || !setting) return null;
+
+    // Determine which term's subjects to use based on the current term
+    const getSubjects = (student: classList): SubjectResult[] => {
+      const term = setting.term?.toLowerCase();
+      if (term === "1st term") return student.term1Subjects || [];
+      if (term === "2nd term") return student.term2Subjects || [];
+      if (term === "3rd term") return student.term3Subjects || [];
+      return [];
+    };
+
+    // Calculate total scores for each student using the correct fields
+    const studentsWithTotals = studentList.map((student) => {
+      const subjects = getSubjects(student);
+      // Sum the 'total' field of each subject
+      const totalScore = subjects.reduce((sum, subject) => sum + (typeof subject.total === "number" ? subject.total : 0), 0);
+      return { ...student, totalScore };
+    });
+
+    // Sort students by totalScore in descending order
+    const sortedStudents = studentsWithTotals.slice().sort((a, b) => b.totalScore - a.totalScore);
+
+    // Assign positions, accounting for ties
+    let currentPosition = 1;
+    let previousScore: number | null = null;
+    const studentsWithPositions = sortedStudents.map((student, index) => {
+      if (student.totalScore !== previousScore) {
+        currentPosition = index + 1;
+      }
+      previousScore = student.totalScore;
+      return { ...student, position: currentPosition };
+    });
+
+    // Find the position of the current student
+    const currentStudent = studentsWithPositions.find(
+      (student) => student.studentId === studentData.studentId
+    );
+
+    // Return the position (1-based index) with ordinal suffix
+    return currentStudent ? `${currentStudent.position}${getOrdinalSuffix(currentStudent.position)}` : null;
+  };
+
+  // Helper function to generate ordinal suffix (e.g., 1st, 2nd, 3rd)
+  const getOrdinalSuffix = (num: number) => {
+    const j = num % 10, k = num % 100;
+    if (j === 1 && k !== 11) return "st";
+    if (j === 2 && k !== 12) return "nd";
+    if (j === 3 && k !== 13) return "rd";
+    return "th";
+  };
+
+  // const positionInClass = calculatePosition(); // Unused variable
+
+  const getColorForScore = (score: number) => {
+    if (score >= 20) return "good-score"; // Blue for good scores
+    if (score >= 10) return "average-score"; // Orange for average scores
+    return "low-score"; // Red for low scores
+  };
+
+  // const getColorForCBT = (score: number) => {
+  //   if (score >= 15) return "good-score"; // Blue for good scores
+  //   if (score >= 10) return "average-score"; // Orange for average scores
+  //   return "low-score"; // Red for low scores
+  // };
+
+  const imgUrl = 'https://btnatydmfunhwgoeguus.supabase.co/storage/v1/object/public/passport//';
+
+  useEffect(() => {
+    const updateTokenCount = async () => {
+      if (studentData?.tokenCount !== undefined) {
+        const newTokenCount = studentData.tokenCount === 0 ? 0 : studentData.tokenCount - 1;
+        toast.warn('Token remains ' + newTokenCount + ' Usage');
+
+        // Update the token count in the database
+        const { error } = await supabase
+          .from('jmis_result')
+          .update({ tokenCount: newTokenCount })
+          .eq('id', studentData.id);
+
+        if (error) {
+          console.error('Error updating token count:', error);
+        }
+      }
+    };
+
+    updateTokenCount();
+  }, [studentData]);
+
+  if (studentData?.tokenCount <= 0) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', textAlign: 'center', height: '100vh', backgroundColor: '#f8f9fa', boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)' }}>
+        <h2 style={{ color: '#dc3545', marginBottom: '20px', textShadow: '2px 1px 4px rgba(0, 0, 0, 0.4)' }}>Token has been exhausted</h2>
+        <p style={{ marginBottom: '20px', textShadow: '0 4px 8px rgba(0, 0, 0, 0.1)' }}>Request for a new token to view the result.</p>
+        <button onClick={() => navigate('/')} className="btn btn-primary" style={{ textShadow: '0 4px 8px rgba(0, 0, 0, 0.1)' }}>Back to Home</button>
+      </div>
+    );
+  }
+
+  return (
+    uploadResult ? (
+      <div className="container-fluid" style={{ fontSize: '10px', lineHeight: '1.1' }}>
+        {/* Header Section */}
+        <header className="row row-cols-auto mb-3" style={{ justifyContent: 'center', alignItems: 'center' }}>
+          <div className="col-sm-2 text-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={typeof logo === 'string' ? logo : '/logo.jpg'}
+              alt="School Logo"
+              className="img-fluid"
+              style={{ width: '50px', height: '50px' }}
+            />
+          </div>
+          <div className="col-md-8 text-center school-info">
+            <h6 className="text-uppercase fw-bold text-primary">jeshurun montessori international school</h6>
+            {/* <p className="mb-1 text-danger text-uppercase"><strong>Motto: finis cricine pendet</strong></p> */}
+            <p className="mb-1"><strong>Address: </strong>No 11 Amadi Street, School Road, Oginigba Port Harcourt </p>
+            <p className="mb-0"><strong>Phone No: </strong>09138182203 | <strong>Email: </strong><a href="mailto:jeshurunmontessori@gmail.com">jeshurunmontessori@gmail.com</a></p>
+          </div>
+          <div className="col-md-2 text-end">
+            <img
+              src={imgUrl + passport?.passport}
+              alt=""
+              className="img-fluid rounded-circle border"
+              style={{ width: '50px', height: '50px' }}
+            />
+          </div>
+        </header>
+        <ToastContainer />
+        {/* Student Info Section */}
+        <section className="compact-section">
+          <table className="compact-table">
+            <tbody>
+              <tr>
+                <td>
+                  <strong>Session: </strong>{setting?.session}
+                </td>
+                <td>
+                  <strong>Term: </strong>{selectedTerm}
+                </td>
+                <td>
+                  <strong>Result Pin: </strong>{studentData?.token}
+                </td>
+                <td>
+                  <strong>Next Term Begins: </strong>{setting?.nextTermBegins}
+                </td>
+              </tr>
+              <tr>
+                <td style={{ color: 'green', lineHeight: '1.1' }}>
+                  {studentData?.studentName}
+                </td>
+                <td>
+                  <strong>Class: </strong>{studentData?.studentClass}
+                </td>
+                <td>
+                  <strong>No. of Students in Class: </strong>{studentList?.length}
+                </td>
+                <td>
+                  <strong>Position in Entire Class: </strong>{calculatePositionUsingSubjectScores()} Position
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <strong>Days School Opened: </strong>{setting?.schoolOpened}
+                </td>
+                <td>
+                  <strong>Days Present: </strong>{overallScore?.daysPresent}
+                </td>
+                <td>
+                  <strong>Days Absent: </strong>{overallScore?.daysAbsent}
+                </td>
+                <td style={{ color: 'green', fontWeight: 700 }}>
+                  <strong style={{ color: 'green', fontWeight: 700 }}>Total Score:</strong> {overallScore?.overallTotal},
+                  <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Grade: </strong>{overallScore?.overallGrade}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        {/* Academic Results & Other Sections */}
+        <section className="result-section">
+          <h3 className="title">Academic Results</h3>
+          <table className="result-table">
+            <thead>
+              <tr>
+                <th>Subject</th>
+                {classLevelGroup === "early-years" ? (
+                  <>
+                    <th>Test</th>
+                    <th>Project</th>
+                    <th>Examination</th>
+                    <th>Grade</th>
+                  </>
+                ) : (
+                  <>
+                    <th>Test (30)</th>
+                    <th>Project (10)</th>
+                    <th>Examination (60)</th>
+                    <th>Total (100)</th>
+                    <th>Grade</th>
+                  </>
+                )}
+                <th>Remarks</th>
+              </tr>
+            </thead>
+            <tbody>
+              {termResult && termResult.length > 0 ? (
+                termResult.map((result) => (
+                  <tr key={result.subjectName}>
+                    <td>{result.subjectName.slice(0, 24)}</td>
+                    <td className={getColorForScore(Number(result.test || result.note || result.ca1 || 0))}>
+                      {result.test || result.note || result.ca1 || "-"}
+                    </td>
+                    <td className={getColorForScore(Number(result.project || result.homework || 0))}>
+                      {result.project || result.homework || "-"}
+                    </td>
+                    <td className={getColorForScore(Number(result.examination || result.exam || 0))}>
+                      {result.examination || result.exam || "-"}
+                    </td>
+                    {classLevelGroup !== "early-years" && (
+                      <td className={getColorForScore(result.total || 0)}>
+                        {result.total || "-"}
+                      </td>
+                    )}
+                    <td className={getColorForGrade(result.grade || "")}>
+                      {result.grade || "-"}
+                    </td>
+                    <td>{result.remark || "-"}</td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={classLevelGroup === "early-years" ? 6 : 7} className="text-center">
+                    No results found
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </section>
+
+        {/* Affective Traits, Psychomotor Skills, and Key Information */}
+        <section className="traits-skills-section">
+          <div className="row">
+            {/* Affective Traits */}
+            <div className="col-sm-4 traits-card">
+              <h5 className="text-center section-title">Affective Domain</h5>
+              <table className="table table-bordered table-sm redesigned-table">
+                <thead className="table-light">
+                  <tr>
+                    <th>Trait</th>
+                    <th>Rating</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td>Punctuality</td><td>{overallScore?.punctuality || '-'}</td></tr>
+                  <tr><td>Neatness</td><td>{overallScore?.neatness || '-'}</td></tr>
+                  <tr><td>Honesty</td><td>{overallScore?.honesty || '-'}</td></tr>
+                  <tr><td>Co-operation</td><td>{overallScore?.coOperation || '-'}</td></tr>
+                  <tr><td>Leadership</td><td>{overallScore?.leadership || '-'}</td></tr>
+                  <tr><td>Helping Others</td><td>{overallScore?.helpingOthers || '-'}</td></tr>
+                  <tr><td>Emotional Stability</td><td>{overallScore?.emotionalStability || '-'}</td></tr>
+                  <tr><td>Health</td><td>{overallScore?.health || '-'}</td></tr>
+                  <tr><td>Attentiveness</td><td>{overallScore?.attentiveness || '-'}</td></tr>
+                  <tr><td>Attitude to School Work</td><td>{overallScore?.attitudeToSchoolWork || '-'}</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div className="col traits-card">
+              <div className="col-sm-12 ">
+                <h5 className="text-center section-title">Psychomotive Domain</h5>
+                <table className="table table-bordered table-sm redesigned-table">
+                  <thead className="table-light">
+                    <tr>
+                      <th>Trait</th>
+                      <th>Rating</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>Hand Writing</td><td>{overallScore?.handWriting || '-'}</td></tr>
+                    <tr><td>Verbal Frequency</td><td>{overallScore?.verbalFrequency || '-'}</td></tr>
+                    <tr><td>Games</td><td>{overallScore?.games || '-'}</td></tr>
+                    <tr><td>Handling Tools</td><td>{overallScore?.handlingTools || '-'}</td></tr>
+                    <tr><td>Drawing/Painting</td><td>{overallScore?.drawingPainting || '-'}</td></tr>
+                    <tr><td>Musical Skills</td><td>{overallScore?.musicalSkills || '-'}</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div className="col-sm-12">
+                {/* <h5 className="text-center section-title">Key and Meaning</h5> */}
+                <table className="table table-bordered table-sm redesigned-table">
+                  <thead className="table-light">
+                    <tr>
+                      <th>KEY</th>
+                      <th>MEANING</th>
+                    </tr>
+                  </thead>
+                  <tbody className="key-meaning">
+                    <tr>
+                      <td>5</td>
+                      <td>Maintains an excellent degree of observation</td>
+                    </tr>
+                    <tr>
+                      <td>4</td>
+                      <td>Maintains high level of observation trait</td>
+                    </tr>
+                    <tr>
+                      <td>3</td>
+                      <td>Acceptable level of observation trait</td>
+                    </tr>
+                    <tr>
+                      <td>2</td>
+                      <td>Shows minimal level of observation trait</td>
+                    </tr>
+                    <tr>
+                      <td>1</td>
+                      <td>Has no regard for observation trait</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            {/* Score Range and Grade Meaning in Table Format */}
+            <div className="col-sm-4 traits-card align">
+              <h5 className="text-center section-title">Score Range and Grade Meaning</h5>
+              {renderGradingTable()}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={typeof approved === 'string' ? approved : '/approved.png'} alt="approved" className="img-fluid" style={{ height: '90px', width: '120px' }} />
+            </div>
+          </div>
+        </section>
+        <section className='footer'>
+          <div>
+            <p><strong>Teacher's comment: </strong>{overallScore?.overallRemark}</p>
+            <p><strong>Principal's comment: </strong>{overallScore?.overallPricipalRemark}</p>
+          </div>
+          <div>
+            <p><strong>Debit Amount: </strong>{db ? `₦ ${db}` : '-'}</p>
+            <p><strong>Next Term School Fees: </strong>₦{setting?.nextTermFees}</p>
+          </div>
+        </section>
+      </div>
+    ) : (
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          height: '100vh',
+          backgroundColor: '#f0f2f5',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'center',
+            alignItems: 'center',
+            width: '60%',
+            padding: '40px',
+            backgroundColor: '#fff',
+            borderRadius: '10px',
+            boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)',
+            textAlign: 'center',
+          }}
+        >
+          <h1 style={{ marginBottom: '20px', color: '#333' }}>
+            Results not ready yet
+          </h1>
+          <p style={{ marginBottom: '40px', color: 'red' }}>
+            Communicate with school Administrator or check your login details
+          </p>
+          <button
+            onClick={() => {
+              navigate('/');
+            }}
+            className="btn btn-primary"
+            style={{
+              padding: '10px 20px',
+              fontSize: '16px',
+              borderRadius: '5px',
+              boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)',
+            }}
+          >
+            Back
+          </button>
+        </div>
+      </div>
+    )
+  )
+}
+export default ResultCardComponent;

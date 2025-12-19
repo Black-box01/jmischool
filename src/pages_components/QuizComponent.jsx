@@ -1,0 +1,532 @@
+import React, { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import 'bootstrap/dist/css/bootstrap.min.css';
+import { ToastContainer, toast } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
+import { supabase } from "../supabaseClient.js";
+import '../styles/QuizComponent.css';
+import logo from '../assets/logo.png';
+import { FaCheck, FaTrophy, FaEye, FaEyeSlash } from 'react-icons/fa';
+
+const schoolSubjects = {
+  creche: ["Basic Games", "Toy Arrangement", "Rhymes"],
+  pre: [
+    "Language Skills",
+    "Numeracy",
+    "Songs & Rhymes",
+    "Social Habit",
+    "Health Habit",
+    "Science",
+    "Spiritual Development",
+    "Everyday Practical life",
+    "Creative Arts",
+  ],
+  nursery1: [
+    "Language Skills",
+    "Numeracy",
+    "Social habits",
+    "Health habits",
+    "Science",
+    "Creative arts",
+    "Spiritual development",
+    "Computer studies",
+    "Songs & rhymes",
+    "Everyday practical life",
+  ],
+  nursery2: [
+    "Grammar",
+    "Numeracy",
+    "Social Habits",
+    "Health Habits",
+    "Science",
+    "Creative Arts",
+    "Spiritual Development",
+    "Computer Rtudies",
+    "Songs & rhymes",
+    "Everyday Practical life",
+    "Calligraphy",
+    "Comprehension",
+    "Phonics",
+  ],
+  year1: [
+    "Literacy",
+    "Numeracy",
+    "C.R.S",
+    "Basic Science & Tech.",
+    "Quantitative Reasoning",
+    "Geography",
+    "Computer Studies",
+    "Creative Arts",
+    "Verbal Reasoning",
+    "Handwriting",
+    "Music",
+    "P.H.E",
+    "Social Studies",
+    "Civic Education"
+  ],
+  year2: [
+    "Literacy",
+    "Numeracy",
+    "C.R.S",
+    "Basic Science & Tech.",
+    "Quantitative Reasoning",
+    "Geography",
+    "Computer Studies",
+    "Creative Arts",
+    "Verbal Reasoning",
+    "Handwriting",
+    "Music",
+    "P.H.E",
+    "Social Studies",
+    "Civic Education"
+  ],
+  year3: [
+    "Grammar",
+    "Numeracy",
+    "C.R.S",
+    "Basic Science & Tech.",
+    "Quantitative Reasoning",
+    "Geography",
+    "I.C.T",
+    "C.C.A",
+    "Verbal Reasoning",
+    "Handwriting",
+    "Music",
+    "P.H.E",
+    "Social Studies",
+    "Civic Education",
+    "History",
+    "Phonics",
+    "Comprehension",
+    "Composition",
+    "Literature",
+    "Spelling"
+  ],
+  year4: [
+    "Grammar",
+    "Numeracy",
+    "C.R.S",
+    "Basic Science & Tech.",
+    "Quantitative Reasoning",
+    "Geography",
+    "I.C.T",
+    "C.C.A",
+    "Verbal Reasoning",
+    "Handwriting",
+    "Music",
+    "P.H.E",
+    "Social Studies",
+    "Civic Education",
+    "History",
+    "Phonics",
+    "Comprehension",
+    "Composition",
+    "Literature",
+    "Spelling"
+  ],
+  year5: [
+    "Grammar",
+    "Numeracy",
+    "C.R.S",
+    "Basic Science & Tech.",
+    "Quantitative Reasoning",
+    "Geography",
+    "I.C.T",
+    "C.C.A",
+    "Verbal Reasoning",
+    "Handwriting",
+    "Music",
+    "P.H.E",
+    "Social Studies",
+    "Civic Education",
+    "History",
+    "Phonics",
+    "Comprehension",
+    "Composition",
+    "Literature",
+    "Spelling"
+  ],
+};
+
+const QuizComponent = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { name, newClass, currentTerm, newSex, subject, duration } = location.state;
+
+  const [questions, setQuestions] = useState([]);
+  const [currentQuestion, setCurrentQuestion] = useState(0);
+  const [showScore, setShowScore] = useState(false);
+  const [score, setScore] = useState(0);
+  const [timeLeft, setTimeLeft] = useState(duration * 60); // Convert duration from minutes to seconds
+  const [answers, setAnswers] = useState({}); // Store user answers
+  const [adminPassword, setAdminPassword] = useState(""); // State to store admin password
+  const [isLocked, setIsLocked] = useState(false); // State to manage lock screen visibility
+  const [passwordInput, setPasswordInput] = useState(""); // State to manage password input visibility
+  const [showPassword, setShowPassword] = useState(false); // State to manage password visibility
+  const [isSubmitted, setIsSubmitted] = useState(false); // State to manage submission status
+
+  useEffect(() => {
+    const fetchQuestions = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('jmis_cbtQuestions')
+          .select('questions')
+          .eq('subject', subject);
+        if (error) throw error;
+        // Use the first row if data exists, otherwise default to empty array
+        setQuestions(data && data.length > 0 ? data[0].questions || [] : []);
+      } catch (error) {
+        toast.error('Error fetching questions: ' + error.message);
+      }
+    };
+    fetchQuestions();
+  }, [subject]);
+
+  useEffect(() => {
+    const fetchAdminPassword = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('jmis_settings')
+          .select('cbtPassword');
+        if (error) throw error;
+        // Use the first row if data exists, otherwise default to empty string
+        setAdminPassword(data && data.length > 0 ? data[0].cbtPassword : "");
+      } catch (error) {
+        toast.error('Error fetching admin password: ' + error.message);
+      }
+    };
+    fetchAdminPassword();
+  }, []);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setTimeLeft((prevTime) => {
+        if (prevTime <= 1) {
+          clearInterval(timer);
+          setShowScore(true);
+          return 0;
+        }
+        return prevTime - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const handleBeforeUnload = (event) => {
+      const password = prompt("Enter admin password to continue the exam:");
+      if (password !== adminPassword) {
+        event.preventDefault();
+        event.returnValue = '';
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [adminPassword]);
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        setIsLocked(true);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, []);
+
+  const handleUnlock = () => {
+    if (passwordInput === adminPassword) {
+      setIsLocked(false);
+      setPasswordInput("");
+    } else {
+      toast.error("Incorrect admin password.");
+    }
+  };
+
+  const formatTime = (seconds) => {
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor(seconds / 60) % 60;
+    const secs = seconds % 60;
+    return `${hours < 10 ? '0' : ''}${hours}:${minutes < 10 ? '0' : ''}${minutes}:${secs < 10 ? '0' : ''}${secs}`;
+  };
+
+  const handleAnswerOptionClick = (index) => {
+    setAnswers({ ...answers, [currentQuestion]: index });
+    if (questions[currentQuestion].answerOptions[index].isCorrect) {
+      setScore(score + 1);
+    }
+  };
+
+  const handlePreviousQuestion = () => {
+    if (currentQuestion > 0) {
+      setCurrentQuestion(currentQuestion - 1);
+    }
+  };
+
+  const handleNextQuestion = () => {
+    if (currentQuestion < questions.length - 1) {
+      setCurrentQuestion(currentQuestion + 1);
+    }
+  };
+
+  const handleSubmitExam = async () => {
+    setShowScore(true);
+    await uploadResults();
+    setIsSubmitted(true);
+  };
+
+  const getCongratulationMessage = (percentage) => {
+    if (percentage >= 70) {
+      return <span style={{ color: 'green' }}>Excellent! You did a great job!</span>;
+    } else if (percentage >= 50) {
+      return <span style={{ color: 'orange' }}>Good job! Keep it up!</span>;
+    } else if (percentage >= 30) {
+      return <span style={{ color: 'red' }}>You passed! But there's room for improvement.</span>;
+    } else {
+      return <span style={{ color: 'red' }}>You didn't pass. Better luck next time!</span>;
+    }
+  };
+
+  const percentageScore = (score / questions.length) * 100;
+
+  const fetchStudentId = async (studentName, studentClass) => {
+    try {
+      const { data, error } = await supabase
+        .from("jmis_student")
+        .select("id")
+        .eq("name", studentName)
+        .eq("class", studentClass)
+        .single();
+
+      if (error) {
+        throw error;
+      }
+
+      return data?.id || null;
+    } catch (error) {
+      console.error("Error fetching student ID: ", error.message);
+      return null;
+    }
+  };
+
+  const uploadResults = async () => {
+    const studentId = await fetchStudentId(name, newClass);
+    if (!studentId) {
+      toast.error("Error: Unable to fetch student ID.");
+      return;
+    }
+
+    const termKey =
+      currentTerm === "1st Term"
+        ? "term1Subjects"
+        : currentTerm === "2nd Term"
+          ? "term2Subjects"
+          : "term3Subjects";
+
+    try {
+      const { data: existingResultData, error: fetchError } = await supabase
+        .from("jmis_result")
+        .select(termKey)
+        .eq("studentId", studentId)
+        .maybeSingle();
+
+      if (fetchError) {
+        throw fetchError;
+      }
+
+      let termSubjects = existingResultData ? existingResultData[termKey] || [] : [];
+
+      const subjectIndex = termSubjects.findIndex((item) => item.subjectName === subject);
+
+      if (subjectIndex !== -1) {
+        termSubjects[subjectIndex].cbt = score.toString(); // Convert score to string
+      } else {
+        termSubjects.push({
+          subjectName: subject,
+          note: "",
+          homework: "",
+          ca1: "",
+          exam: "",
+          cbt: score.toString(), // Convert score to string
+          remark: "",
+        });
+      }
+
+      const updatedResultData = {
+        studentId,
+        studentName: name,
+        studentClass: newClass.replace(/\s+/g, ''), // Remove spaces from class name
+        [termKey]: termSubjects,
+      };
+
+      const createResultData = {
+        studentId,
+        studentName: name,
+        studentClass: newClass.replace(/\s+/g, ''), // Remove spaces from class name
+        [termKey]: schoolSubjects[newClass.toLowerCase().replace(/\s+/g, '')].map((subj) => ({
+          subjectName: subj,
+          note: "",
+          homework: "",
+          ca1: "",
+          exam: "",
+          cbt: subj === subject ? score.toString() : "0", // Convert score to string
+          remark: "",
+        })),
+      };
+
+      try {
+        if (existingResultData) {
+          // Update record
+          const { data, error } = await supabase
+            .from("jmis_result")
+            .update(updatedResultData)
+            .eq("studentId", studentId);
+
+          if (error) {
+            throw error;
+          }
+
+          toast.success("Results updated successfully!");
+        } else {
+          // Create new record
+          const { data, error } = await supabase
+            .from("jmis_result")
+            .insert([createResultData]);
+
+          if (error) {
+            throw error;
+          }
+
+          toast.success("Results uploaded successfully!");
+        }
+      } catch (err) {
+        toast.error("Error uploading results: " + err.message);
+      }
+    } catch (err) {
+      toast.error("Error uploading results: " + err.message);
+    }
+  };
+
+  return (
+    <div className="container m-5 p-5">
+      <ToastContainer />
+      <nav className="navbar navbar-light bg-light cbtNavbar">
+        <div className="navbar-brand" style={{display: 'flex', gap: '20px', alignItems: 'center'}}>
+          <img src={logo} width="60" height="60" className="d-inline-block align-top" alt="" />
+          <p style={{marginBottom: '0px', fontWeight: '600', wordWrap: 'break-word', textWrap: 'balance'}} className='headingText'>Jeshurun Montessori International School</p>
+        </div>
+        <span className={`navbar-text ${timeLeft <= 600 ? 'text-danger' : 'text-primary'}`} style={{fontSize: '1rem', fontWeight: '700'}}>
+          {timeLeft === 0 ? 'TIME UP!' : `Time Left: ${formatTime(timeLeft)}`}
+        </span>
+      </nav>
+      <div className="quiz-info">
+        <div className="info-item"><strong>Subject:</strong> {subject}</div>
+        <div className="info-item"><strong>Class:</strong> {newClass}</div>
+        <div className="info-item"><strong>Term:</strong> {currentTerm}</div>
+        <div className="info-item"><strong>Gender:</strong> {newSex}</div>
+        <div className="info-item"><strong>Student Name:</strong> <span className='text-primary'>{name}</span></div>
+      </div>
+
+      {isLocked ? (
+        <div className="lock-screen">
+          <div className="lock-screen-content">
+            <h2>Exam Locked</h2>
+            <p>Please enter the admin password to continue the exam.</p>
+            <div style={{display: 'flex', gap: '10px', justifyContent: 'center', alignItems: 'center'}}>
+            <input
+              type={showPassword ? "text" : "password"}
+              value={passwordInput}
+              onChange={(e) => setPasswordInput(e.target.value)}
+              placeholder="Enter admin password"
+              className="form-control"
+            />
+            <button
+              onClick={() => setShowPassword(!showPassword)}
+              className="btn btn-secondary mt-2"
+            >
+              {showPassword ? <FaEyeSlash /> : <FaEye />}
+              </button>
+              </div>
+            <button onClick={handleUnlock} className="btn btn-primary mt-3">Unlock</button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="preview-section" style={{marginBottom: '30px'}}>
+            {questions.map((_, index) => (
+              <div key={index} className={`preview-item ${answers[index] !== undefined ? 'answered' : ''}`}>
+                {answers[index] !== undefined ? <FaCheck /> : index + 1}
+              </div>
+            ))}
+          </div>
+
+          <div className="quiz">
+            {showScore ? (
+              <div className="score-modal">
+                <div className="score-content">
+                  <FaTrophy className="score-icon" />
+                  <h2>Exam Score Section</h2>
+                  <p>{getCongratulationMessage(percentageScore)}</p>
+                  <p><strong>Subject:</strong> {subject}</p>
+                  <p><strong>Score:</strong> {score} out of {questions.length} ({percentageScore.toFixed(2)}%)</p>
+                  <button onClick={handleSubmitExam} className="btn btn-primary mt-3">
+                    {isSubmitted ? "Exam Submitted Successfully" : "Submit Exam"}
+                  </button>
+                  <button onClick={() => navigate('/CBTHome')} className="btn btn-secondary mt-3">Finish</button>
+                </div>
+              </div>
+            ) : (
+              questions.length > 0 ? (
+                <>
+                  <div className="question-section">
+                    <div className="question-count text-primary" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div><span>Question {currentQuestion + 1}</span>/{questions.length}</div>
+                      <button onClick={handleSubmitExam} className="btn btn-danger">
+                        Submit Exam
+                      </button>
+                    </div>
+                    <div className="question-text">{currentQuestion + 1}. {questions[currentQuestion].questionText}</div>
+                  </div>
+                  <div className="answer-section">
+                    {questions[currentQuestion].answerOptions.map((answerOption, index) => (
+                      <button
+                        key={index}
+                        onClick={() => { handleAnswerOptionClick(index); handleNextQuestion(); }}
+                        className={answers[currentQuestion] === index ? 'selected' : ''}
+                      >
+                        {String.fromCharCode(65 + index)}. {answerOption.answerText}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="navigation-buttons">
+                    <button onClick={handlePreviousQuestion} disabled={currentQuestion === 0} className="btn btn-secondary">
+                      Previous
+                    </button>
+                    <button onClick={handleNextQuestion} disabled={currentQuestion === questions.length - 1} className="btn btn-primary">
+                      Next
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="no-questions">
+                  No questions available for this subject.
+                </div>
+              )
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
+export default QuizComponent;

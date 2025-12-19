@@ -1,0 +1,303 @@
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import 'bootstrap/dist/css/bootstrap.min.css';
+import '../styles/QuizHome.css';
+import { ToastContainer, toast } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
+import { Modal, Button, Form } from 'react-bootstrap';
+import { supabase } from "../supabaseClient.js";
+import logo from '../assets/logo.png';
+import { FiCheckCircle } from "react-icons/fi";
+import { FaEye, FaEyeSlash } from 'react-icons/fa';
+
+const QuizHome = () => {
+  const [name, setName] = useState('');
+  const [newClass, setNewClass] = useState('');
+  const [currentTerm, setCurrentTerm] = useState('');
+  const [newSex, setNewSex] = useState('');
+  const [profilePic, setProfilePic] = useState(null);
+  const [filterSubject, setFilterSubject] = useState('');
+  const [filterClass, setFilterClass] = useState('');
+  const [studentsOptions, setStudentsOptions] = useState([]);
+  const [subjects, setSubjects] = useState([]);
+  const [showModal, setShowModal] = useState(true);
+  const [adminPassword, setAdminPassword] = useState(''); // Initialize without a default value
+  const [inputPassword, setInputPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false); // State to manage password visibility
+
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const fetchAdminPassword = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('jmis_settings')
+          .select('cbtPassword');
+        if (error) throw error;
+        // Use the first row if data exists, otherwise default to empty string
+        setAdminPassword(data && data.length > 0 ? data[0].cbtPassword : "");
+      } catch (error) {
+        toast.error('Error fetching admin password: ' + error.message);
+      }
+    }
+    fetchAdminPassword();
+  }, []);
+
+  useEffect(() => {
+    const fetchStudents = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('jmis_student') // Assuming 'students' is the table name
+          .select('name, class, passport'); // Adjust the field names as necessary
+        if (error) throw error;
+        const sortedStudents = data.map(student => ({ name: student.name, class: student.class }));
+        setStudentsOptions(sortedStudents); // Set student names and classes
+      } catch (error) {
+        toast.error('Error fetching students: ' + error.message);
+      }
+    }
+    fetchStudents();
+  }, []);
+
+  useEffect(() => {
+    const fetchProfilePic = async () => {
+      if (name && newClass) {
+        try {
+          const { data, error } = await supabase
+            .from('jmis_student')
+            .select('passport')
+            .eq('name', name)
+            .eq('class', newClass)
+            .single();
+          if (error) throw error;
+          if (data) {
+            setProfilePic(data.passport);
+          }
+        } catch (error) {
+          toast.error('Student Details is incorrect, check student details');
+        }
+      }
+    }
+    fetchProfilePic();
+  }, [name, newClass]);
+
+  useEffect(() => {
+    const fetchSubjects = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('jmis_cbtQuestions') // Assuming 'cbtQuestions' is the table name
+          .select('subject, class, duration, questions, image'); // Adjust the field names as necessary
+        if (error) throw error;
+        const formattedSubjects = data.map(subject => ({
+          name: subject.subject,
+          image: subject.image,
+          class: subject.class,
+          duration: subject.duration,
+          questions: subject.questions.length, // Assuming questions is a JSONB array
+        }));
+        setSubjects(formattedSubjects);
+      } catch (error) {
+        toast.error('Error fetching subjects: ' + error.message);
+      }
+    }
+    fetchSubjects();
+  }, []);
+
+  useEffect(() => {
+    setFilterClass(newClass);
+  }, [newClass]);
+
+  const handlePasswordSubmit = () => {
+    if (inputPassword === adminPassword) {
+      setShowModal(false);
+      toast.success('Access granted');
+    } else {
+      toast.error('Incorrect password. Please try again.');
+    }
+  };
+
+  const handleStartExam = (subject, duration) => {
+    navigate('/CBT', {
+      state: {
+        name,
+        newClass,
+        currentTerm,
+        newSex,
+        subject,
+        duration
+      }
+    });
+  };
+
+  const classOptions = [
+    ...Array.from({ length: 1 }, (_, i) => `Creche`),
+    ...Array.from({ length: 2 }, (_, i) => `PreNursery${i + 1}`),
+    ...Array.from({ length: 2 }, (_, i) => `Nursery ${i + 1}`),
+    ...Array.from({ length: 5 }, (_, i) => `Year ${i + 1}`),
+  ];
+
+  const sexOptions = ['Male', 'Female'];
+
+  const currentTermOptions = ['1st Term', '2nd Term', '3rd Term'];
+
+  const formItems = [
+    { type: 'studentsdropdown', label: 'NAME', placeholder: 'Select Student Name', value: name, setValue: setName, option: studentsOptions.map(student => student.name) },
+    { type: 'termdropdown', label: 'CURRENT TERM', placeholder: 'Select Current Term', value: currentTerm, setValue: setCurrentTerm, option: currentTermOptions },
+    { type: 'dropdown', label: 'CLASS', value: newClass, setValue: setNewClass, placeholder: 'Select Student Class', option: classOptions },
+    { type: 'sexDropdown', label: 'GENDER', value: newSex, setValue: setNewSex, placeholder: 'Select Student Gender', option: sexOptions }
+  ];
+
+  const filteredSubjects = subjects.filter(
+    (subject) =>
+      subject.name.toLowerCase().includes(filterSubject.toLowerCase()) &&
+      subject.class.toLowerCase().includes(filterClass.toLowerCase())
+  );
+
+  const imgUrl = 'https://btnatydmfunhwgoeguus.supabase.co/storage/v1/object/public/passport//';
+  const subjectImage = 'https://btnatydmfunhwgoeguus.supabase.co/storage/v1/object/public/cbt//';
+
+  const formatDuration = (duration) => {
+    if (duration < 60) {
+      return `${duration} minutes`;
+    } else {
+      const hours = Math.floor(duration / 60);
+      const minutes = duration % 60;
+      return `${hours} hour${hours > 1 ? 's' : ''} ${minutes > 0 ? `${minutes} minutes` : ''}`;
+    }
+  };
+
+  const studentExists = studentsOptions.some(student => student.name === name && student.class === newClass);
+  const isStartExamDisabled = !name || !newClass || !currentTerm || !newSex || !studentExists;
+
+  return (
+    <div className="container m-5 p-5">
+      <ToastContainer />
+      <Modal className='passwordModal' show={showModal} onHide={() => setShowModal(false)} backdrop="static" keyboard={false}>
+        <Modal.Header>
+          <Modal.Title>Admin Access Required</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <Form>
+            <Form.Group controlId="formBasicPassword">
+              <Form.Label>Enter Admin Password</Form.Label>
+              <div style={{ display: 'flex', alignItems: 'center' }}>
+                <Form.Control
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Password"
+                  value={inputPassword}
+                  onChange={(e) => setInputPassword(e.target.value)}
+                />
+                <Button
+                  variant="secondary"
+                  onClick={() => setShowPassword(!showPassword)}
+                  style={{ marginLeft: '10px' }}
+                >
+                  {showPassword ? <FaEyeSlash /> : <FaEye />}
+                </Button>
+              </div>
+            </Form.Group>
+          </Form>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="primary" onClick={handlePasswordSubmit}>
+            Submit
+          </Button>
+        </Modal.Footer>
+      </Modal>
+      {!showModal && (
+        <div>
+          <div style={{display: 'flex', justifyContent: 'center', alignItems: 'center', backgroundColor: '#f8f9fa', marginBottom: '40px', padding: '20px', borderRadius: '15px', boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)'}}>
+            <img src={logo} alt="logo" style={{height: '130px', width: '130px'}} />
+            <h1 className="text-center decorated-title">Welcome to Jeshurun Montessori International School CBT Exam Portal</h1>
+          </div>
+          <div className="row mb-4">
+            <div className="col-md-6">
+              {formItems.map((item, index) => (
+                <div className="form-group mb-4 shadow-input" key={index}>
+                  <label htmlFor={`input-${index}`} className="form-label elegant-label">{item.label}</label>
+                  <input
+                    type={item.mainType}
+                    list={`options-${index}`}
+                    id={`input-${index}`}
+                    className="form-control elegant-input"
+                    placeholder={item.placeholder}
+                    value={item.value}
+                    onChange={(e) => item.setValue(e.target.value)}
+                  />
+                  <datalist id={`options-${index}`}>
+                    {item.option &&
+                      item.option.map((op, idx) => <option key={idx} value={op} />)}
+                  </datalist>
+                </div>
+              ))}
+              <div className="form-group">
+                <label htmlFor="profilePic">Profile Picture</label>
+                {profilePic && <img src={`${imgUrl}${profilePic}`} alt="Profile" className="img-thumbnail mt-2" style={{ width: '150px', height: '150px' }} />}
+              </div>
+            </div>
+            <div className="col-md-6">
+              <div className="instructions">
+                <h4>Instructions</h4>
+                <ul>
+                  <li>Ensure you have a stable internet connection.</li>
+                  <li>Read each question carefully before answering.</li>
+                  <li>You have a limited time to complete the exam.</li>
+                  <li>Click the "Start Exam" button to begin the exam.</li>
+                  <li>Do not exist your exam screen until the exam is over.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <h4 className="mb-3">Select Subject</h4>
+          <div className="row mb-4">
+            <div className="col-md-6">
+              <input
+                type="text"
+                className="form-control filter-input"
+                placeholder="Filter by Subject"
+                value={filterSubject}
+                onChange={(e) => setFilterSubject(e.target.value)}
+              />
+            </div>
+            <div className="col-md-6">
+              <input
+                type="text"
+                className="form-control filter-input"
+                placeholder="Filter by Class"
+                value={filterClass}
+                onChange={(e) => setFilterClass(e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="row">
+            {filteredSubjects.map((subject, index) => (
+              <div className="col-md-4 mb-4" key={index}>
+                <div className="card itemInput">
+                  <img src={`${subjectImage}${subject.image}`} className="card-img-top" alt={subject.name} />
+                  <div className="card-body">
+                    <h5 className="card-title">{subject.name}</h5>
+                    <p className="card-text"><span className='text-primary' style={{fontWeight: '600'}}>Class: </span>{subject.class}</p>
+                    <p className="card-text"><span className='text-primary' style={{fontWeight: '600'}}>Duration: </span>{formatDuration(subject.duration)}</p>
+                    <p className="card-text"><span className='text-primary' style={{ fontWeight: '600' }}>Questions: </span>{subject.questions} questions</p>
+                    <div className='flex d-flex align-self-center gap-3'>
+                    <button onClick={() => handleStartExam(subject.name, subject.duration)} className="btn btn-primary" disabled={isStartExamDisabled}>
+                      Start Exam
+                      </button>
+                      <div style={{gap: '8px', display: 'flex', justifyContent: 'center', alignItems: 'center'}}>
+                    <p className='text-success my-auto'>Success</p>
+                    <span className='text-success'><FiCheckCircle /></span>
+                    </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default QuizHome;

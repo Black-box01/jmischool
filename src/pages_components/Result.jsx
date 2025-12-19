@@ -1,0 +1,1929 @@
+import React, { useState, useEffect } from "react";
+import { useRouter } from "next/router";
+import { supabase } from "../supabaseClient.js";
+import { ToastContainer, toast } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
+import Button from "react-bootstrap/Button";
+import Form from "react-bootstrap/Form";
+import Modal from "react-bootstrap/Modal";
+import Card from "react-bootstrap/Card";
+import Container from "react-bootstrap/Container";
+import Row from "react-bootstrap/Row";
+import Col from "react-bootstrap/Col";
+import ProgressBar from "react-bootstrap/ProgressBar";
+import Spinner from "react-bootstrap/Spinner";
+import emailjs from '@emailjs/browser';
+// import { sendEmailNotification as sendEmailNotificationClient, getAdminEmail } from '../api/emailClient';
+// EMAIL FUNCTIONALITY COMMENTED OUT FOR VERCEL DEPLOYMENT
+
+// Function to send email notification using both EmailJS and Gmail service
+// EMAIL FUNCTIONALITY COMMENTED OUT FOR VERCEL DEPLOYMENT
+// const sendEmailNotification = async (subject, message) => {
+//   console.log('Email functionality is disabled for Vercel deployment');
+//   console.log('Subject:', subject);
+//   console.log('Message:', message);
+//   // Return early without sending email
+//   return;
+// }; // Unused
+
+// Function to send email notification using our Gmail service
+// EMAIL FUNCTIONALITY COMMENTED OUT FOR VERCEL DEPLOYMENT
+// const sendEmailNotificationGmail = async (subject, text) => {
+//   console.log('Email functionality is disabled for Vercel deployment');
+//   console.log('Subject:', subject);
+//   console.log('Text:', text);
+//   // Return early without sending email
+//   return;
+// }; // Unused
+
+// Predefined subjects for each class category
+const schoolSubjects = {
+  "creche": [
+    "Literacy",
+    "Numeracy",
+    "General Subjects",
+    "Pre-writing",
+    "Christian Religious Knowledge",
+    "Diction"
+  ],
+  "pre-nursery1": [
+    "Literacy",
+    "Numeracy",
+    "General Subjects",
+    "Pre-writing",
+    "Christian Religious Knowledge",
+    "Diction"
+  ],
+  "pre-nursery2": [
+    "Literacy",
+    "Numeracy",
+    "General Subjects",
+    "Pre-writing",
+    "Christian Religious Knowledge",
+    "Diction"
+  ],
+  "nursery": [
+    "Literacy",
+    "Numeracy",
+    "General Subjects",
+    "Pre-writing",
+    "Christian Religious Knowledge",
+    "Arts and Craft",
+    "Diction"
+  ],
+  "year1": [
+    "Basic Science",
+    "Physical and Health Education",
+    "Information & Computer Technology",
+    "Pre-Vocational",
+    "Numeracy",
+    "P. S. H. E",
+    "Critical Thinking",
+    "Literacy",
+    "Diction",
+    "Cultural and creative arts",
+    "Geography",
+    "Christian Religious Knowledge",
+    "Music",
+    "Handwriting"
+  ],
+  "year2": [
+    "Basic Science",
+    "Physical and Health Education",
+    "Information & Computer Technology",
+    "Pre-Vocational",
+    "Numeracy",
+    "P. S. H. E",
+    "Critical Thinking",
+    "Literacy",
+    "Diction",
+    "Cultural and creative arts",
+    "Geography",
+    "Christian Religious Knowledge",
+    "Music",
+    "Handwriting"
+  ],
+  "year3": [
+    "Basic Science",
+    "Physical and Health Education",
+    "Information & Computer Technology",
+    "Pre-Vocational",
+    "Numeracy",
+    "P. S. H. E",
+    "Critical Thinking",
+    "Literacy",
+    "Diction",
+    "Cultural and creative arts",
+    "Geography",
+    "Christian Religious Knowledge",
+    "Music",
+    "Handwriting"
+  ],
+  "year4": [
+    "Basic Science",
+    "Physical and Health Education",
+    "Information & Computer Technology",
+    "Pre-Vocational",
+    "Numeracy",
+    "P. S. H. E",
+    "Critical Thinking",
+    "Literacy",
+    "Diction",
+    "Cultural and creative arts",
+    "Geography",
+    "Christian Religious Knowledge",
+    "Music",
+    "Handwriting"
+  ],
+  "year5": [
+    "Basic Science",
+    "Physical and Health Education",
+    "Information & Computer Technology",
+    "Pre-Vocational",
+    "Numeracy",
+    "P. S. H. E",
+    "Critical Thinking",
+    "Literacy",
+    "Diction",
+    "Cultural and creative arts",
+    "Geography",
+    "Christian Religious Knowledge",
+    "Music",
+    "Handwriting"
+  ],
+  "year6": [
+    "Basic Science",
+    "Physical and Health Education",
+    "Information & Computer Technology",
+    "Pre-Vocational",
+    "Numeracy",
+    "P. S. H. E",
+    "Critical Thinking",
+    "Literacy",
+    "Diction",
+    "Cultural and creative arts",
+    "Geography",
+    "Christian Religious Knowledge",
+    "Music",
+    "Handwriting"
+  ],
+  "year7": [
+    "Basic Science",
+    "Physical and Health Education",
+    "Information & Computer Technology",
+    "Home Economics",
+    "Numeracy",
+    "Basic Technology",
+    "History",
+    "Literacy / Literature",
+    "Diction",
+    "Cultural and creative arts",
+    "Biology",
+    "Business Studies",
+    "Christian Religious Knowledge",
+    "Music",
+    "Civic Education",
+    "Social Studies",
+    "Agriculture Studies",
+    "Physics",
+    "Chemistry",
+    "Handwriting"
+  ],
+  "year8": [
+    "Basic Science",
+    "Physical and Health Education",
+    "Information & Computer Technology",
+    "Home Economics",
+    "Numeracy",
+    "Basic Technology",
+    "History",
+    "Literacy / Literature",
+    "Diction",
+    "Cultural and creative arts",
+    "Biology",
+    "Business Studies",
+    "Christian Religious Knowledge",
+    "Music",
+    "Civic Education",
+    "Social Studies",
+    "Agriculture Studies",
+    "Physics",
+    "Chemistry",
+    "Handwriting"
+  ],
+  "year9": [
+    "Basic Science",
+    "Physical and Health Education",
+    "Information & Computer Technology",
+    "Home Economics",
+    "Numeracy",
+    "Basic Technology",
+    "History",
+    "Literacy / Literature",
+    "Diction",
+    "Cultural and creative arts",
+    "Biology",
+    "Business Studies",
+    "Christian Religious Knowledge",
+    "Music",
+    "Civic Education",
+    "Social Studies",
+    "Agriculture Studies",
+    "Physics",
+    "Chemistry",
+    "Handwriting"
+  ]
+};
+
+// Function to determine class level group
+const getClassLevelGroup = (classKey) => {
+  const lowerClassKey = classKey.toLowerCase();
+  if (lowerClassKey.includes("pre-nursery") || lowerClassKey.includes("nursery") || lowerClassKey.includes("creche")) {
+    return "early-years";
+  } else if (lowerClassKey.includes("year1") || lowerClassKey.includes("year2") || lowerClassKey.includes("year3") || 
+             lowerClassKey.includes("year4") || lowerClassKey.includes("year5") || lowerClassKey.includes("year6")) {
+    return "primary";
+  } else if (lowerClassKey.includes("year7") || lowerClassKey.includes("year8") || lowerClassKey.includes("year9")) {
+    return "secondary";
+  }
+  return "primary"; // default
+};
+
+// Main component: Handles student result entry, grading, and dynamic subject selection
+export default function Result() {
+  const [user, setUser] = useState();
+  const [userAuth, setUserAuth] = useState([]);
+  const [teacherAuth, setTeacherAuth] = useState([]);
+
+  const [studentClassFilter, setStudentClassFilter] = useState("");
+  const [termFilter, setTermFilter] = useState(""); // State to manage the selected term
+  const [subjects, setSubjects] = useState([]);
+  const [studentsOptions, setStudentsOptions] = useState([]);
+  const [studentIdMap, setStudentIdMap] = useState({});
+  const [scores, setScores] = useState({});
+  const [selectedStudent, setSelectedStudent] = useState("");
+  const [fetchedResultId, setFetchedResultId] = useState(null);
+  const [termSubjects, setTermSubjects] = useState({
+    term1Subjects: [],
+    term2Subjects: [],
+    term3Subjects: [],
+  });
+  const [showPreviewModal, setShowPreviewModal] = useState(false);
+  const [classStats, setClassStats] = useState([]);
+  const [showClassStats, setShowClassStats] = useState(false); // State to toggle class stats visibility
+  const [expandedClass, setExpandedClass] = useState(null); // Track the expanded class
+  const [uploadedStudents, setUploadedStudents] = useState({}); // Store uploaded students by class
+  const [isUploading, setIsUploading] = useState(false); // State to track upload process
+
+  // const router = useRouter(); // Unused
+
+  useEffect(() => {
+    const getUserData = async () => {
+      await supabase.auth.getUser().then((value) => {
+        if (value.data?.user) {
+          setUser(value.data.user);
+        }
+      });
+    };
+    // check if it is working
+    const fetchUserAuth = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('jmis_userauth')
+          .select('email');
+        if (error) throw error;
+        setUserAuth(data);
+      } catch (error) {
+        // Handle error if needed
+      }
+    };
+    
+    const fetchTeacherAuth = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('jmis_teacherauth')
+          .select('email');
+        if (error) throw error;
+        setTeacherAuth(data);
+      } catch (error) {
+        // Handle error if needed
+      }
+    };
+    
+    getUserData();
+    fetchUserAuth();
+    fetchTeacherAuth();
+  }, []);
+
+  // Check if the current user is a teacher
+  const isTeacher = user && teacherAuth && teacherAuth.some && teacherAuth.some(auth => auth.email === user?.user_metadata?.email);
+
+  // Button activity state for 'Upload Results'
+  const isUploadButtonDisabled = !selectedStudent || !studentClassFilter || !termFilter;
+
+  // Fetch user data and student names along with IDs
+  useEffect(() => {
+    const fetchStudents = async () => {
+      try {
+        const { data, error } = await supabase.from("jmis_student").select("id, name, class");
+        if (error) throw error;
+
+        const sortedStudents = data.map((student) => student.name).sort();
+        // Create a mapping that includes both student ID and class
+        const studentIdMapping = data.reduce((acc, student) => {
+          acc[student.name] = {
+            id: student.id,
+            class: student.class
+          };
+          return acc;
+        }, {});
+
+        setStudentsOptions(sortedStudents);
+        setStudentIdMap(studentIdMapping);
+      } catch (error) {
+        toast.error("Error fetching students: " + error.message);
+      }
+    };
+
+    fetchStudents();
+  }, []);
+
+  useEffect(() => {
+    console.log("Student ID Map updated:", studentIdMap);
+    // Log the keys to see what students are available
+    console.log("Available students:", Object.keys(studentIdMap));
+  }, [studentIdMap]);
+
+  useEffect(() => {
+    console.log("Scores updated:", scores);
+  }, [scores]);
+
+  useEffect(() => {
+    console.log("Subjects updated:", subjects);
+  }, [subjects]);
+
+  useEffect(() => {
+    console.log("Selected student changed:", selectedStudent);
+  }, [selectedStudent]);
+
+
+  useEffect(() => {
+    console.log("Term filter changed:", termFilter);
+  }, [termFilter]);
+
+  useEffect(() => {
+    console.log("Term subjects updated:", termSubjects);
+  }, [termSubjects]);
+
+  const classOptions = [
+    ...Array.from({ length: 1 }, (_, i) => `Creche`),
+    ...Array.from({ length: 2 }, (_, i) => `PreNursery${i + 1}`),
+    ...Array.from({ length: 2 }, (_, i) => `Nursery${i + 1}`),
+    ...Array.from({ length: 9 }, (_, i) => `Year${i + 1}`)
+  ];
+
+  
+  useEffect(() => {
+    console.log("Student class filter changed:", studentClassFilter);
+    // Log all available class options
+    console.log("Available class options:", classOptions);
+  }, [studentClassFilter, classOptions]);
+  
+  useEffect(() => {
+    const fetchClassStats = async () => {
+      try {
+        const { data: studentsData, error: studentsError } = await supabase
+          .from("jmis_student")
+          .select("class");
+
+        const { data: resultsData, error: resultsError } = await supabase
+          .from("jmis_result")
+          .select("studentClass, term1Subjects, term2Subjects, term3Subjects");
+
+        if (studentsError || resultsError) {
+          throw new Error(studentsError?.message || resultsError?.message);
+        }
+
+        const classCounts = studentsData.reduce((acc, student) => {
+          acc[student.class] = (acc[student.class] || 0) + 1;
+          return acc;
+        }, {});
+
+        const resultCounts = resultsData.reduce((acc, result) => {
+          const termKey =
+            termFilter === "1st term"
+              ? "term1Subjects"
+              : termFilter === "2nd term"
+                ? "term2Subjects"
+                : "term3Subjects";
+
+          if (result[termKey] && result[termKey].length > 0) {
+            acc[result.studentClass] = (acc[result.studentClass] || 0) + 1;
+          }
+          return acc;
+        }, {});
+
+        const stats = Object.keys(classCounts).map((className) => ({
+          className,
+          totalPupils: classCounts[className],
+          resultsUploaded: resultCounts[className] || 0,
+        }));
+
+        setClassStats(stats);
+      } catch (error) {
+        toast.error("Error fetching class stats: " + error.message);
+      }
+    };
+
+    if (termFilter) {
+      fetchClassStats();
+    }
+  }, [termFilter]); // Refetch stats when the term changes
+
+  useEffect(() => {
+    const fetchExistingResult = async () => {
+      // Add checks to ensure all required values are present
+      if (!selectedStudent || !studentClassFilter || !termFilter) {
+        return;
+      }
+      
+      // Check if studentIdMap is populated
+      if (!studentIdMap || Object.keys(studentIdMap).length === 0) {
+        return;
+      }
+      
+      if (selectedStudent && studentClassFilter && termFilter) {
+        const studentInfo = studentIdMap[selectedStudent];
+        if (!studentInfo) {
+          return;
+        }
+
+        const studentId = studentInfo.id;
+        // Use the class from studentIdMap for consistency with database
+        const studentClass = studentInfo.class || studentClassFilter;
+
+        try {
+          const { data: existingResult, error } = await supabase
+            .from("jmis_result")
+            .select("*")
+            .eq("studentId", studentId)
+            .eq("studentClass", studentClass); // Use the correct class name
+
+          if (error) {
+            throw error;
+          }
+          
+          // Check if we have exactly one result
+          if (existingResult && existingResult.length === 1) {
+            const result = existingResult[0];
+            setFetchedResultId(result.id);
+
+            const termSpecificSubjects =
+              termFilter === "1st term"
+                ? result.term1Subjects
+                : termFilter === "2nd term"
+                  ? result.term2Subjects
+                  : result.term3Subjects;
+
+            setSubjects(termSpecificSubjects.map((sub) => sub.subjectName));
+            const newScores = termSpecificSubjects.reduce((acc, subject) => {
+              // Determine if the remark is custom or auto by checking against predefined remarks
+              const totalScore = parseFloat(subject.test || 0) + 
+                parseFloat(subject.project || 0) + 
+                parseFloat(subject.examination || 0);
+              
+              const grade = determineGrade(
+                totalScore,
+                getClassLevelGroup(studentClassFilter.toLowerCase())
+              );
+              
+              // Get the predefined remarks for this grade
+              const predefinedRemarks = grade && gradeRemarks[grade] ? gradeRemarks[grade] : [];
+              
+              // Check if the stored remark matches any of the predefined remarks
+              const isCustomRemark = subject.remark && !predefinedRemarks.includes(subject.remark);
+              
+              acc[subject.subjectName] = {
+                test: subject.test || "",
+                project: subject.project || "",
+                examination: subject.examination || "",
+                remark: subject.remark || "",
+                useCustomRemark: isCustomRemark,
+                customRemark: isCustomRemark ? subject.remark : "",
+              };
+              return acc;
+            }, {});
+
+            // Fix: Ensure additional evaluation data is also populated
+            const overallResult =
+              termFilter === "1st term"
+                ? result.overall1st
+                : termFilter === "2nd term"
+                  ? result.overall2nd
+                  : result.overall3rd;
+
+            if (overallResult) {
+              ["daysPresent", "daysAbsent", "punctuality", "neatness", "honesty", "coOperation",
+                "leadership", "helpingOthers", "emotionalStability", "health", "attentiveness",
+                "attitudeToSchoolWork", "handWriting", "verbalFrequency", "games",
+                "handlingTools", "drawingPainting", "musicalSkills"].forEach((key) => {
+                  newScores[key] = { value: overallResult[key] || "" };
+              });
+              
+              // Add overall remark fields
+              // Determine if the overall remark is custom or auto
+              const currentSubjects = termSpecificSubjects.map((sub) => sub.subjectName);
+              const overallGrade = determineGrade(
+                currentSubjects.reduce((sum, subjectName) => {
+                  const subject = termSpecificSubjects.find(s => s.subjectName === subjectName);
+                  if (subject) {
+                    return sum + parseFloat(subject.test || 0) + 
+                      parseFloat(subject.project || 0) + 
+                      parseFloat(subject.examination || 0);
+                  }
+                  return sum;
+                }, 0) / currentSubjects.length,
+                getClassLevelGroup(studentClassFilter.toLowerCase())
+              );
+              
+              // Get the predefined overall remark for this grade
+              const predefinedOverallRemark = overallGrade && gradeRemarks[overallGrade] ? gradeRemarks[overallGrade][2] : "";
+              
+              // Check if the stored overall remark matches the predefined one
+              const isCustomOverallRemark = overallResult.overallRemark && overallResult.overallRemark !== predefinedOverallRemark;
+              
+              newScores.useCustomOverallRemark = isCustomOverallRemark;
+              newScores.customOverallRemark = isCustomOverallRemark ? overallResult.overallRemark : "";
+            }
+
+            setScores(newScores);
+            setTermSubjects({
+              term1Subjects: result.term1Subjects || [],
+              term2Subjects: result.term2Subjects || [],
+              term3Subjects: result.term3Subjects || [],
+            });
+          } else if (existingResult && existingResult.length > 1) {
+            // Handle multiple results case
+            toast.warn("Multiple results found. Using the first result.");
+            const result = existingResult[0];
+            setFetchedResultId(result.id);
+
+            const termSpecificSubjects =
+              termFilter === "1st term"
+                ? result.term1Subjects
+                : termFilter === "2nd term"
+                  ? result.term2Subjects
+                  : result.term3Subjects;
+
+            setSubjects(termSpecificSubjects.map((sub) => sub.subjectName));
+            const newScores = termSpecificSubjects.reduce((acc, subject) => {
+              // Determine if the remark is custom or auto by checking against predefined remarks
+              const totalScore = parseFloat(subject.test || 0) + 
+                parseFloat(subject.project || 0) + 
+                parseFloat(subject.examination || 0);
+              
+              const grade = determineGrade(
+                totalScore,
+                getClassLevelGroup(studentClassFilter.toLowerCase())
+              );
+              
+              // Get the predefined remarks for this grade
+              const predefinedRemarks = grade && gradeRemarks[grade] ? gradeRemarks[grade] : [];
+              
+              // Check if the stored remark matches any of the predefined remarks
+              const isCustomRemark = subject.remark && !predefinedRemarks.includes(subject.remark);
+              
+              acc[subject.subjectName] = {
+                test: subject.test || "",
+                project: subject.project || "",
+                examination: subject.examination || "",
+                remark: subject.remark || "",
+                useCustomRemark: isCustomRemark,
+                customRemark: isCustomRemark ? subject.remark : "",
+              };
+              return acc;
+            }, {});
+
+            // Fix: Ensure additional evaluation data is also populated
+            const overallResult =
+              termFilter === "1st term"
+                ? result.overall1st
+                : termFilter === "2nd term"
+                  ? result.overall2nd
+                  : result.overall3rd;
+
+            if (overallResult) {
+              ["daysPresent", "daysAbsent", "punctuality", "neatness", "honesty", "coOperation",
+                "leadership", "helpingOthers", "emotionalStability", "health", "attentiveness",
+                "attitudeToSchoolWork", "handWriting", "verbalFrequency", "games",
+                "handlingTools", "drawingPainting", "musicalSkills"].forEach((key) => {
+                  newScores[key] = { value: overallResult[key] || "" };
+              });
+              
+              // Add overall remark fields
+              // Determine if the overall remark is custom or auto
+              const currentSubjects = termSpecificSubjects.map((sub) => sub.subjectName);
+              const overallGrade = determineGrade(
+                currentSubjects.reduce((sum, subjectName) => {
+                  const subject = termSpecificSubjects.find(s => s.subjectName === subjectName);
+                  if (subject) {
+                    return sum + parseFloat(subject.test || 0) + 
+                      parseFloat(subject.project || 0) + 
+                      parseFloat(subject.examination || 0);
+                  }
+                  return sum;
+                }, 0) / currentSubjects.length,
+                getClassLevelGroup(studentClassFilter.toLowerCase())
+              );
+              
+              // Get the predefined overall remark for this grade
+              const predefinedOverallRemark = overallGrade && gradeRemarks[overallGrade] ? gradeRemarks[overallGrade][2] : "";
+              
+              // Check if the stored overall remark matches the predefined one
+              const isCustomOverallRemark = overallResult.overallRemark && overallResult.overallRemark !== predefinedOverallRemark;
+              
+              newScores.useCustomOverallRemark = isCustomOverallRemark;
+              newScores.customOverallRemark = isCustomOverallRemark ? overallResult.overallRemark : "";
+            }
+
+            setScores(newScores);
+            setTermSubjects({
+              term1Subjects: result.term1Subjects || [],
+              term2Subjects: result.term2Subjects || [],
+              term3Subjects: result.term3Subjects || [],
+            });
+          } else {
+            setFetchedResultId(null);
+            handleClassChange(studentClassFilter); // Reset the subjects and scores
+          }
+        } catch (error) {
+          toast.error("Error in Response, Reload application! Or Make sure you have selected the correct student, class and term.");
+        }
+      }
+    };
+
+    fetchExistingResult();
+  }, [selectedStudent, studentClassFilter, termFilter, studentIdMap]);
+
+  const termOptions = ["1st term", "2nd term", "3rd term"];
+
+  // Update subjects and initialize score structure when student class is selected
+  const handleClassChange = (newClass) => {
+    setStudentClassFilter(newClass);
+    let classKey = newClass.toLowerCase();
+
+    // For pre-nursery classes, we keep the specific class name instead of mapping to a generic one
+    if (classKey.includes("pre-nursery1")) classKey = "pre-nursery1";
+    else if (classKey.includes("pre-nursery2")) classKey = "pre-nursery2";
+    else if (classKey.includes("pre-nursery")) classKey = "pre-nursery";
+    else if (classKey.includes("nursery")) classKey = "nursery";
+    else if (classKey.includes("year1")) classKey = "year1";
+    else if (classKey.includes("year2")) classKey = "year2";
+    else if (classKey.includes("year3")) classKey = "year3";
+    else if (classKey.includes("year4")) classKey = "year4";
+    else if (classKey.includes("year5")) classKey = "year5";
+    else if (classKey.includes("year6")) classKey = "year6";
+    else if (classKey.includes("year7")) classKey = "year7";
+    else if (classKey.includes("year8")) classKey = "year8";
+    else if (classKey.includes("year9")) classKey = "year9";
+
+    const newSubjects = schoolSubjects[classKey] || [];
+    setSubjects(newSubjects);
+
+    const classLevelGroup = getClassLevelGroup(classKey);
+    
+    const newScores = newSubjects.reduce((acc, subject) => {
+      if (classLevelGroup === "early-years") {
+        // For creche, nursery, prenursery: Test, Project, Examination with alphabetical grading
+        acc[subject] = { test: "", project: "", examination: "", remark: "", useCustomRemark: false, customRemark: "" };
+      } else {
+        // For primary and secondary: Test (30), Project (10), Examination (60)
+        acc[subject] = { test: "", project: "", examination: "", remark: "", useCustomRemark: false, customRemark: "" };
+      }
+      return acc;
+    }, {});
+    
+    // Add overall evaluation fields
+    newScores.useCustomOverallRemark = false;
+    newScores.customOverallRemark = "";
+    
+    // Initialize all psychomotor and affective domain fields
+    newScores.daysPresent = { value: "" };
+    newScores.daysAbsent = { value: "" };
+    newScores.punctuality = { value: "" };
+    newScores.neatness = { value: "" };
+    newScores.honesty = { value: "" };
+    newScores.coOperation = { value: "" };
+    newScores.leadership = { value: "" };
+    newScores.helpingOthers = { value: "" };
+    newScores.emotionalStability = { value: "" };
+    newScores.health = { value: "" };
+    newScores.attentiveness = { value: "" };
+    newScores.attitudeToSchoolWork = { value: "" };
+    newScores.handWriting = { value: "" };
+    newScores.verbalFrequency = { value: "" };
+    newScores.games = { value: "" };
+    newScores.handlingTools = { value: "" };
+    newScores.drawingPainting = { value: "" };
+    newScores.musicalSkills = { value: "" };
+    
+    setScores(newScores);
+  }
+
+
+  const handleInputChange = (field, key, value) => {
+    setScores((prevScores) => {
+      let newScores;
+      
+      // If key is empty string, treat as a simple value assignment
+      if (key === "") {
+        newScores = {
+          ...prevScores,
+          [field]: value,
+        };
+      } else {
+        // Otherwise, treat as a nested object property
+        newScores = {
+          ...prevScores,
+          [field]: {
+            ...prevScores[field],
+            [key]: value,
+          }
+        };
+      }
+      
+      console.log("Updated scores:", newScores);
+      return newScores;
+    });
+  }
+  const calculateTotal = (subjectScores, classLevelGroup) => {
+    // For all classes including early years: Test + Project + Examination = Total
+    const test = parseFloat(subjectScores.test || 0);
+    const project = parseFloat(subjectScores.project || 0);
+    const examination = parseFloat(subjectScores.examination || 0);
+    return test + project + examination;
+  }
+  const determineGrade = (total, classLevelGroup) => {
+    if (classLevelGroup === "early-years") {
+      // Alphabetical grading for early years (A, B, C, D, E)
+      if (total >= 90) return "A";
+      if (total >= 80) return "B";
+      if (total >= 70) return "C";
+      if (total >= 60) return "D";
+      return "E";
+    } else {
+      // Numerical grading for primary and secondary
+      if (total >= 96) return "A+";
+      if (total >= 86) return "A";
+      if (total >= 80) return "B+";
+      if (total >= 70) return "B";
+      if (total >= 66) return "C+";
+      if (total >= 56) return "C";
+      if (total >= 46) return "D";
+      return "E";
+    }
+  }
+
+  const calculateOverallTotal = (studentClass) => {
+    // Use the correct class name for determining the level group
+    const classLevelGroup = getClassLevelGroup(studentClass.toLowerCase());
+    return subjects.reduce((sum, subject) => {
+      return sum + calculateTotal(scores[subject], classLevelGroup);
+    }, 0);
+  }
+  const calculateOverallGrade = (studentClass) => {
+    // Use the correct class name for determining the level group
+    const classLevelGroup = getClassLevelGroup(studentClass.toLowerCase());
+    const overallTotal = calculateOverallTotal(studentClass);
+    const average = subjects.length > 0 ? overallTotal / subjects.length : 0;
+    return determineGrade(average, classLevelGroup);
+  }
+  const overallRemark = (studentClass) => {
+    const grade = calculateOverallGrade(studentClass);
+    // Check if grade exists in gradeRemarks before accessing
+    if (grade && gradeRemarks[grade]) {
+      return gradeRemarks[grade][2];
+    }
+    return "";
+  }
+  
+  const overallPrincipalRemark = (studentClass) => {
+    const grade = calculateOverallGrade(studentClass);
+    // Check if grade exists in gradeRemarks before accessing
+    if (grade && gradeRemarks[grade]) {
+      return gradeRemarks[grade][1];
+    }
+    return "";
+  }
+
+  const gradeRemarks = {
+    "A+": ["Excellent", "Outstanding Performance", "Keep it up"],
+    "A": ["Very Good", "Great Effort", "Well Done"],
+    "B+": ["Good", "Fair Performance", "Can Do Better"],
+    "B": ["Satisfactory", "Needs Improvement", "Work Harder"],
+    "C+": ["Average", "Below Expectations", "Put in More Effort"],
+    "C": ["Below Average", "Needs Careful Attention", "Focus More"],
+    "D": ["Poor", "Unacceptable", "Needs Serious Intervention"],
+    "E": ["Very Poor", "Failing", "Requires Immediate Help"]
+  }
+
+  const fetchStudentToken = async (studentName, studentClass) => {
+    console.log(`Fetching token for student: ${studentName}, class: ${studentClass}`);
+    // Don't add spaces to class names - they should match the database format
+    try {
+      // First try with the class from studentIdMap if available
+      const studentInfo = studentIdMap[studentName];
+      if (studentInfo && studentInfo.class) {
+        const { data: data1, error: error1 } = await supabase
+          .from("jmis_student")
+          .select("token")
+          .eq("name", studentName)
+          .eq("class", studentInfo.class);
+        
+        if (data1 && data1.length > 0 && !error1) {
+          const token = data1[0]?.token || null;
+          
+          if (!token) {
+            toast.warn("Student found but no token assigned. Please contact administrator.");
+            return null;
+          }
+          return token;
+        }
+      }
+
+      // If that didn't work, try exact match with provided class
+      let { data, error } = await supabase
+        .from("jmis_student")
+        .select("token")
+        .eq("name", studentName)
+        .eq("class", studentClass);
+
+      // If still no results found, try case-insensitive match for the class
+      if ((!data || data.length === 0) && !error) {
+        const { data: caseInsensitiveData, error: caseInsensitiveError } = await supabase
+          .from("jmis_student")
+          .select("token")
+          .eq("name", studentName)
+          .ilike("class", studentClass); // ilike for case-insensitive match
+        
+        if (!caseInsensitiveError) {
+          data = caseInsensitiveData;
+          error = caseInsensitiveError;
+        }
+      }
+
+      if (error) {
+        throw error;
+      }
+
+      // Check if we have exactly one result
+      if (data && data.length === 1) {
+        const token = data[0]?.token || null;
+        
+        if (!token) {
+          toast.warn("Student found but no token assigned. Please contact administrator.");
+          return null;
+        }
+        return token;
+      } else if (data && data.length > 1) {
+        // Handle multiple results case
+        toast.warn("Multiple students found with the same name and class. Using the first result.");
+        const token = data[0]?.token || null;
+        if (!token) {
+          toast.warn("Student found but no token assigned. Please contact administrator.");
+          return null;
+        }
+        return token;
+      } else {
+        // No results found
+        toast.warn("No student found with the given name and class.");
+        return null;
+      }
+    } catch (error) {
+      toast.error("Error fetching student token: " + error.message);
+      return null;
+    }
+  }
+
+  const uploadResults = async () => {
+    if (!selectedStudent || !studentClassFilter || !termFilter) {
+      toast.warn("Please fill in all fields before uploading results.");
+      return;
+    }
+
+    const studentInfo = studentIdMap[selectedStudent];
+    if (!studentInfo) {
+      toast.error("Please select a valid student.");
+      return;
+    }
+
+    // Set loading state
+    setIsUploading(true);
+
+    const studentId = studentInfo.id;
+    // Use the class from studentIdMap for consistency with database
+    const studentClass = studentInfo.class || studentClassFilter;
+
+    // Fetch the token for the selected student and class
+    const token = await fetchStudentToken(selectedStudent, studentClass);
+    if (!token) {
+      // The specific error message is now handled in fetchStudentToken
+      setIsUploading(false);
+      return;
+    }
+
+    const termKey =
+      termFilter === "1st term"
+        ? "term1Subjects"
+        : termFilter === "2nd term"
+          ? "term2Subjects"
+          : "term3Subjects";
+
+    const termSubjectsToUpload = subjects.map((subject) => {
+      const subjectScores = scores[subject] || {};
+      // Use the correct class name for determining the level group
+      const classLevelGroup = getClassLevelGroup(studentClass.toLowerCase());
+      
+      // For all classes, we save test, project, examination with calculated total and grade
+      const total = calculateTotal(subjectScores, classLevelGroup);
+      
+      // Determine which remark to save based on user selection
+      let remarkToSave = "";
+      if (subjectScores.useCustomRemark) {
+        remarkToSave = subjectScores.customRemark ?? "";
+      } else {
+        remarkToSave = subjectScores.remark ?? "";
+      }
+      
+      return {
+        subjectName: subject,
+        test: subjectScores.test ?? "0",
+        project: subjectScores.project ?? "0",
+        examination: subjectScores.examination ?? "0",
+        total: total,
+        grade: determineGrade(total, classLevelGroup),
+        remark: remarkToSave
+      };    });
+
+    const overallKey =
+      termFilter === "1st term"
+        ? "overall1st"
+        : termFilter === "2nd term"
+          ? "overall2nd"
+          : "overall3rd";
+
+    // Determine which overall remark to save based on user selection
+    let overallRemarkToSave = "";
+    if (scores.useCustomOverallRemark) {
+      overallRemarkToSave = scores.customOverallRemark || "";
+    } else {
+      overallRemarkToSave = overallRemark(studentClass);
+    }
+    
+    const termOverallToUpload = {
+      overallTotal: calculateOverallTotal(studentClass),
+      overallGrade: calculateOverallGrade(studentClass),
+      overallRemark: overallRemarkToSave,
+      overallPrincipalRemark: overallPrincipalRemark(studentClass),
+      daysPresent: scores["daysPresent"]?.value || "0",
+      daysAbsent: scores["daysAbsent"]?.value || "0",
+      punctuality: scores["punctuality"]?.value || "",
+      neatness: scores["neatness"]?.value || "",
+      honesty: scores["honesty"]?.value || "",
+      coOperation: scores["coOperation"]?.value || "",
+      leadership: scores["leadership"]?.value || "",
+      helpingOthers: scores["helpingOthers"]?.value || "",
+      emotionalStability: scores["emotionalStability"]?.value || "",
+      health: scores["health"]?.value || "",
+      attentiveness: scores["attentiveness"]?.value || "",
+      attitudeToSchoolWork: scores["attitudeToSchoolWork"]?.value || "",
+      handWriting: scores["handWriting"]?.value || "",
+      verbalFrequency: scores["verbalFrequency"]?.value || "",
+      games: scores["games"]?.value || "",
+      handlingTools: scores["handlingTools"]?.value || "",
+      drawingPainting: scores["drawingPainting"]?.value || "",
+      musicalSkills: scores["musicalSkills"]?.value || "",
+    }
+
+    const updatedResultData = {
+      studentId,
+      studentName: selectedStudent,
+      studentClass: studentClass, // Use the correct class name from studentIdMap
+      // Preserve data for other terms when updating
+      ...(fetchedResultId && {
+        term1Subjects: termFilter === "1st term" ? termSubjectsToUpload : (termSubjects.term1Subjects || []),
+        term2Subjects: termFilter === "2nd term" ? termSubjectsToUpload : (termSubjects.term2Subjects || []),
+        term3Subjects: termFilter === "3rd term" ? termSubjectsToUpload : (termSubjects.term3Subjects || []),
+        overall1st: termFilter === "1st term" ? termOverallToUpload : (termSubjects.overall1st || {}),
+        overall2nd: termFilter === "2nd term" ? termOverallToUpload : (termSubjects.overall2nd || {}),
+        overall3rd: termFilter === "3rd term" ? termOverallToUpload : (termSubjects.overall3rd || {}),
+      }),
+      // If creating new record, only set data for current term
+      ...(!fetchedResultId && {
+        [termKey]: termSubjectsToUpload,
+        [overallKey]: termOverallToUpload,
+      }),
+      token
+    }
+
+    try {
+      if (fetchedResultId) {
+        // Update record
+        const { error } = await supabase
+          .from("jmis_result")
+          .update(updatedResultData)
+          .eq("id", fetchedResultId);
+
+        if (error) {
+          toast.error("Error in Response, Reload application! ");
+          setIsUploading(false);
+          return;
+        }
+        
+        // Send email notification for updated results
+        const emailSubject = 'Student Result Updated';
+        const emailMessage = `Student result has been updated:
+
+Student Name: ${selectedStudent}
+Class: ${studentClass}
+Term: ${termFilter}
+Number of Subjects: ${subjects.length}`;
+        // await sendEmailNotification(emailSubject, emailMessage);
+        console.log('Email notification would have been sent:', emailSubject, emailMessage);
+        
+        toast.success("Results updated successfully!");
+      } else {
+        // Create new record
+        const { error } = await supabase.from("jmis_result").insert([updatedResultData]);
+
+        if (error) {
+          toast.error("Error in Response, Reload application! ");
+          setIsUploading(false);
+          return;
+        }
+        
+        // Send email notification for new results
+        const emailSubject = 'New Student Result Uploaded';
+        const emailMessage = `New student result has been uploaded:
+
+Student Name: ${selectedStudent}
+Class: ${studentClass}
+Term: ${termFilter}
+Number of Subjects: ${subjects.length}`;
+        // await sendEmailNotification(emailSubject, emailMessage);
+        console.log('Email notification would have been sent:', emailSubject, emailMessage);
+        
+        toast.success("Results uploaded successfully!");
+      }
+    } catch (err) {
+      toast.error("Error in Response, Reload application! ");
+      setIsUploading(false);
+      return;
+    } finally {
+      // Reset loading state
+      setIsUploading(false);
+    }
+  }
+
+  // Function to update the `uploadResult` field in Supabase
+  const finalizeAndPublishResult = async () => {
+    if (!fetchedResultId) {
+      toast.warn("No result has been uploaded yet to finalize.");
+      return;
+    }
+
+    try {
+      // First, get the result details for the email notification
+      const { data: resultData, error: fetchError } = await supabase
+        .from("jmis_result")
+        .select("studentName, studentClass, term1Subjects, term2Subjects, term3Subjects")
+        .eq("id", fetchedResultId)
+        .single();
+
+      if (fetchError) throw fetchError;
+
+      const { /* data, */ error } = await supabase
+        .from("jmis_result")
+        .update({ uploadResult: true })
+        .eq("id", fetchedResultId);
+
+      if (error) throw error;
+      
+      // Determine which term has data
+      let termInfo = "Unknown Term";
+      let termSubjects = [];
+      if (resultData.term1Subjects && resultData.term1Subjects.length > 0) {
+        termInfo = "1st term";
+        termSubjects = resultData.term1Subjects;
+      } else if (resultData.term2Subjects && resultData.term2Subjects.length > 0) {
+        termInfo = "2nd term";
+        termSubjects = resultData.term2Subjects;
+      } else if (resultData.term3Subjects && resultData.term3Subjects.length > 0) {
+        termInfo = "3rd term";
+        termSubjects = resultData.term3Subjects;
+      }
+      
+      // Send email notification for published results
+      const emailSubject = 'Student Result Published';
+      const emailMessage = `Student result has been published:
+
+Student Name: ${resultData.studentName}
+Class: ${resultData.studentClass}
+Term: ${termInfo}
+Number of Subjects: ${termSubjects.length}`;
+      // await sendEmailNotification(emailSubject, emailMessage);
+      console.log('Email notification would have been sent:', emailSubject, emailMessage);
+      
+      toast.success("Result finalized and Uploaded");
+    } catch (error) {
+      toast.error("Error finalizing result: " + error.message);
+    }
+  }
+
+  const handleClosePreviewModal = () => setShowPreviewModal(false);
+
+  return (
+    <div>
+      {/* <NavbarComponent /> */}
+      <ToastContainer />
+      <div className="m-5">
+        <h1>Upload Results Session</h1>
+        {/* Show different buttons based on user role */}
+        {isTeacher ? (
+          // Teachers only see Upload Results and Preview buttons
+          <div className="d-flex flex gap-5">
+            <button
+              className="btn btn-primary my-3"
+              onClick={uploadResults}
+              disabled={isUploadButtonDisabled || isUploading}
+            >
+              {isUploading ? (
+                <>
+                  <Spinner animation="border" size="sm" /> Uploading...
+                </>
+              ) : (
+                "Upload Results"
+              )}
+            </button>
+            <button
+              className="btn btn-warning my-3"
+              onClick={() => setShowPreviewModal(true)} // Open the preview modal
+              disabled={!selectedStudent || !studentClassFilter || !termFilter}
+            >
+              Preview Result
+            </button>
+            <button
+              className="btn btn-secondary my-3"
+              onClick={() => setShowClassStats(!showClassStats)} // Toggle visibility
+            >
+              {showClassStats ? "Hide Class Stats" : "Show Class Stats"}
+            </button>
+            {studentClassFilter && termFilter && (
+              <div style={{ marginLeft: "20px", fontSize: "1rem", color: "#555" }}>
+                {classStats
+                  .filter(stat => stat.className === studentClassFilter)
+                  .map(stat => (
+                    <span key={stat.className} style={{ color: '#2d89ef', fontWeight: 600, fontSize: '1.5rem' }}>
+                      Class Total: {stat.totalPupils}, Results Uploaded: {stat.resultsUploaded}
+                    </span>
+                  ))}
+              </div>
+            )}
+          </div>
+        ) : (userAuth && userAuth.some && userAuth.some(auth => auth.email === user?.user_metadata?.email)) ? (
+          // Admin users see all buttons
+          <div className="d-flex flex gap-5">
+            <button
+              className="btn btn-success my-3"
+              onClick={finalizeAndPublishResult}
+            >
+              Finish Student Result Info & Publish Result
+            </button>
+            <button
+              className="btn btn-primary my-3"
+              onClick={uploadResults}
+              disabled={isUploadButtonDisabled || isUploading}
+            >
+              {isUploading ? (
+                <>
+                  <Spinner animation="border" size="sm" /> Uploading...
+                </>
+              ) : (
+                "Upload Results"
+              )}
+            </button>
+            <button
+              className="btn btn-warning my-3"
+              onClick={() => setShowPreviewModal(true)} // Open the preview modal
+              disabled={!selectedStudent || !studentClassFilter || !termFilter}
+            >
+              Preview Result
+            </button>
+            <button
+              className="btn btn-secondary my-3"
+              onClick={() => setShowClassStats(!showClassStats)} // Toggle visibility
+            >
+              {showClassStats ? "Hide Class Stats" : "Show Class Stats"}
+            </button>
+            {studentClassFilter && termFilter && (
+              <div style={{ marginLeft: "20px", fontSize: "1rem", color: "#555" }}>
+                {classStats
+                  .filter(stat => stat.className === studentClassFilter)
+                  .map(stat => (
+                    <span key={stat.className} style={{ color: '#2d89ef', fontWeight: 600, fontSize: '1.5rem' }}>
+                      Class Total: {stat.totalPupils}, Results Uploaded: {stat.resultsUploaded}
+                    </span>
+                  ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          // Unauthorized users see only Upload Results button
+          <div className="d-flex flex gap-5">
+            <button
+              className="btn btn-primary my-3"
+              onClick={uploadResults}
+              disabled={isUploadButtonDisabled || isUploading}
+            >
+              {isUploading ? (
+                <>
+                  <Spinner animation="border" size="sm" /> Uploading...
+                </>
+              ) : (
+                "Upload Results"
+              )}
+            </button>
+          </div>
+        )}
+        
+        {showClassStats && (
+          <div className="class-stats mt-5">
+            <h3 style={{ textAlign: "center", marginBottom: "20px", color: "#2d89ef" }}>
+              Class Statistics
+            </h3>
+            {classStats.map((stat, index) => (
+              <div
+                key={index}
+                className="card shadow-sm mb-3"
+                style={{
+                  borderRadius: "10px",
+                  border: "1px solid #ccc",
+                  overflow: "hidden",
+                }}
+              >
+                <div
+                  className="card-header d-flex justify-content-between align-items-center"
+                  style={{
+                    backgroundColor: "#f8f9fa",
+                    padding: "10px 15px",
+                    cursor: "pointer",
+                  }}
+                  onClick={async () => {
+                    if (expandedClass === stat.className) {
+                      setExpandedClass(null); // Collapse if already expanded
+                    } else {
+                      setExpandedClass(stat.className); // Expand the clicked class
+
+                      if (!uploadedStudents[stat.className]) {
+                        try {
+                          const termKey =
+                            termFilter === "1st term"
+                              ? "term1Subjects"
+                              : termFilter === "2nd term"
+                                ? "term2Subjects"
+                                : "term3Subjects";
+
+                          const { data, error } = await supabase
+                            .from("jmis_result")
+                            .select("studentName")
+                            .eq("studentClass", stat.className)
+                            .not(termKey, "is", null); // Dynamically check the correct term column
+
+                          if (error) throw error;
+
+                          setUploadedStudents((prev) => ({
+                            ...prev,
+                            [stat.className]: data.map((item) => item.studentName),
+                          }));
+                        } catch (err) {
+                          toast.error("Error fetching student names: " + err.message);
+                        }
+                      }
+                    }
+                  }}
+                >
+                  <span style={{ fontWeight: "bold", fontSize: "1.1rem" }}>
+                    {stat.className}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: "0.9rem",
+                      color: "#555",
+                    }}
+                  >
+                    Total Pupils: {stat.totalPupils} | Results Uploaded:{" "}
+                    {stat.resultsUploaded}
+                  </span>
+                </div>
+                {expandedClass === stat.className && (
+                  <div
+                    style={{
+                      backgroundColor: "#fff",
+                      padding: "10px 15px",
+                      borderTop: "1px solid #ccc",
+                    }}
+                  >
+                    <h5 style={{ marginBottom: "10px", color: "#2d89ef" }}>
+                      Uploaded Students:
+                    </h5>
+                    {uploadedStudents[stat.className]?.length > 0 ? (
+                      <ol style={{ paddingLeft: "20px" }}>
+                        {uploadedStudents[stat.className].map((student, idx) => (
+                          <li key={idx} style={{ marginBottom: "5px", color: "#333" }}>
+                            {student}
+                          </li>
+                        ))}
+                      </ol>
+                    ) : (
+                      <p style={{ color: "#555" }}>No students found.</p>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="d-flex flex gap-5">
+          <input
+            id="studentsAutocomplete"
+            className="home-select home-input"
+            value={selectedStudent}
+            onChange={(e) => setSelectedStudent(e.target.value)}
+            list="studentsOptionsList"
+            placeholder="Select Student Name"
+            style={{
+              padding: 10,
+              borderRadius: 5,
+              borderWidth: 1,
+              width: "60%",
+              marginTop: "20px",
+            }}
+          />
+          <datalist id="studentsOptionsList">
+            {studentsOptions.map((studentName, index) => (
+              <option key={index} value={studentName}>
+                {studentName}
+              </option>
+            ))}
+          </datalist>
+
+          <input
+            id="classAutocomplete"
+            className="home-select home-input"
+            value={studentClassFilter}
+            onChange={(e) => handleClassChange(e.target.value)}
+            list="classOptionsList"
+            placeholder="Insert Students Class"
+            style={{
+              padding: 10,
+              borderRadius: 5,
+              borderWidth: 1,
+              width: "60%",
+              marginTop: "20px",
+            }}
+          />
+          <datalist id="classOptionsList">
+            {classOptions.map((classOption, index) => (
+              <option key={index} value={classOption}>
+                {classOption}
+              </option>
+            ))}
+          </datalist>
+
+          {/* Custom Term Selector */}
+          <input
+            id="termAutocomplete"
+            className="home-select home-input"
+            value={termFilter}
+            onChange={(e) => setTermFilter(e.target.value)}
+            list="termOptionsList"
+            placeholder="Select Term"
+            style={{
+              padding: 10,
+              borderRadius: 5,
+              borderWidth: 1,
+              width: "60%",
+              marginTop: "20px",
+            }}
+          />
+          <datalist id="termOptionsList">
+            {termOptions.map((term, index) => (
+              <option key={index} value={term}>
+                {term}
+              </option>
+            ))}
+          </datalist>
+        </div>
+        <br />
+        <br />
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Subject</th>
+              <th>Test</th>
+              <th>Project</th>
+              <th>Examination</th>
+              <th>Total (100)</th>
+              <th>Grade</th>
+              <th>Teacher's Remark</th>
+            </tr>
+          </thead><tbody>
+            {subjects.map((subject) => (
+              <tr key={subject}>
+                <td>{subject}</td>
+                <td>
+                  <input
+                    type="number"
+                    className="form-control"
+                    placeholder={getClassLevelGroup(studentClassFilter.toLowerCase()) === "early-years" ? "Test Score" : "Test (30)"}
+                    value={scores[subject]?.test}
+                    onChange={(e) =>
+                      handleInputChange(subject, "test", e.target.value)
+                    }
+                  />
+                </td>
+                <td>
+                  <input
+                    type="number"
+                    className="form-control"
+                    placeholder={getClassLevelGroup(studentClassFilter.toLowerCase()) === "early-years" ? "Project Score" : "Project (10)"}
+                    value={scores[subject]?.project}
+                    onChange={(e) =>
+                      handleInputChange(subject, "project", e.target.value)
+                    }
+                  />
+                </td>
+                <td>
+                  <input
+                    type="number"
+                    className="form-control"
+                    placeholder={getClassLevelGroup(studentClassFilter.toLowerCase()) === "early-years" ? "Examination Score" : "Examination (60)"}
+                    value={scores[subject]?.examination}
+                    onChange={(e) =>
+                      handleInputChange(subject, "examination", e.target.value)
+                    }
+                  />
+                </td>
+                
+                  <td>{calculateTotal(scores[subject], getClassLevelGroup(studentClassFilter.toLowerCase()))}</td>
+                <td>{determineGrade(calculateTotal(scores[subject], getClassLevelGroup(studentClassFilter.toLowerCase())), getClassLevelGroup(studentClassFilter.toLowerCase()))}</td>
+                <td>
+                  <div className="d-flex flex-column gap-2">
+                    {/* Radio buttons to choose between auto-generated and custom remark */}
+                    <div className="d-flex gap-3">
+                      <div className="form-check">
+                        <input
+                          className="form-check-input"
+                          type="radio"
+                          name={`remarkType-${subject}`}
+                          id={`autoRemark-${subject}`}
+                          checked={!scores[subject]?.useCustomRemark}
+                          onChange={() => handleInputChange(subject, "useCustomRemark", false)}
+                        />
+                        <label className="form-check-label" htmlFor={`autoRemark-${subject}`}>
+                          Auto
+                        </label>
+                      </div>
+                      <div className="form-check">
+                        <input
+                          className="form-check-input"
+                          type="radio"
+                          name={`remarkType-${subject}`}
+                          id={`customRemark-${subject}`}
+                          checked={scores[subject]?.useCustomRemark}
+                          onChange={() => handleInputChange(subject, "useCustomRemark", true)}
+                        />
+                        <label className="form-check-label" htmlFor={`customRemark-${subject}`}>
+                          Custom
+                        </label>
+                      </div>
+                    </div>
+                    
+                    {/* Show auto-generated remarks dropdown when auto is selected */}
+                    {!scores[subject]?.useCustomRemark && (
+                      <select
+                        className="form-control"
+                        value={scores[subject]?.remark || ""}
+                        onChange={(e) =>
+                          handleInputChange(subject, "remark", e.target.value)
+                        }
+                      >
+                        <option value="">Select Auto Remark</option>
+                        {gradeRemarks[
+                          determineGrade(calculateTotal(scores[subject], getClassLevelGroup(studentClassFilter.toLowerCase())), getClassLevelGroup(studentClassFilter.toLowerCase()))
+                        ]?.map((remark, index) => (
+                          <option key={index} value={remark}>
+                            {remark}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    
+                    {/* Show custom remark input when custom is selected */}
+                    {scores[subject]?.useCustomRemark && (
+                      <input
+                        type="text"
+                        className="form-control"
+                        placeholder="Enter custom remark"
+                        value={scores[subject]?.customRemark || ""}
+                        onChange={(e) =>
+                          handleInputChange(subject, "customRemark", e.target.value)
+                        }
+                      />
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="overall-summary mt-5">
+  <h3>Overall Total: {calculateOverallTotal(studentClassFilter)}</h3>
+  <h3>Overall Grade: {calculateOverallGrade(studentClassFilter)}</h3>
+  <div className="d-flex flex-column gap-2">
+    <h3>Teacher's Remark:</h3>
+    {/* Radio buttons to choose between auto-generated and custom overall remark */}
+    <div className="d-flex gap-3">
+      <div className="form-check">
+        <input
+          className="form-check-input"
+          type="radio"
+          name="overallRemarkType"
+          id="autoOverallRemark"
+          checked={!scores?.useCustomOverallRemark}
+          onChange={() => handleInputChange("useCustomOverallRemark", "", false)}
+        />
+        <label className="form-check-label" htmlFor="autoOverallRemark">
+          Auto
+        </label>
+      </div>
+      <div className="form-check">
+        <input
+          className="form-check-input"
+          type="radio"
+          name="overallRemarkType"
+          id="customOverallRemark"
+          checked={scores?.useCustomOverallRemark}
+          onChange={() => handleInputChange("useCustomOverallRemark", "", true)}
+        />
+        <label className="form-check-label" htmlFor="customOverallRemark">
+          Custom
+        </label>
+      </div>
+    </div>
+    
+    {/* Show auto-generated overall remark when auto is selected */}
+    {!scores?.useCustomOverallRemark && (
+      <h4>Auto Teacher's Remark: {overallRemark(studentClassFilter)}</h4>
+    )}
+    
+    {/* Show custom overall remark input when custom is selected */}
+    {scores?.useCustomOverallRemark && (
+      <input
+        type="text"
+        className="form-control"
+        placeholder="Enter custom teacher remark"
+        value={scores?.customOverallRemark || ""}
+        onChange={(e) =>
+          handleInputChange("customOverallRemark", "", e.target.value)
+        }
+      />
+    )}
+  </div>
+  {/* Enhanced Additional Evaluation Section */}
+  <div className="additional-evaluation mt-4" style={{ marginTop: "20px" }}>
+    <h3
+      style={{
+        textAlign: "center",
+        fontSize: "1.5rem",
+        fontWeight: "bold",
+        color: "#2d89ef",
+        marginBottom: "20px",
+        borderBottom: "2px solid #ccc",
+        paddingBottom: "10px",
+      }}
+    >
+      Additional Evaluation
+    </h3>
+
+    {/* Attendance Section */}
+    <div className="attendance-section" style={{ marginBottom: "30px" }}>
+      <h4
+        style={{
+          fontSize: "1.3rem",
+          fontWeight: "600",
+          marginBottom: "15px",
+          color: "#2d89ef",
+        }}
+      >
+        Attendance
+      </h4>
+      <div className="form-group" style={{ marginBottom: "20px" }}>
+        <label htmlFor="daysPresent" style={{ fontWeight: "500", fontSize: "1rem" }}>
+          Days Present:
+        </label>
+        <input
+          id="daysPresent"
+          type="number"
+          className="form-control shadow elegant-input"
+          value={scores?.daysPresent?.value}
+          placeholder="Enter number of days present"
+          onChange={(e) => handleInputChange("daysPresent", "value", e.target.value)}
+          style={{
+            padding: "10px",
+            fontSize: "1rem",
+            borderRadius: "5px",
+            border: "1px solid #ccc",
+          }}
+        />
+      </div>
+      <div className="form-group" style={{ marginBottom: "10px" }}>
+        <label htmlFor="daysAbsent" style={{ fontWeight: "500", fontSize: "1rem" }}>
+          Days Absent:
+        </label>
+        <input
+          id="daysAbsent"
+          type="number"
+          className="form-control shadow elegant-input"
+          value={scores?.daysAbsent?.value}
+          placeholder="Enter number of days absent"
+          onChange={(e) => handleInputChange("daysAbsent", "value", e.target.value)}
+          style={{
+            padding: "10px",
+            fontSize: "1rem",
+            borderRadius: "5px",
+            border: "1px solid #ccc",
+          }}
+        />
+        <p
+          style={{
+            marginTop: "5px",
+            fontSize: "0.9rem",
+            color: "red",
+            fontStyle: "italic",
+          }}
+        >
+          (Instruction: Rate from 1 to 5)
+        </p>
+      </div>
+    </div>
+
+    {/* Affective Domain Section */}
+    <div className="affective-domain" style={{ marginBottom: "30px" }}>
+      <h4
+        style={{
+          fontSize: "1.3rem",
+          fontWeight: "600",
+          marginBottom: "15px",
+          color: "#2d89ef",
+        }}
+      >
+        Affective Domain
+      </h4>
+      {[
+        "punctuality",
+        "neatness",
+        "honesty",
+        "coOperation",
+        "leadership",
+        "helpingOthers",
+        "emotionalStability",
+        "health",
+        "attentiveness",
+        "attitudeToSchoolWork",
+      ].map((option) => (        <div className="form-group" key={option} style={{ marginBottom: "20px" }}>
+          <label
+            htmlFor={option}
+            style={{ fontWeight: "500", fontSize: "1rem", textTransform: "capitalize" }}
+          >
+            {option.replace(/_/g, " ").toUpperCase()}:
+          </label>
+          <input
+            id={option}
+            type="number"
+            className="form-control shadow elegant-input"
+            value={scores?.[option]?.value}
+            placeholder={`Rate ${option} from 1 to 5`}
+            onChange={(e) => handleInputChange(option, "value", e.target.value)}
+            style={{
+              padding: "10px",
+              fontSize: "1rem",
+              borderRadius: "5px",
+              border: "1px solid #ccc",
+            }}
+          />
+        </div>
+      ))}
+    </div>
+
+    {/* Psychomotor Domain Section */}
+    <div className="psychomotor-domain" style={{ marginBottom: "30px" }}>
+      <h4
+        style={{
+          fontSize: "1.3rem",
+          fontWeight: "600",
+          marginBottom: "15px",
+          color: "#2d89ef",
+        }}
+      >
+        Psychomotor Domain
+      </h4>
+      {[
+                "handWriting",
+                "verbalFrequency",
+        "games",
+        "handlingTools",
+        "drawingPainting",
+        "musicalSkills",
+      ].map((option) => (
+        <div className="form-group" key={option} style={{ marginBottom: "20px" }}>
+          <label
+            htmlFor={option}
+            style={{ fontWeight: "500", fontSize: "1rem", textTransform: "capitalize" }}
+          >
+            {option.replace(/_/g, " ").toUpperCase()}:
+          </label>
+          <input
+            id={option}
+            type="number"
+            className="form-control shadow elegant-input"
+            value={scores?.[option]?.value}
+            placeholder={`Rate ${option} from 1 to 5`}
+            onChange={(e) => handleInputChange(option, "value", e.target.value)}
+            style={{
+              padding: "10px",
+              fontSize: "1rem",
+              borderRadius: "5px",
+              border: "1px solid #ccc",
+            }}
+          />
+        </div>
+      ))}
+    </div>
+  </div>
+</div>
+        <Modal show={showPreviewModal} onHide={handleClosePreviewModal} size="xl" centered>
+          <Modal.Header closeButton>
+            <Modal.Title>Result Preview</Modal.Title>
+          </Modal.Header>
+          <Modal.Body>
+            <PreviewResultComponent
+              studentName={selectedStudent}
+              studentClass={studentClassFilter}
+              term={termFilter}
+              subjects={subjects}
+              scores={scores}
+            />
+          </Modal.Body>
+          <Modal.Footer>
+            <button className="btn btn-secondary" onClick={handleClosePreviewModal}>
+              Close
+            </button>
+          </Modal.Footer>
+        </Modal>
+      </div>
+    </div>
+  );
+}
+
+const PreviewResultComponent = ({ studentName, studentClass, term, subjects, scores }) => {
+  // Function to determine class level group
+  const classLevelGroup = getClassLevelGroup(studentClass.toLowerCase());
+  const getClassLevelGroup = (classKey) => {
+    if (classKey.includes("pre-nursery") || classKey.includes("nursery") || classKey.includes("creche")) {
+      return "early-years";
+    } else if (classKey.includes("year1") || classKey.includes("year2") || classKey.includes("year3") || 
+               classKey.includes("year4") || classKey.includes("year5") || classKey.includes("year6")) {
+      return "primary";
+    } else if (classKey.includes("year7") || classKey.includes("year8") || classKey.includes("year9")) {
+      return "secondary";
+    }
+    return "primary"; // default
+  };
+
+  const calculateTotal = (subjectScores, classLevelGroup) => {
+    // For all classes including early years: Test + Project + Examination = Total
+    const test = parseFloat(subjectScores.test || 0);
+    const project = parseFloat(subjectScores.project || 0);
+    const examination = parseFloat(subjectScores.examination || 0);
+    return test + project + examination;
+  };
+  const determineGrade = (total, classLevelGroup) => {
+    if (classLevelGroup === "early-years") {
+      // Alphabetical grading for early years (A, B, C, D, E)
+      if (total >= 90) return "A";
+      if (total >= 80) return "B";
+      if (total >= 70) return "C";
+      if (total >= 60) return "D";
+      return "E";
+    } else {
+      // Numerical grading for primary and secondary
+      if (total >= 96) return "A+";
+      if (total >= 86) return "A";
+      if (total >= 80) return "B+";
+      if (total >= 70) return "B";
+      if (total >= 66) return "C+";
+      if (total >= 56) return "C";
+      if (total >= 46) return "D";
+      return "E";
+    }
+  };
+
+  // Filter subjects that have valid scores
+  const validSubjects = subjects.filter((subject) => {
+    const subjectScores = scores[subject] || {};
+    if (classLevelGroup === "early-years") {
+      return (
+        subjectScores.test !== undefined &&
+        subjectScores.project !== undefined &&
+        subjectScores.examination !== undefined
+      );
+    } else {
+      return (
+        subjectScores.test !== undefined &&
+        subjectScores.project !== undefined &&
+        subjectScores.examination !== undefined
+      );
+    }
+  });
+
+  const calculateOverallTotal = () => {
+    return validSubjects.reduce((sum, subject) => {
+      return sum + calculateTotal(scores[subject], classLevelGroup);
+    }, 0);
+  };
+  const calculateOverallGrade = () => {
+    const overallTotal = calculateOverallTotal();
+    const average = validSubjects.length > 0 ? overallTotal / validSubjects.length : 0;
+    return determineGrade(average, classLevelGroup);
+  };
+  return (
+    <div style={{ padding: "20px", fontFamily: "Arial, sans-serif" }}>
+      <h2 style={{ textAlign: "center", color: "#2d89ef", marginBottom: "20px" }}>
+        Result Preview
+      </h2>
+      <div style={{ marginBottom: "20px" }}>
+        <p><strong>Student Name:</strong> {studentName}</p>
+        <p><strong>Class:</strong> {studentClass}</p>
+        <p><strong>Term:</strong> {term}</p>
+      </div>
+      <table
+        style={{
+          width: "100%",
+          borderCollapse: "collapse",
+          marginBottom: "20px",
+          fontSize: "1rem",
+        }}
+      >
+        <thead>
+          <tr style={{ backgroundColor: "#f8f9fa", textAlign: "left" }}>
+            <th style={{ border: "1px solid #ddd", padding: "8px" }}>Subject</th>
+            <th style={{ border: "1px solid #ddd", padding: "8px" }}>Test</th>
+            <th style={{ border: "1px solid #ddd", padding: "8px" }}>Project</th>
+            <th style={{ border: "1px solid #ddd", padding: "8px" }}>Examination</th>
+            <th style={{ border: "1px solid #ddd", padding: "8px" }}>Total (100)</th>
+            <th style={{ border: "1px solid #ddd", padding: "8px" }}>Grade</th>
+            <th style={{ border: "1px solid #ddd", padding: "8px" }}>Teacher's Remark</th>
+          </tr>        </thead>
+        <tbody>
+          {subjects.map((subject) => {
+            const subjScore = scores[subject] || {};
+            const total = calculateTotal(subjScore, classLevelGroup);
+            const grade = determineGrade(total, classLevelGroup);
+            return (
+              <tr key={subject}>
+                <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subject}</td>
+                <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.test || "0"}</td>
+                <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.project || "0"}</td>
+                <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.examination || "0"}</td>
+                {classLevelGroup !== "early-years" && (
+                  <td style={{ border: "1px solid #ddd", padding: "8px" }}>{total}</td>
+                )}
+                <td style={{ border: "1px solid #ddd", padding: "8px" }}>{grade}</td>
+                <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.remark || ""}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <div style={{ textAlign: "center", marginTop: "20px" }}>
+        <h3 style={{ color: "#2d89ef" }}>
+          Overall Total: {calculateOverallTotal()}
+        </h3>
+        <h3 style={{ color: "#2d89ef" }}>
+          Overall Grade: {validSubjects.length > 0 ? calculateOverallGrade() : "N/A"}
+        </h3>
+      </div>
+    </div>
+  );
+};
