@@ -133,7 +133,7 @@ export default function TermlyFees() {
     const [userauth, setUserAuth] = useState([]); // State for userauth
 
     return (
-        <div className="flex flex-col items-center justify-center h-screen pt-5">
+        <div className="flex flex-col items-center justify-start min-h-screen py-5 w-full">
             <div className="flex flex-col items-center justify-center">
                 {/* Show loading indicator while verifying credentials */}
                 {loading ? (

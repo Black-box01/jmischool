@@ -216,7 +216,7 @@ Student Class: ${studentData.class}`
   const passportUrl = 'https://btnatydmfunhwgoeguus.supabase.co/storage/v1/object/public/passport///'
 
   return (
-    <div className="flex flex-col items-center justify-center h-screen pt-5">
+    <div className="flex flex-col items-center justify-start min-h-screen py-5 w-full">
       <div className="flex flex-col items-center justify-center">
         {/* Show loading indicator while verifying credentials */}
         {loading ? (
