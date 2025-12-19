@@ -1,17 +1,10 @@
 {
-  "builds": [
-    {
-      "src": "package.json",
-      "use": "@vercel/next",
-      "config": {
-        "includeFiles": [
-          "next.config.ts"
-        ]
-      }
-    }
-  ],
+  "buildCommand": "npm run vercel-build",
+  "outputDirectory": ".next",
   "github": {
     "silent": true
   },
-  "buildCommand": "npm run vercel-build"
+  "env": {
+    "NPM_CONFIG_LEGACY_PEER_DEPS": "true"
+  }
 }

@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "vercel-build": "npm install --legacy-peer-deps && npm run build"
+    "vercel-build": "NPM_CONFIG_LEGACY_PEER_DEPS=true npm install && npm run build"
   },
   "resolutions": {
     "react": "19.2.3",
@@ -35,7 +35,7 @@
     "xlsx": "^0.18.5"
   },
   "optionalDependencies": {
-    "flutterwave-react-v3": "^1.3.2"
+    "flutterwave-react-v3": "^1.0.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
