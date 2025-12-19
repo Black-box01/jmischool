@@ -11,7 +11,8 @@ import Modal from "react-bootstrap/Modal";
 import Form from "react-bootstrap/Form";
 import { supabase } from "../supabaseClient.js";
 import { useRouter } from "next/router"; // Importing useRouter for navigation
-import logo from '../assets/logo.png'
+// Using logo from public directory
+const logo = '/logo.jpg';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 

@@ -9,7 +9,8 @@ import "../styles/NewPayment.css";
 import { Modal, Button } from 'react-bootstrap';
 import backgroundImage from "../assets/bgtest.png";
 import { FlutterWaveButton, closePaymentModal } from 'flutterwave-react-v3';
-import logo from "../assets/logo.png";
+// Using logo from public directory
+const logo = '/logo.jpg';
 
 const NewPaymentWithPaystack = () => {
     const [user, setUser] = useState();

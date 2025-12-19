@@ -72,7 +72,7 @@ export default function FullPayment() {
     };
     
     initializeData();
-  }, [navigate]);
+  }, [router]);
 
   useEffect(() => {
     // Fetch all payment records

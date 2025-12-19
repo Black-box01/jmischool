@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from "react";
 import 'bootstrap/dist/css/bootstrap.min.css';
 import "../styles/ResultCardComponent.css";
-import logo from '../assets/logo.jpg';
+// Using logo from public directory
+const logo = '/logo.jpg';
 import { useLocation } from "react-router-dom";
 import { supabase } from "../supabaseClient";
 import approved from '../assets/approved.png';

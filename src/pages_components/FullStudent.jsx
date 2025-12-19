@@ -85,7 +85,7 @@ export default function FullStudent() {
     };
     
     initializeData();
-  }, [navigate]);
+  }, [router]);
 
   const handleEditClick = (student) => { // {{ edit_5 }}
     setEditingStudent(student);

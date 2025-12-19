@@ -3,7 +3,8 @@ import { Auth } from "@supabase/auth-ui-react";
 import { ThemeSupa } from "@supabase/auth-ui-shared";
 import { useRouter } from "next/router";
 import { supabase } from "../supabaseClient";
-import logo from "../assets/logo.png";
+// Using logo from public directory
+const logo = "/logo.jpg";
 import { Image } from "react-bootstrap";
 
 export default function Login() {
@@ -27,14 +28,8 @@ export default function Login() {
           // Fallback to window.location for cases where router is not available
           window.location.href = "/home";
         }
-      } else {
-        if (isRouterAvailable) {
-          router.push("/login"); // Navigate to home if signed out
-        } else {
-          // Fallback to window.location for cases where router is not available
-          window.location.href = "/login";
-        }
       }
+      // Don't redirect on SIGNED_OUT to avoid infinite loop on login page
     });
 
     // Cleanup subscription on unmount

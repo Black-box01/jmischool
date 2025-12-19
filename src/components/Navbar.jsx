@@ -11,7 +11,8 @@ import { createClient } from "@supabase/supabase-js";
 import { FaSync } from "react-icons/fa";
 import { useRouter } from "next/router";
 import { supabase } from "../supabaseClient";
-import logo from '../assets/logo.png'
+// Using logo from public directory
+const logo = '/logo.jpg';
 
 export const NavbarComponent = () => {
   const [userauth, setUserAuth] = useState([]);

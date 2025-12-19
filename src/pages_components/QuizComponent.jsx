@@ -5,7 +5,8 @@ import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { supabase } from "../supabaseClient.js";
 import '../styles/QuizComponent.css';
-import logo from '../assets/logo.png';
+// Using logo from public directory
+const logo = '/logo.jpg';
 import { FaCheck, FaTrophy, FaEye, FaEyeSlash } from 'react-icons/fa';
 
 const schoolSubjects = {
