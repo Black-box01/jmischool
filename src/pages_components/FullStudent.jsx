@@ -274,12 +274,12 @@ Student Class: ${studentData.class}`
                     <thead>
                       <tr>
                         <th>Serial No</th>
-                        <th>Passport</th> {/* Added Passport column */}
+                        <th>Passport</th>
                         <th>Name</th>
                         <th>Class</th>
                         <th>Gender</th>
                         <th>Parent Contact</th>
-                        <th>Actions</th> {/* Added Actions column */}
+                        <th>Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -291,7 +291,7 @@ Student Class: ${studentData.class}`
                         .map((student, index) => ( // {{ edit_8 }}
                           <tr key={student.id}>
                             <td>{index + 1}</td>
-                             <td>
+                            <td>
         <img
           src={`${passportUrl}${student.passport}`}
           alt={`${student.name}'s passport`}
@@ -344,14 +344,14 @@ Student Class: ${studentData.class}`
                               )}
                             </td>
                             <td>
-          {userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email) ? (
-                              editingStudent?.id === student.id ? (
-                                <button onClick={handleSaveClick} className="btn btn-success">Save</button>
-                              ) : (
-                                <div className="d-flex gap-2">
-                                  <button onClick={() => handleEditClick(student)} className="btn btn-primary">Edit</button>
-                                  <button onClick={() => handleDeleteClick(student.id)} className="btn btn-danger">Delete</button> {/* {{ edit_7 }} */}
-                                </div>
+                              {userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email) ? (
+                                editingStudent?.id === student.id ? (
+                                  <button onClick={handleSaveClick} className="btn btn-success">Save</button>
+                                ) : (
+                                  <div className="d-flex gap-2">
+                                    <button onClick={() => handleEditClick(student)} className="btn btn-primary">Edit</button>
+                                    <button onClick={() => handleDeleteClick(student.id)} className="btn btn-danger">Delete</button>
+                                  </div>
                                 )
                               ) : (
                                 <button className="btn" disabled>Only For Admins</button>

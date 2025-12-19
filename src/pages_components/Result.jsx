@@ -1798,7 +1798,6 @@ Number of Subjects: ${termSubjects.length}`;
 
 const PreviewResultComponent = ({ studentName, studentClass, term, subjects, scores }) => {
   // Function to determine class level group
-  const classLevelGroup = getClassLevelGroup(studentClass.toLowerCase());
   const getClassLevelGroup = (classKey) => {
     if (classKey.includes("pre-nursery") || classKey.includes("nursery") || classKey.includes("creche")) {
       return "early-years";
@@ -1810,6 +1809,8 @@ const PreviewResultComponent = ({ studentName, studentClass, term, subjects, sco
     }
     return "primary"; // default
   };
+  
+  const classLevelGroup = getClassLevelGroup(studentClass.toLowerCase());
 
   const calculateTotal = (subjectScores, classLevelGroup) => {
     // For all classes including early years: Test + Project + Examination = Total

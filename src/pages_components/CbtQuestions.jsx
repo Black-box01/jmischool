@@ -220,6 +220,12 @@ const CbtQuestions = () => {
   
   const handleDocumentUpload = () => {
     setShowCustomAlert(false); // Close the custom alert modal
+    
+    // Only run in browser environment
+    if (typeof window === 'undefined') {
+      return;
+    }
+    
     const fileInput = document.createElement("input");
     fileInput.type = "file";
     fileInput.accept = ".json, .docx"; // Accept JSON and Word files
@@ -249,7 +255,7 @@ const CbtQuestions = () => {
           } else if (file.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") {
             // Handle Word document file
             // Removed mammoth usage for browser compatibility
-            alert("Word document upload is not supported in the browser version. Please use the .json format.");
+            toast.error("Word document upload is not supported in the browser version. Please use the .json format.");
             throw new Error("Word document upload is not supported in the browser version. Please use the .json format.");
           } else {
             throw new Error("Unsupported file type. Please upload a .json or .docx file.");
