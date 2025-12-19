@@ -1,7 +1,7 @@
 import * as XLSX from "xlsx";
 import React, { useEffect, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
-import { useNavigate } from "react-router-dom";
+import { useRouter } from "next/router";
 import { NavbarComponent } from "../components/Navbar.jsx";
 import { supabase } from "../supabaseClient.js";
 import { ToastContainer, toast } from 'react-toastify';
@@ -20,7 +20,16 @@ export default function FullStudent() {
   const [enlargedImage, setEnlargedImage] = useState(null); // State for enlarged image view
   const [loading, setLoading] = useState(true); // Add loading state
   const [userauth, setUserAuth] = useState([]); // State for userauth
-  const navigate = useNavigate();
+  // Safely initialize router
+    let router;
+    let isRouterAvailable = false;
+    
+    try {
+      router = useRouter();
+      isRouterAvailable = router && router.push;
+    } catch (error) {
+      console.warn('NextRouter not available in this context');
+    }
 
   // Consolidate all data fetching into a single useEffect
   useEffect(() => {
@@ -58,7 +67,12 @@ export default function FullStudent() {
         // Check if user is a teacher and redirect if needed
         const isTeacher = teacherData.data && teacherData.data.some(auth => auth.email === currentUser?.user_metadata?.email);
         if (isTeacher) {
-          navigate('/home');
+          if (isRouterAvailable) {
+            router.push('/home');
+          } else {
+            // Fallback to window.location for cases where router is not available
+            window.location.href = '/home';
+          }
           return;
         }
       } catch (error) {
@@ -382,7 +396,12 @@ Student Class: ${studentData.class}`
             </p>
             <button
               onClick={() => {
-                navigate('/login');
+                if (isRouterAvailable) {
+                  router.push('/login');
+                } else {
+                  // Fallback to window.location for cases where router is not available
+                  window.location.href = '/login';
+                }
               }}
               className="btn btn-primary"
               style={{

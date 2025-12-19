@@ -9,7 +9,7 @@ import Offcanvas from "react-bootstrap/Offcanvas";
 import React, { useEffect, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { FaSync } from "react-icons/fa";
-import { Link, useMatch, useNavigate, useResolvedPath } from "react-router-dom";
+import { useRouter } from "next/router";
 import { supabase } from "../supabaseClient";
 import logo from '../assets/logo.png'
 
@@ -18,7 +18,16 @@ export const NavbarComponent = () => {
   const [user, setUser] = useState();
 
   
-  const navigate = useNavigate();
+  // Safely initialize router
+  let router;
+  let isRouterAvailable = false;
+  
+  try {
+    router = useRouter();
+    isRouterAvailable = router && router.push;
+  } catch (error) {
+    console.warn('NextRouter not available in this context');
+  }
 
   const refreshPage = () => {
     window.location.reload(); // Function to refresh the page
@@ -26,7 +35,12 @@ export const NavbarComponent = () => {
 
   const signOutUser = async () => {
     const { error } = await supabase.auth.signOut();
-    navigate("/login");
+    if (isRouterAvailable) {
+      router.push("/login");
+    } else {
+      // Fallback to window.location for cases where router is not available
+      window.location.href = "/login";
+    }
   };
   useEffect(() => {
     const getUserData = async () => {

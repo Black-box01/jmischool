@@ -4,7 +4,7 @@ import * as XLSX from "xlsx";
 import React, { useEffect, useState } from "react";
 import ReactDOMServer from "react-dom/server";
 import backgroundImage from "../assets/bgtest.png";
-import { useNavigate } from "react-router-dom";
+import { useRouter } from "next/router";
 import { NavbarComponent } from "../components/Navbar.jsx";
 import { supabase } from "../supabaseClient.js";
 import { ToastContainer, toast } from 'react-toastify';
@@ -14,7 +14,16 @@ export default function FullPayment() {
   const [user, setUser] = useState();
   const [teacherAuth, setTeacherAuth] = useState([]);
   const [loading, setLoading] = useState(true); // Add loading state
-  const navigate = useNavigate();
+  // Safely initialize router
+    let router;
+    let isRouterAvailable = false;
+    
+    try {
+      router = useRouter();
+      isRouterAvailable = router && router.push;
+    } catch (error) {
+      console.warn('NextRouter not available in this context');
+    }
   const [pay, setPay] = useState([]);
   const [editedPayment, setEditedPayment] = useState(null); // Edited payment state
   const [searchTerm, setSearchTerm] = useState(""); // State for search filter
@@ -46,7 +55,12 @@ export default function FullPayment() {
         // Check if user is a teacher and redirect if needed
         const isTeacher = teacherData.data && teacherData.data.some(auth => auth.email === currentUser?.user_metadata?.email);
         if (isTeacher) {
-          navigate('/home');
+          if (isRouterAvailable) {
+            router.push('/home');
+          } else {
+            // Fallback to window.location for cases where router is not available
+            window.location.href = '/home';
+          }
           return;
         }
       } catch (error) {
@@ -446,7 +460,12 @@ export default function FullPayment() {
               </p>
               <button
                 onClick={() => {
-                  navigate('/login');
+                  if (isRouterAvailable) {
+                    router.push('/login');
+                  } else {
+                    // Fallback to window.location for cases where router is not available
+                    window.location.href = '/login';
+                  }
                 }}
                 className="btn btn-primary"
                 style={{

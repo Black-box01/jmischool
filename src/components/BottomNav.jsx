@@ -1,5 +1,6 @@
 import React from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useRouter } from "next/router";
+import { usePathname } from "next/navigation";
 import { supabase } from "../supabaseClient";
 import { FaHome, FaMoneyBill, FaUserGraduate, FaCalendarAlt, FaFileAlt, FaChalkboardTeacher, FaCreditCard, FaBook, FaUsers, FaChartBar, FaCog, FaSignOutAlt } from "react-icons/fa";
 
@@ -18,12 +19,27 @@ const navItems = [
 ];
 
 const BottomNav = () => {
-  const navigate = useNavigate();
-  const location = useLocation();
+  // Safely initialize router
+  let router;
+  let isRouterAvailable = false;
+  
+  try {
+    router = useRouter();
+    isRouterAvailable = router && router.push;
+  } catch (error) {
+    console.warn('NextRouter not available in this context');
+  }
+  
+  const pathname = usePathname();
 
   const signOutUser = async () => {
     await supabase.auth.signOut();
-    navigate("/login");
+    if (isRouterAvailable) {
+      router.push("/login");
+    } else {
+      // Fallback to window.location for cases where router is not available
+      window.location.href = "/login";
+    }
   };
 
   return (
@@ -44,12 +60,19 @@ const BottomNav = () => {
       {navItems.map((item) => (
         <button
           key={item.path}
-          onClick={() => navigate(item.path)}
+          onClick={() => {
+            if (isRouterAvailable) {
+              router.push(item.path);
+            } else {
+              // Fallback to window.location for cases where router is not available
+              window.location.href = item.path;
+            }
+          }}
           style={{
             flex: "1 0 80px",
             background: "none",
             border: "none",
-            color: location.pathname === item.path ? "#007bff" : "#fff",
+            color: pathname === item.path ? "#007bff" : "#fff",
             fontSize: 24,
             display: "flex",
             flexDirection: "column",

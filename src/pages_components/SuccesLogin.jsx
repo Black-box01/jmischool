@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
-import { useNavigate } from "react-router-dom";
+import { useRouter } from "next/router";
 import { NavbarComponent } from "../components/Navbar.jsx";
 import { supabase } from "../supabaseClient.js";
 

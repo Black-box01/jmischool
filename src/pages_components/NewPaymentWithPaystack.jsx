@@ -1,6 +1,6 @@
 import "bootstrap/dist/css/bootstrap.min.css";
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useRouter } from "next/router";
 import { v4 as uuid } from "uuid";
 import { supabase } from "../supabaseClient.js";
 import { ToastContainer, toast } from 'react-toastify';
@@ -13,7 +13,16 @@ import logo from "../assets/logo.png";
 
 const NewPaymentWithPaystack = () => {
     const [user, setUser] = useState();
-    const navigate = useNavigate();
+    // Safely initialize router
+    let router;
+    let isRouterAvailable = false;
+    
+    try {
+        router = useRouter();
+        isRouterAvailable = router && router.push;
+    } catch (error) {
+        console.warn('NextRouter not available in this context');
+    }
 
     const formattedDate = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useRouter } from 'next/router';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
@@ -149,9 +149,18 @@ const schoolSubjects = {
 };
 
 const QuizComponent = () => {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const { name, newClass, currentTerm, newSex, subject, duration } = location.state;
+  // Safely initialize router
+  let router;
+  let isRouterAvailable = false;
+  
+  try {
+    router = useRouter();
+    isRouterAvailable = router && router.push;
+  } catch (error) {
+    console.warn('NextRouter not available in this context');
+  }
+  
+  const { name, newClass, currentTerm, newSex, subject, duration } = router?.query || {};
 
   const [questions, setQuestions] = useState([]);
   const [currentQuestion, setCurrentQuestion] = useState(0);
@@ -481,7 +490,14 @@ const QuizComponent = () => {
                   <button onClick={handleSubmitExam} className="btn btn-primary mt-3">
                     {isSubmitted ? "Exam Submitted Successfully" : "Submit Exam"}
                   </button>
-                  <button onClick={() => navigate('/CBTHome')} className="btn btn-secondary mt-3">Finish</button>
+                  <button onClick={() => {
+                    if (isRouterAvailable) {
+                      router.push('/CBTHome');
+                    } else {
+                      // Fallback to window.location for cases where router is not available
+                      window.location.href = '/CBTHome';
+                    }
+                  }} className="btn btn-secondary mt-3">Finish</button>
                 </div>
               </div>
             ) : (

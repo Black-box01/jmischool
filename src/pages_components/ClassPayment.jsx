@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useRouter } from "next/router";
 import { NavbarComponent } from "../components/Navbar.jsx";
 import { supabase } from "../supabaseClient.js";
 import { ToastContainer, toast } from 'react-toastify';
@@ -15,7 +15,15 @@ export default function ClassPayment() {
   const [teacherAuth, setTeacherAuth] = useState([]); // Fixed: Initialize with useState
   const [userAuth, setUserAuth] = useState([]); // Add userAuth state
   
-  const navigate = useNavigate();
+  // Safely initialize router
+  const router = useRouter();
+  let isRouterAvailable = false;
+  
+  try {
+    isRouterAvailable = router && router.push;
+  } catch (error) {
+    console.warn('NextRouter not available in this context');
+  }
 
   // Consolidate all data fetching into a single useEffect
   useEffect(() => {
@@ -265,7 +273,12 @@ export default function ClassPayment() {
             </p>
             <button
               onClick={() => {
-                navigate('/login');
+                if (isRouterAvailable) {
+                  router.push('/login');
+                } else {
+                  // Fallback to window.location for cases where router is not available
+                  window.location.href = '/login';
+                }
               }}
               className="btn btn-primary"
               style={{

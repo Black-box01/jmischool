@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useRouter } from 'next/router';
 import { supabase } from '../supabaseClient';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
@@ -56,7 +56,16 @@ const CbtQuestions = () => {
   //   return;
   // }; // Unused
 
-  const navigate = useNavigate();
+  // Safely initialize router
+  let router;
+  let isRouterAvailable = false;
+  
+  try {
+    router = useRouter();
+    isRouterAvailable = router && router.push;
+  } catch (error) {
+    console.warn('NextRouter not available in this context');
+  }
 
   const fetchCbtQuestions = async () => {
     try {
@@ -612,7 +621,12 @@ Number of Questions: ${questionsData.length}`;
               </p>
               <button
                 onClick={() => {
-                  navigate('/login');
+                  if (isRouterAvailable) {
+                    router.push('/login');
+                  } else {
+                    // Fallback to window.location for cases where router is not available
+                    window.location.href = '/login';
+                  }
                 }}
                 className="btn btn-primary"
                 style={{

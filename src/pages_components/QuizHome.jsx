@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useRouter } from 'next/router';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import '../styles/QuizHome.css';
 import { ToastContainer, toast } from 'react-toastify';
@@ -25,7 +25,16 @@ const QuizHome = () => {
   const [inputPassword, setInputPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false); // State to manage password visibility
 
-  const navigate = useNavigate();
+  // Safely initialize router
+  let router;
+  let isRouterAvailable = false;
+  
+  try {
+    router = useRouter();
+    isRouterAvailable = router && router.push;
+  } catch (error) {
+    console.warn('NextRouter not available in this context');
+  }
 
   useEffect(() => {
     const fetchAdminPassword = async () => {
@@ -117,16 +126,30 @@ const QuizHome = () => {
   };
 
   const handleStartExam = (subject, duration) => {
-    navigate('/CBT', {
-      state: {
+    if (isRouterAvailable) {
+      router.push({
+        pathname: '/CBT',
+        query: {
+          name,
+          newClass,
+          currentTerm,
+          newSex,
+        subject,
+        duration
+      }
+    });
+    } else {
+      // Fallback to window.location for cases where router is not available
+      const queryParams = new URLSearchParams({
         name,
         newClass,
         currentTerm,
         newSex,
         subject,
         duration
-      }
-    });
+      }).toString();
+      window.location.href = `/CBT?${queryParams}`;
+    }
   };
 
   const classOptions = [

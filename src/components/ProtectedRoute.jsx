@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useRouter } from 'next/router';
 import { supabase } from '../supabaseClient';
 
 const ProtectedRoute = ({ children, allowedRoles = ['admin'] }) => {
@@ -7,7 +7,16 @@ const ProtectedRoute = ({ children, allowedRoles = ['admin'] }) => {
   const [userAuth, setUserAuth] = useState([]);
   const [teacherAuth, setTeacherAuth] = useState([]);
   const [loading, setLoading] = useState(true);
-  const navigate = useNavigate();
+  // Safely initialize router
+  let router;
+  let isRouterAvailable = false;
+  
+  try {
+    router = useRouter();
+    isRouterAvailable = router && router.push;
+  } catch (error) {
+    console.warn('NextRouter not available in this context');
+  }
 
   useEffect(() => {
     const checkUser = async () => {
@@ -16,7 +25,12 @@ const ProtectedRoute = ({ children, allowedRoles = ['admin'] }) => {
         const { data: { user: currentUser } } = await supabase.auth.getUser();
         
         if (!currentUser) {
-          navigate('/login');
+          if (isRouterAvailable) {
+            router.push('/login');
+          } else {
+            // Fallback to window.location for cases where router is not available
+            window.location.href = '/login';
+          }
           return;
         }
         
@@ -51,13 +65,23 @@ const ProtectedRoute = ({ children, allowedRoles = ['admin'] }) => {
         
         if (!hasRequiredRole) {
           // Redirect to home/dashboard if user doesn't have required role
-          navigate('/home');
+          if (isRouterAvailable) {
+            router.push('/home');
+          } else {
+            // Fallback to window.location for cases where router is not available
+            window.location.href = '/home';
+          }
         }
       } catch (error) {
         console.error('Error checking user authorization:', error);
         // Still show loading indicator instead of immediately redirecting
         setTimeout(() => {
-          navigate('/login');
+          if (isRouterAvailable) {
+            router.push('/login');
+          } else {
+            // Fallback to window.location for cases where router is not available
+            window.location.href = '/login';
+          }
         }, 2000); // Give user time to see the loading indicator
       } finally {
         setLoading(false);
