@@ -8,7 +8,18 @@ import 'react-toastify/dist/ReactToastify.css';
 import "../styles/NewPayment.css";
 import { Modal, Button } from 'react-bootstrap';
 import backgroundImage from "../assets/bgtest.png";
-import { FlutterWaveButton, closePaymentModal } from 'flutterwave-react-v3';
+// Try to import FlutterWaveButton, but handle case where it might not be available
+let FlutterWaveButton, closePaymentModal;
+try {
+  const flutterwave = require('flutterwave-react-v3');
+  FlutterWaveButton = flutterwave.FlutterWaveButton;
+  closePaymentModal = flutterwave.closePaymentModal;
+} catch (e) {
+  console.warn('Flutterwave not available:', e);
+  // Create mock components
+  FlutterWaveButton = () => <div>Payment gateway temporarily unavailable</div>;
+  closePaymentModal = () => {};
+}
 // Using logo from public directory
 const logo = '/logo.jpg';
 
