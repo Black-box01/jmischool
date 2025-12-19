@@ -8,7 +8,8 @@ import Form from 'react-bootstrap/Form';
 import Modal from 'react-bootstrap/Modal';
 // import * as mammoth from 'mammoth';
 // Mammoth removed for browser compatibility
-import cbtTemplate from '../assets/CBT_Question_Template.docx';
+// Reference to the template file in the public directory
+const cbtTemplate = '/CBT_Question_Template.docx';
 // import emailjs from '@emailjs/browser'; // Unused
 // import { sendEmailNotification as sendEmailNotificationClient, getAdminEmail } from '../api/emailClient';
 // EMAIL FUNCTIONALITY COMMENTED OUT FOR VERCEL DEPLOYMENT

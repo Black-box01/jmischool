@@ -6,7 +6,16 @@ import { supabase } from "../supabaseClient.js";
 
 export default function SuccesLogin() {
   const [user, setUser] = useState();
-  const navigate = useNavigate();
+  // Safely initialize router
+  let router;
+  let isRouterAvailable = false;
+  
+  try {
+    router = useRouter();
+    isRouterAvailable = router && router.push;
+  } catch (error) {
+    console.warn('NextRouter not available in this context');
+  }
 
   useEffect(() => {
     const getUserData = async () => {
@@ -22,7 +31,7 @@ export default function SuccesLogin() {
 
   const signOutUser = async () => {
     const { error } = await supabase.auth.signOut();
-    navigate("/login");
+    router.push("/login");
   };
 
   const [userauth, setUserAuth] = useState([]); // State for userauth
@@ -61,7 +70,7 @@ export default function SuccesLogin() {
         ) : (
           <div style={{ justifyContent: 'center', alignItems: 'center', flex: 1, width: '60%', textAlign: 'center', margin: 'auto' }}>
             <h1 style={{ marginBottom: 40 }}>User not found, please check your internet connection and login again</h1>
-            <button onClick={() => { navigate("/login") }} className="btn btn-primary">Login again</button>
+            <button onClick={() => { router.push("/login") }} className="btn btn-primary">Login again</button>
           </div>
         )}
       </div>

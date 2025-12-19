@@ -43,7 +43,7 @@ export default function Login() {
         authListener(); // Call the function to unsubscribe
       }
     };
-  }, [navigate]); // Add navigate to dependency array
+  }, [router]); // Add router to dependency array
 
   return (
     <div>
