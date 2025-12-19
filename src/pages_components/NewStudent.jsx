@@ -6,6 +6,7 @@ import { NavbarComponent } from "../components/Navbar";
 import { supabase } from "../supabaseClient";
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import { sendEmailNotification } from "../api/emailNotificationService";
 import "../styles/NewStudent.css";
 import * as XLSX from 'xlsx';
 
@@ -124,6 +125,11 @@ export default function NewStudent() {
     }
   };
 
+  // Get current user's email for audit trail
+  const getCurrentUserEmail = () => {
+    return user?.user_metadata?.email || 'Unknown User';
+  };
+
   const handleStudentInput = async () => {
     setLoading(true);
     try {
@@ -148,6 +154,18 @@ export default function NewStudent() {
         toast.error("Error creating student: " + error.message);
       } else {
         toast.success("Student Successfully Added to Database!");
+        
+        // Send email notification for new student
+        const currentUserEmail = getCurrentUserEmail();
+        const emailSubject = 'New Student Added';
+        const emailMessage = `A new student record has been added by ${currentUserEmail}:
+
+Student Name: ${name}
+Class: ${className}
+Gender: ${sex}
+Parent Contact: ${parentContact}`;
+        await sendEmailNotification(supabase, emailSubject, emailMessage);
+        
         setName("");
         setClassName("");
         setSex("");
@@ -301,6 +319,17 @@ export default function NewStudent() {
           toast.error(`Error adding student ${student.name}: ${insertError.message}`);
         } else {
           toast.success(`Successfully added student: ${student.name}`);
+          
+          // Send email notification for bulk student addition
+          const currentUserEmail = getCurrentUserEmail();
+          const emailSubject = 'New Student Added (Bulk Upload)';
+          const emailMessage = `A new student record has been added via bulk upload by ${currentUserEmail}:
+
+Student Name: ${student.name}
+Class: ${student.class}
+Gender: ${student.sex}
+Token: ${student.token}`;
+          await sendEmailNotification(supabase, emailSubject, emailMessage);
         }
       }
       

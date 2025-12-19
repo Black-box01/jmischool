@@ -6,6 +6,7 @@ import { v4 as uuid } from "uuid";
 import { supabase } from "../supabaseClient.js";
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import { sendEmailNotification } from "../api/emailNotificationService";
 import "../styles/NewPayment.css";
 
 const NewPayment = () => {
@@ -130,6 +131,11 @@ const NewPayment = () => {
         }));
     };
 
+    // Get current user's email for audit trail
+    const getCurrentUserEmail = () => {
+        return user?.user_metadata?.email || 'Unknown User';
+    };
+
     const createPayments = async (receiptImageUrl) => {
         if (
             selectedPayments.length === 0 ||
@@ -188,6 +194,19 @@ const NewPayment = () => {
                         toast.error("Error updating payment: " + updateError.message);
                     } else {
                         toast.success(`Payment for ${paymentData.description} updated successfully!`);
+                        
+                        // Send email notification for payment update
+                        const currentUserEmail = getCurrentUserEmail();
+                        const emailSubject = 'Payment Updated';
+                        const emailMessage = `A payment record has been updated by ${currentUserEmail}:
+
+Student Name: ${paymentData.name}
+Class: ${paymentData.class}
+Payment Type: ${paymentData.description}
+Amount: ${paymentData.amountpaid}
+Term: ${paymentData.currentterm}
+Date: ${paymentData.date}`;
+                        await sendEmailNotification(supabase, emailSubject, emailMessage);
                     }
                 } else {
                     const { error } = await supabase.from("jmis_paymentsinfo").insert([paymentData]);
@@ -196,6 +215,19 @@ const NewPayment = () => {
                         toast.error("Error creating payment: " + error.message);
                     } else {
                         toast.success(`Payment for ${paymentData.description} created successfully!`);
+                        
+                        // Send email notification for new payment
+                        const currentUserEmail = getCurrentUserEmail();
+                        const emailSubject = 'New Payment Created';
+                        const emailMessage = `A new payment record has been created by ${currentUserEmail}:
+
+Student Name: ${paymentData.name}
+Class: ${paymentData.class}
+Payment Type: ${paymentData.description}
+Amount: ${paymentData.amountpaid}
+Term: ${paymentData.currentterm}
+Date: ${paymentData.date}`;
+                        await sendEmailNotification(supabase, emailSubject, emailMessage);
                     }
                 }
             }

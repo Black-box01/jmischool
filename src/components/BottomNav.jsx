@@ -4,21 +4,27 @@ import { usePathname } from "next/navigation";
 import { supabase } from "../supabaseClient";
 import { FaHome, FaMoneyBill, FaUserGraduate, FaCalendarAlt, FaFileAlt, FaChalkboardTeacher, FaCreditCard, FaBook, FaUsers, FaChartBar, FaCog, FaSignOutAlt } from "react-icons/fa";
 
-const navItems = [
+const getNavItems = (isTeacher, isAdmin) => [
   { path: "/home", icon: <FaHome />, label: "Home" },
-  { path: "/payments", icon: <FaMoneyBill />, label: "New Payment" },
-  { path: "/student", icon: <FaUserGraduate />, label: "New Student" },
-  { path: "/termly_fees", icon: <FaCalendarAlt />, label: "Set Termly Fees" },
-  { path: "/receipt", icon: <FaFileAlt />, label: "Upload/View Receipts" },
+  // Show these items only if the user is NOT a teacher
+  ...(!isTeacher ? [
+    { path: "/payments", icon: <FaMoneyBill />, label: "New Payment" },
+    { path: "/student", icon: <FaUserGraduate />, label: "New Student" },
+    { path: "/termly_fees", icon: <FaCalendarAlt />, label: "Set Termly Fees" },
+    { path: "/receipt", icon: <FaFileAlt />, label: "Upload/View Receipts" }
+  ] : []),
   { path: "/class_payment", icon: <FaChalkboardTeacher />, label: "Classes School Fees Record" },
   { path: "/other_payment", icon: <FaCreditCard />, label: "Other Payments Record" },
-  { path: "/full_payment", icon: <FaBook />, label: "Full Payment Record" },
-  { path: "/full_student", icon: <FaUsers />, label: "Full Student Record" },
+  // Show these items only if the user is NOT a teacher
+  ...(!isTeacher ? [
+    { path: "/full_payment", icon: <FaBook />, label: "Full Payment Record" },
+    { path: "/full_student", icon: <FaUsers />, label: "Full Student Record" },
+    { path: "/setting", icon: <FaCog />, label: "Settings" }
+  ] : []),
   { path: "/result", icon: <FaChartBar />, label: "Results" },
-  { path: "/setting", icon: <FaCog />, label: "Settings" },
 ];
 
-const BottomNav = () => {
+const BottomNav = ({ isTeacher, isAdmin }) => {
   // Safely initialize router
   let router;
   let isRouterAvailable = false;
@@ -57,7 +63,7 @@ const BottomNav = () => {
         height: 75,
       }}
     >
-      {navItems.map((item) => (
+      {getNavItems(isTeacher, isAdmin).map((item) => (
         <button
           key={item.path}
           onClick={() => {

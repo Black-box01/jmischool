@@ -4,6 +4,7 @@ import 'bootstrap/dist/css/bootstrap.min.css';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { supabase } from "../supabaseClient.js";
+import { sendEmailNotification } from '../api/emailNotificationService';
 import '../styles/QuizComponent.css';
 // Using logo from public directory
 const logo = '/logo.jpg';
@@ -405,6 +406,16 @@ const QuizComponent = () => {
             throw error;
           }
 
+          // Send email notification for updated results
+          const emailSubject = 'CBT Result Updated';
+          const emailMessage = `A CBT result has been updated:
+
+Student Name: ${name}
+Class: ${newClass}
+Subject: ${subject}
+Score: ${Math.round((score / questions.length) * 100)}%`;
+          await sendEmailNotification(supabase, emailSubject, emailMessage);
+
           toast.success("Results updated successfully!");
         } else {
           // Create new record
@@ -415,6 +426,16 @@ const QuizComponent = () => {
           if (error) {
             throw error;
           }
+
+          // Send email notification for new results
+          const emailSubject = 'New CBT Result Uploaded';
+          const emailMessage = `A new CBT result has been uploaded:
+
+Student Name: ${name}
+Class: ${newClass}
+Subject: ${subject}
+Score: ${Math.round((score / questions.length) * 100)}%`;
+          await sendEmailNotification(supabase, emailSubject, emailMessage);
 
           toast.success("Results uploaded successfully!");
         }

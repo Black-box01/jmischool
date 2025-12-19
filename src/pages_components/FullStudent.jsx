@@ -7,6 +7,7 @@ import { supabase } from "../supabaseClient.js";
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import emailjs from '@emailjs/browser';
+import { sendEmailNotification } from '../api/emailNotificationService';
 // import { sendEmailNotification } from '../api/emailClient';
 // EMAIL FUNCTIONALITY COMMENTED OUT FOR VERCEL DEPLOYMENT
 
@@ -147,56 +148,19 @@ export default function FullStudent() {
     } else {
       // Send email notification
       try {
+        // Get current user's email for audit trail
+        const currentUserEmail = user?.user_metadata?.email || 'Unknown User';
+        
         const subject = 'Student Deleted';
-        const message = `A student has been deleted from the system:
+        const message = `A student has been deleted by ${currentUserEmail}:
 
 Student Name: ${studentData.name}
 Student Class: ${studentData.class}`;
         
-        // Try to send email using our new Gmail service first
-        // await sendEmailNotification(subject, message);
-        console.log('Email functionality is disabled for Vercel deployment');
-        console.log('Email subject:', subject);
-        console.log('Email message:', message);
-        console.log('Email would have been sent successfully via Gmail');
-      } catch (gmailError) {
-        console.warn('Failed to send email via Gmail, falling back to EmailJS:', gmailError);
-        
-        // Fallback to EmailJS if Gmail fails
-        try {
-          // Fetch admin email from settings
-          const { data: settings } = await supabase
-            .from('jmis_settings')
-            .select('adminEmail')
-            .limit(1);
-
-          const adminEmail = settings && settings.length > 0 ? settings[0].adminEmail : null;
-          
-          if (adminEmail) {
-            // EmailJS configuration
-            const serviceID = process.env.REACT_APP_EMAILJS_SERVICE_ID;
-            const templateID = process.env.REACT_APP_EMAILJS_TEMPLATE_ID;
-            const userID = process.env.REACT_APP_EMAILJS_USER_ID;
-
-            if (serviceID && templateID && userID) {
-              // Prepare template parameters
-              const templateParams = {
-                to_email: adminEmail,
-                subject: 'Student Deleted',
-                message: `A student has been deleted from the system:
-
-Student Name: ${studentData.name}
-Student Class: ${studentData.class}`
-              };
-
-              // Send email using EmailJS
-              await emailjs.send(serviceID, templateID, templateParams, userID);
-              console.log('Email sent successfully via EmailJS to:', adminEmail);
-            }
-          }
-        } catch (emailError) {
-          console.error('Error sending email notification via EmailJS:', emailError);
-        }
+        // Send email using our new Gmail service
+        await sendEmailNotification(supabase, subject, message);
+      } catch (error) {
+        console.error('Error sending email notification:', error);
       }
 
       // Re-fetch students to get updated data

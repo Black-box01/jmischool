@@ -42,7 +42,7 @@ const iconBox = (bg, icon) => (
   </div>
 );
 
-const StudentPaymentDashboard = ({ payment, totalStudents, staff }) => {
+const StudentPaymentDashboard = ({ payment, totalStudents, staff, isTeacher }) => {
   return (
     <div style={{ margin: "0 auto", maxWidth: 1200, padding: "40px 0 0 0" }}>
       <Row
@@ -72,26 +72,30 @@ const StudentPaymentDashboard = ({ payment, totalStudents, staff }) => {
             </div>
           </div>
         </Col>
-        <Col xs={12} sm={6} md={3} className="d-flex justify-content-center">
-          <div style={cardStyles} className="dashboard-card hoverable">
-            {iconBox("linear-gradient(135deg, #f6eafc 0%, #e9d2f4 100%)", <FaReceipt size={32} color="#a14ee7" />)}
-            <div>
-              <div style={{ fontWeight: 700, color: "#a14ee7", fontSize: 15, marginBottom: 2 }}>Payments</div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: "#222" }}>{payment.length}</div>
-              <div style={{ color: "#888", fontSize: 13 }}>Successful</div>
-            </div>
-          </div>
-        </Col>
-        <Col xs={12} sm={6} md={3} className="d-flex justify-content-center">
-          <div style={cardStyles} className="dashboard-card hoverable">
-            {iconBox("linear-gradient(135deg, #fbeaea 0%, #f6d2d2 100%)", <FaBookDead size={32} color="#e74a3b" />)}
-            <div>
-              <div style={{ fontWeight: 700, color: "#e74a3b", fontSize: 15, marginBottom: 2 }}>Debtors</div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: "#222" }}>Loading...</div>
-              <div style={{ color: "#888", fontSize: 13 }}>Outstanding</div>
-            </div>
-          </div>
-        </Col>
+        {!isTeacher && (
+          <>
+            <Col xs={12} sm={6} md={3} className="d-flex justify-content-center">
+              <div style={cardStyles} className="dashboard-card hoverable">
+                {iconBox("linear-gradient(135deg, #f6eafc 0%, #e9d2f4 100%)", <FaReceipt size={32} color="#a14ee7" />)}
+                <div>
+                  <div style={{ fontWeight: 700, color: "#a14ee7", fontSize: 15, marginBottom: 2 }}>Payments</div>
+                  <div style={{ fontSize: 24, fontWeight: 800, color: "#222" }}>{payment.length}</div>
+                  <div style={{ color: "#888", fontSize: 13 }}>Successful</div>
+                </div>
+              </div>
+            </Col>
+            <Col xs={12} sm={6} md={3} className="d-flex justify-content-center">
+              <div style={cardStyles} className="dashboard-card hoverable">
+                {iconBox("linear-gradient(135deg, #fbeaea 0%, #f6d2d2 100%)", <FaBookDead size={32} color="#e74a3b" />)}
+                <div>
+                  <div style={{ fontWeight: 700, color: "#e74a3b", fontSize: 15, marginBottom: 2 }}>Debtors</div>
+                  <div style={{ fontSize: 24, fontWeight: 800, color: "#222" }}>Loading...</div>
+                  <div style={{ color: "#888", fontSize: 13 }}>Outstanding</div>
+                </div>
+              </div>
+            </Col>
+          </>
+        )}
       </Row>
     </div>
   );
@@ -281,7 +285,7 @@ export const Home = () => {
               <span style={{ fontSize: 22 }} role="img" aria-label="you">🫵🏼</span>
             </div>
           </div>
-          <StudentPaymentDashboard payment={succ} totalStudents={totalStudents} staff={teacherAuth} />
+          <StudentPaymentDashboard payment={succ} totalStudents={totalStudents} staff={teacherAuth} isTeacher={!isAdmin} />
 
           {isAdmin && (
             <>
@@ -413,7 +417,7 @@ export const Home = () => {
               <span style={{ fontSize: 22 }} role="img" aria-label="you">🫵🏼</span>
             </div>
           </div>
-          <StudentPaymentDashboard payment={succ} totalStudents={totalStudents} staff={teacherAuth} />
+          <StudentPaymentDashboard payment={succ} totalStudents={totalStudents} staff={teacherAuth} isTeacher={false} />
           <GraphComponent paymentData={paymentList} />
           <div
             style={{

@@ -6,6 +6,7 @@ import 'react-toastify/dist/ReactToastify.css';
 import Button from 'react-bootstrap/Button';
 import Form from 'react-bootstrap/Form';
 import Modal from 'react-bootstrap/Modal';
+import { sendEmailNotification } from '../api/emailNotificationService';
 // import * as mammoth from 'mammoth';
 // Mammoth removed for browser compatibility
 // Reference to the template file in the public directory
@@ -37,25 +38,10 @@ const CbtQuestions = () => {
   const [loading, setLoading] = useState(true); // Add loading state
   // const [adminEmail, setAdminEmail] = useState(''); // State for admin email - Unused
 
-  // Function to send email notification using both EmailJS and Gmail service
-  // EMAIL FUNCTIONALITY COMMENTED OUT FOR VERCEL DEPLOYMENT
-  // const sendEmailNotification = async (subject, message) => {
-  //   console.log('Email functionality is disabled for Vercel deployment');
-  //   console.log('Subject:', subject);
-  //   console.log('Message:', message);
-  //   // Return early without sending email
-  //   return;
-  // }; // Unused
-
-  // Function to send email notification using our Gmail service
-  // EMAIL FUNCTIONALITY COMMENTED OUT FOR VERCEL DEPLOYMENT
-  // const sendEmailNotificationGmail = async (subject, text) => {
-  //   console.log('Email functionality is disabled for Vercel deployment');
-  //   console.log('Subject:', subject);
-  //   console.log('Text:', text);
-  //   // Return early without sending email
-  //   return;
-  // }; // Unused
+  // Get current user's email for audit trail
+  const getCurrentUserEmail = () => {
+    return user?.user_metadata?.email || 'Unknown User';
+  };
 
   // Safely initialize router
   let router;
@@ -317,14 +303,13 @@ const CbtQuestions = () => {
     toast.success("Question deleted successfully!");
     
     // Send email notification with subject and class instead of ID
-    // EMAIL FUNCTIONALITY COMMENTED OUT FOR VERCEL DEPLOYMENT
     const emailSubject = 'CBT Question Deleted';
-    const emailMessage = `A CBT question has been deleted:
+    const currentUserEmail = getCurrentUserEmail();
+    const emailMessage = `A CBT question has been deleted by ${currentUserEmail}:
 
 Subject: ${questionData.subject}
 Class: ${questionData.class}`;
-    // await sendEmailNotification(emailSubject, emailMessage);
-    console.log('Email notification would have been sent:', emailSubject, emailMessage);
+    await sendEmailNotification(supabase, emailSubject, emailMessage);
     
     // Refresh the list of questions
     await fetchCbtQuestions();
@@ -374,15 +359,14 @@ Class: ${questionData.class}`;
       toast.success("Question updated successfully!");
       
       // Send email notification
-      // EMAIL FUNCTIONALITY COMMENTED OUT FOR VERCEL DEPLOYMENT
       const emailSubject = 'CBT Question Updated';
-      const emailMessage = `A CBT question has been updated:
+      const currentUserEmail = getCurrentUserEmail();
+      const emailMessage = `A CBT question has been updated by ${currentUserEmail}:
 
 Subject: ${newSubject}
 Class: ${newClass}
 Duration: ${newDuration} minutes`;
-      // await sendEmailNotification(emailSubject, emailMessage);
-      console.log('Email notification would have been sent:', emailSubject, emailMessage);
+      await sendEmailNotification(supabase, emailSubject, emailMessage);
       
       // Refresh the list of questions
       await fetchCbtQuestions();
@@ -426,16 +410,15 @@ Duration: ${newDuration} minutes`;
       toast.success("Question added successfully!");
       
       // Send email notification
-      // EMAIL FUNCTIONALITY COMMENTED OUT FOR VERCEL DEPLOYMENT
       const emailSubject = 'New CBT Question Added';
-      const emailMessage = `A new CBT question has been added:
+      const currentUserEmail = getCurrentUserEmail();
+      const emailMessage = `A new CBT question has been added by ${currentUserEmail}:
 
 Subject: ${newSubject}
 Class: ${newClass}
 Duration: ${newDuration} minutes
 Number of Questions: ${questionsData.length}`;
-      // await sendEmailNotification(emailSubject, emailMessage);
-      console.log('Email notification would have been sent:', emailSubject, emailMessage);
+      await sendEmailNotification(supabase, emailSubject, emailMessage);
       
       setShowModal(false); // Close the modal
       // Refresh the list of questions

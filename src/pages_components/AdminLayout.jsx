@@ -111,7 +111,7 @@ const AdminLayout = ({ children }) => {
       >
         {children}
       </main>
-      {isMobile && <BottomNav />}
+      {isMobile && <BottomNav isTeacher={isTeacher} isAdmin={isAdmin} />}
     </div>
   );
 };

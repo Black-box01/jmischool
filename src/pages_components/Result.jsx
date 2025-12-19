@@ -13,6 +13,7 @@ import Col from "react-bootstrap/Col";
 import ProgressBar from "react-bootstrap/ProgressBar";
 import Spinner from "react-bootstrap/Spinner";
 import emailjs from '@emailjs/browser';
+import { sendEmailNotification } from '../api/emailNotificationService';
 // import { sendEmailNotification as sendEmailNotificationClient, getAdminEmail } from '../api/emailClient';
 // EMAIL FUNCTIONALITY COMMENTED OUT FOR VERCEL DEPLOYMENT
 
@@ -317,6 +318,11 @@ export default function Result() {
 
   // Check if the current user is a teacher
   const isTeacher = user && teacherAuth && teacherAuth.some && teacherAuth.some(auth => auth.email === user?.user_metadata?.email);
+
+  // Get current user's email for audit trail
+  const getCurrentUserEmail = () => {
+    return user?.user_metadata?.email || 'Unknown User';
+  };
 
   // Button activity state for 'Upload Results'
   const isUploadButtonDisabled = !selectedStudent || !studentClassFilter || !termFilter;
@@ -1042,14 +1048,14 @@ export default function Result() {
         
         // Send email notification for updated results
         const emailSubject = 'Student Result Updated';
-        const emailMessage = `Student result has been updated:
+        const currentUserEmail = getCurrentUserEmail();
+        const emailMessage = `Student result has been updated by ${currentUserEmail}:
 
 Student Name: ${selectedStudent}
 Class: ${studentClass}
 Term: ${termFilter}
 Number of Subjects: ${subjects.length}`;
-        // await sendEmailNotification(emailSubject, emailMessage);
-        console.log('Email notification would have been sent:', emailSubject, emailMessage);
+        await sendEmailNotification(supabase, emailSubject, emailMessage);
         
         toast.success("Results updated successfully!");
       } else {
@@ -1064,14 +1070,14 @@ Number of Subjects: ${subjects.length}`;
         
         // Send email notification for new results
         const emailSubject = 'New Student Result Uploaded';
-        const emailMessage = `New student result has been uploaded:
+        const currentUserEmail = getCurrentUserEmail();
+        const emailMessage = `New student result has been uploaded by ${currentUserEmail}:
 
 Student Name: ${selectedStudent}
 Class: ${studentClass}
 Term: ${termFilter}
 Number of Subjects: ${subjects.length}`;
-        // await sendEmailNotification(emailSubject, emailMessage);
-        console.log('Email notification would have been sent:', emailSubject, emailMessage);
+        await sendEmailNotification(supabase, emailSubject, emailMessage);
         
         toast.success("Results uploaded successfully!");
       }
@@ -1125,14 +1131,14 @@ Number of Subjects: ${subjects.length}`;
       
       // Send email notification for published results
       const emailSubject = 'Student Result Published';
-      const emailMessage = `Student result has been published:
+      const currentUserEmail = getCurrentUserEmail();
+      const emailMessage = `Student result has been published by ${currentUserEmail}:
 
 Student Name: ${resultData.studentName}
 Class: ${resultData.studentClass}
 Term: ${termInfo}
 Number of Subjects: ${termSubjects.length}`;
-      // await sendEmailNotification(emailSubject, emailMessage);
-      console.log('Email notification would have been sent:', emailSubject, emailMessage);
+      await sendEmailNotification(supabase, emailSubject, emailMessage);
       
       toast.success("Result finalized and Uploaded");
     } catch (error) {

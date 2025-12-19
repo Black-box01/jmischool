@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "JMI School Management System",
-  description: "Jeshurun Montessori International School Management System",
+  title: "Rhema E.S. App",
+  description: "Rhema Expert Solutions School Management System",
 };
 
 export default function RootLayout({

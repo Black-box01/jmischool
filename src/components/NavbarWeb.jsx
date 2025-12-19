@@ -87,27 +87,61 @@ export const NavbarWeb = () => {
   }, [])
 
   const checkDate = () => {
-    const currentDate = new Date().toISOString().slice(0, 10);
-    const specificDate = settings[0]?.checkResult; // Replace with your specific date
-    // console.log(currentDate);
-
-
-    if (currentDate >= specificDate) {
+    // Check if settings data is loaded
+    if (!settings || settings.length === 0) {
+      toast.error("Unable to check result availability. Please try again.");
+      return;
+    }
+    
+    const specificDate = settings[0]?.checkResult;
+    
+    // Check if checkResult date is set in settings
+    if (!specificDate) {
+      toast.error("Result checking date not configured. Please contact administrator.");
+      return;
+    }
+    
+    const currentDate = new Date();
+    const resultDate = new Date(specificDate);
+    
+    // Compare dates properly
+    if (currentDate >= resultDate) {
       setShowModal(true);
     } else {
-      toast.warn(`Checking of Student's result starts on ${specificDate}`);
+      const formattedDate = resultDate.toLocaleDateString('en-US', { 
+        weekday: 'long', 
+        year: 'numeric', 
+        month: 'long', 
+        day: 'numeric' 
+      });
+      toast.warn(`Checking of Student's result starts on ${formattedDate}`);
     }
   };
 
   // Handles the form submission for entering PIN and studentName
   const handlePinSubmit = async (e) => {
     e.preventDefault();
+    
+    // Validate inputs
+    if (!studentName.trim()) {
+      toast.error("Please enter your student name.");
+      return;
+    }
+    
+    if (!pin.trim()) {
+      toast.error("Please enter your access PIN.");
+      return;
+    }
+    
     if (!selectedTerm) {
       toast.error("Select a term result you wish to see.");
       return;
     }
 
     try {
+      // Show loading state
+      toast.info("Verifying credentials...");
+      
       // Check if the studentName and PIN matches in the result table
       const { data, error } = await supabase
         .from("jmis_result")
@@ -115,22 +149,33 @@ export const NavbarWeb = () => {
         .eq("studentName", studentName)
         .eq("token", pin)
         .single(); // Expect a single match for the studentName and token
-      const { data: pic } = await supabase
+      
+      const { data: pic, error: picError } = await supabase
         .from("jmis_student")
         .select("*")
         .eq("name", studentName)
         .eq("token", pin)
         .single(); // Expect a single match for the studentName and token
 
-      if (error) {
-        if (error.code === "PGRST116") {
+      if (error || picError) {
+        if ((error && error.code === "PGRST116") || (picError && picError.code === "PGRST116")) {
           // No match for studentName and token
           toast.error("Invalid Credentials: Student Result does not exist. Please ensure the student name and token are correct.");
         } else {
-          throw error;
+          throw error || picError;
         }
       } else if (data) {
+        // Check if token count is available and greater than 0
+        if (data.tokenCount === undefined || data.tokenCount <= 0) {
+          toast.error("Your result access token has expired. Please contact the school administrator.");
+          return;
+        }
+        
         setShowModal(false); // Close the modal
+        
+        // Show success message
+        toast.success("Credentials verified successfully!");
+        
         // If a match is found, navigate to the ResultCardComponent
         if (isRouterReady) {
           router.push({
@@ -216,7 +261,7 @@ export const NavbarWeb = () => {
                 </Nav>
                 <Nav>
                   <Nav.Link
-                    href="/apppayments"
+                    href="/paystack"
                     className="navbar-button hover-effect bg-success pt-2 px-3 text-center me-2"
                   >
                     Payments
@@ -228,7 +273,7 @@ export const NavbarWeb = () => {
                     Admin
                   </Nav.Link>
                   <Nav.Link
-                    href="/CBTHome"
+                    href="/quiz"
                     className="navbar-button hover-effect pt-2 px-3 text-center me-2"
                     style={{backgroundColor: 'rgba(229, 159, 7, 0.96)'}}
                   >

@@ -3,10 +3,8 @@ import 'bootstrap/dist/css/bootstrap.min.css';
 import "../styles/ResultCardComponent.css";
 // Using logo from public directory
 const logo = '/logo.jpg';
-import { useLocation } from "react-router-dom";
 import { supabase } from "../supabaseClient";
 import approved from '../assets/approved.png';
-import { useNavigate } from 'react-router-dom';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
@@ -57,15 +55,25 @@ interface overall {
   overallRemark: string;
 }
 
-const ResultCardComponent: React.FC = () => {
-  const location = useLocation();
-  const { studentData, passport, selectedTerm } = location.state || {};
+const ResultCardComponent: React.FC<{ studentData?: any; passport?: any; selectedTerm?: string; }> = ({ studentData: propStudentData, passport: propPassport, selectedTerm: propSelectedTerm }) => {
+  // For backwards compatibility with React Router, fallback to location.state if props aren't provided
+  // const location = useLocation();
+  // const { studentData, passport, selectedTerm } = location.state || {};
+  
+  // Use props if provided, otherwise fall back to undefined
+  const studentData = propStudentData;
+  const passport = propPassport;
+  const selectedTerm = propSelectedTerm;
   const [settings, setSettings] = useState<Settings[]>([]);
   const setting = settings[0];
   const [studentList, setStudentList] = useState<classList[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
   const [classBal, setClassBal] = useState<any[]>([]);
-  const navigate = useNavigate();
+  // const navigate = useNavigate(); // React Router version
+    // Using window.location for Next.js compatibility
+    const navigate = (path: string) => {
+      window.location.href = path;
+    };
 
   const getOverallScore = () => {
     if (selectedTerm === "1st term") return studentData?.overall1st;
@@ -84,12 +92,25 @@ const ResultCardComponent: React.FC = () => {
   };
 
   const termResult = resultScore()?.filter(
-    (result) =>
-      !(result.ca1 === null || result.ca1 === "") ||
-      !(result.note === null || result.note === "0") ||
-      !(result.homework === null || result.homework === "0") ||
-      !(result.exam === null || result.exam === "") ||
-      !(result.cbt === null || result.cbt === "0") // Include CBT field
+    (result) => {
+      // Check if any of the score fields have values
+      const hasTestScore = 
+        (result.test !== null && result.test !== undefined && result.test !== "" && result.test !== "0") ||
+        (result.note !== null && result.note !== undefined && result.note !== "" && result.note !== "0") ||
+        (result.ca1 !== null && result.ca1 !== undefined && result.ca1 !== "" && result.ca1 !== "0");
+      
+      const hasProjectScore = 
+        (result.project !== null && result.project !== undefined && result.project !== "" && result.project !== "0") ||
+        (result.homework !== null && result.homework !== undefined && result.homework !== "" && result.homework !== "0");
+      
+      const hasExamScore = 
+        (result.examination !== null && result.examination !== undefined && result.examination !== "" && result.examination !== "0") ||
+        (result.exam !== null && result.exam !== undefined && result.exam !== "" && result.exam !== "0") ||
+        (result.cbt !== null && result.cbt !== undefined && result.cbt !== "" && result.cbt !== "0");
+      
+      // Only include subjects that have at least one score
+      return hasTestScore || hasProjectScore || hasExamScore;
+    }
   );
 
   const uploadResult = studentData?.uploadResult;
@@ -647,7 +668,7 @@ const ResultCardComponent: React.FC = () => {
               <h5 className="text-center section-title">Score Range and Grade Meaning</h5>
               {renderGradingTable()}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={typeof approved === 'string' ? approved : '/approved.png'} alt="approved" className="img-fluid" style={{ height: '90px', width: '120px' }} />
+              <img src={approved.src || approved} alt="approved" className="img-fluid" style={{ height: '90px', width: '120px' }} />
             </div>
           </div>
         </section>

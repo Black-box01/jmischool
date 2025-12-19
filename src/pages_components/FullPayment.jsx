@@ -9,6 +9,7 @@ import { NavbarComponent } from "../components/Navbar.jsx";
 import { supabase } from "../supabaseClient.js";
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import { sendEmailNotification } from '../api/emailNotificationService';
 
 export default function FullPayment() {
   const [user, setUser] = useState();
@@ -94,8 +95,25 @@ export default function FullPayment() {
     fetchPayments();
   }, []);
 
+  // Get current user's email for audit trail
+  const getCurrentUserEmail = () => {
+    return user?.user_metadata?.email || 'Unknown User';
+  };
+
   const handleDelete = async (id) => {
     try {
+      // First, get the payment details before deleting
+      const { data: paymentData, error: fetchError } = await supabase
+        .from("jmis_paymentsinfo")
+        .select('*')
+        .eq("id", id)
+        .single();
+      
+      if (fetchError) {
+        toast.error("Error fetching payment details: " + fetchError.message);
+        return;
+      }
+      
       const { error } = await supabase.from("jmis_paymentsinfo").delete().eq("id", id);
       if (error) {
         toast.error("Error deleting payment: " + error.message);
@@ -103,6 +121,19 @@ export default function FullPayment() {
       }
       setPay(pay.filter(payment => payment.id !== id));
       toast.success("Payment deleted successfully!");
+      
+      // Send email notification for deleted payment
+      const currentUserEmail = getCurrentUserEmail();
+      const emailSubject = 'Payment Record Deleted';
+      const emailMessage = `A payment record has been deleted by ${currentUserEmail}:
+
+Student Name: ${paymentData.name}
+Class: ${paymentData.class}
+Payment Type: ${paymentData.description}
+Amount: ${paymentData.amountpaid}
+Term: ${paymentData.currentterm}
+Date: ${paymentData.date}`;
+      await sendEmailNotification(supabase, emailSubject, emailMessage);
     } catch (error) {
       console.error("Error deleting payment:", error);
       toast.error("Error deleting payment: " + error.message);
