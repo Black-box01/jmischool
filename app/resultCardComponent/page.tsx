@@ -1,10 +1,10 @@
 "use client";
 
-import React from "react";
+import React, { Suspense } from "react";
 import ResultCardComponent from "../../src/pages_components/ResultCardComponent";
 import { useSearchParams } from 'next/navigation';
 
-export default function ResultCardComponentPage() {
+function ResultCardComponentContent() {
   const searchParams = useSearchParams();
   
   // Get data from URL parameters
@@ -13,10 +13,18 @@ export default function ResultCardComponentPage() {
   const selectedTermParam = searchParams.get('selectedTerm');
   
   // Parse the data
-  const studentData = studentDataParam ? JSON.parse(decodeURIComponent(studentDataParam)) : null;
-  const passport = passportParam ? JSON.parse(decodeURIComponent(passportParam)) : null;
-  const selectedTerm = selectedTermParam ? decodeURIComponent(selectedTermParam) : null;
+  const studentData = studentDataParam ? JSON.parse(decodeURIComponent(studentDataParam)) : undefined;
+  const passport = passportParam ? JSON.parse(decodeURIComponent(passportParam)) : undefined;
+  const selectedTerm = selectedTermParam ? decodeURIComponent(selectedTermParam) : undefined;
   
   // Pass data as props to the component
   return <ResultCardComponent studentData={studentData} passport={passport} selectedTerm={selectedTerm} />;
+}
+
+export default function ResultCardComponentPage() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <ResultCardComponentContent />
+    </Suspense>
+  );
 }

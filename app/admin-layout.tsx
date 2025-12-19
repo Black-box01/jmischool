@@ -21,6 +21,8 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
   const [teacherAuth, setTeacherAuth] = useState<UserAuth[]>([]);
   const [loading, setLoading] = useState(true);
   const [isAuthorized, setIsAuthorized] = useState(false);
+  const [isTeacher, setIsTeacher] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   // Detect mobile device (simple approach)
   const isMobile = typeof window !== 'undefined' ? window.innerWidth <= 768 : false;
@@ -58,6 +60,10 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
         // Check if user is authorized (either admin or teacher)
         const isTeacher = teacherData && teacherData.some((auth: UserAuth) => auth.email === currentUser?.user_metadata?.email);
         const isAdmin = userData && userData.some((auth: UserAuth) => auth.email === currentUser?.user_metadata?.email);
+        
+        // Store user roles in state
+        setIsTeacher(isTeacher);
+        setIsAdmin(isAdmin);
         
         // User is authorized if they are either an admin or a teacher
         setIsAuthorized(isTeacher || isAdmin);
@@ -118,7 +124,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
       >
         {children}
       </main>
-      {isMobile && <BottomNav />}
+      {isMobile && <BottomNav isTeacher={isTeacher} isAdmin={isAdmin} />}
     </div>
   );
 };

@@ -668,7 +668,7 @@ const ResultCardComponent: React.FC<{ studentData?: any; passport?: any; selecte
               <h5 className="text-center section-title">Score Range and Grade Meaning</h5>
               {renderGradingTable()}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={approved.src || approved} alt="approved" className="img-fluid" style={{ height: '90px', width: '120px' }} />
+              <img src={typeof approved === 'string' ? approved : approved.src || '/approved.png'} alt="approved" className="img-fluid" style={{ height: '90px', width: '120px' }} />
             </div>
           </div>
         </section>
