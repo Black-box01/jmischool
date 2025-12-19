@@ -1560,7 +1560,7 @@ Number of Subjects: ${termSubjects.length}`;
           type="radio"
           name="overallRemarkType"
           id="autoOverallRemark"
-          checked={!scores?.useCustomOverallRemark}
+          checked={!scores?.useCustomOverallRemark || scores?.useCustomOverallRemark === undefined ? true : !scores.useCustomOverallRemark}
           onChange={() => handleInputChange("useCustomOverallRemark", "", false)}
         />
         <label className="form-check-label" htmlFor="autoOverallRemark">
@@ -1573,7 +1573,7 @@ Number of Subjects: ${termSubjects.length}`;
           type="radio"
           name="overallRemarkType"
           id="customOverallRemark"
-          checked={scores?.useCustomOverallRemark}
+          checked={scores?.useCustomOverallRemark || false}
           onChange={() => handleInputChange("useCustomOverallRemark", "", true)}
         />
         <label className="form-check-label" htmlFor="customOverallRemark">
@@ -1895,7 +1895,8 @@ const PreviewResultComponent = ({ studentName, studentClass, term, subjects, sco
             <th style={{ border: "1px solid #ddd", padding: "8px" }}>Total (100)</th>
             <th style={{ border: "1px solid #ddd", padding: "8px" }}>Grade</th>
             <th style={{ border: "1px solid #ddd", padding: "8px" }}>Teacher's Remark</th>
-          </tr>        </thead>
+          </tr>
+        </thead>
         <tbody>
           {subjects.map((subject) => {
             const subjScore = scores[subject] || {};

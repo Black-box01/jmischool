@@ -133,8 +133,8 @@ export default function TermlyFees() {
     const [userauth, setUserAuth] = useState([]); // State for userauth
 
     return (
-        <div className="flex flex-col items-center justify-start min-h-screen py-5 w-full">
-            <div className="flex flex-col items-center justify-center">
+        <div className="flex flex-col items-center justify-start min-h-screen py-5 w-full max-w-full">
+            <div className="flex flex-col items-center justify-center w-full">
                 {/* Show loading indicator while verifying credentials */}
                 {loading ? (
                     <div
@@ -161,8 +161,8 @@ export default function TermlyFees() {
                         </div>
                     </div>
                 ) : userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email) ? (
-                    <div className="my-3 mx-5">
-                        <div className="container shadow p-5 mt-4" style={{ borderRadius: "8px", backgroundColor: "#fff" }}>
+                    <div className="my-3 mx-5 w-full">
+                        <div className="container-fluid shadow p-5 mt-4" style={{ borderRadius: "8px", backgroundColor: "#fff" }}>
             {/* <h1 className="text-center mb-4" style={{ fontWeight: "bold", color: "#007bff" }}>Update Termly Payments</h1> */}
               <ToastContainer />
                             {/* <NavbarComponent /> */}
