@@ -986,11 +986,19 @@ export default function Result() {
       overallRemarkToSave = overallRemark(studentClass);
     }
     
+    // Determine which principal remark to save based on user selection
+    let overallPrincipalRemarkToSave = "";
+    if (scores.useCustomPrincipalRemark) {
+      overallPrincipalRemarkToSave = scores.customPrincipalRemark || "";
+    } else {
+      overallPrincipalRemarkToSave = overallPrincipalRemark(studentClass);
+    }
+    
     const termOverallToUpload = {
       overallTotal: calculateOverallTotal(studentClass),
       overallGrade: calculateOverallGrade(studentClass),
       overallRemark: overallRemarkToSave,
-      overallPrincipalRemark: overallPrincipalRemark(studentClass),
+      overallPrincipalRemark: overallPrincipalRemarkToSave,
       daysPresent: scores["daysPresent"]?.value || "0",
       daysAbsent: scores["daysAbsent"]?.value || "0",
       punctuality: scores["punctuality"]?.value || "",
@@ -1606,6 +1614,58 @@ Number of Subjects: ${termSubjects.length}`;
       />
     )}
   </div>
+  
+  {/* Principal's Remark Section */}
+  <div className="d-flex flex-column gap-2 mt-4">
+    <h3>Principal's Remark:</h3>
+    {/* Radio buttons to choose between auto-generated and custom principal remark */}
+    <div className="d-flex gap-3">
+      <div className="form-check">
+        <input
+          className="form-check-input"
+          type="radio"
+          name="principalRemarkType"
+          id="autoPrincipalRemark"
+          checked={!scores?.useCustomPrincipalRemark || scores?.useCustomPrincipalRemark === undefined ? true : !scores.useCustomPrincipalRemark}
+          onChange={() => handleInputChange("useCustomPrincipalRemark", "", false)}
+        />
+        <label className="form-check-label" htmlFor="autoPrincipalRemark">
+          Auto
+        </label>
+      </div>
+      <div className="form-check">
+        <input
+          className="form-check-input"
+          type="radio"
+          name="principalRemarkType"
+          id="customPrincipalRemark"
+          checked={scores?.useCustomPrincipalRemark || false}
+          onChange={() => handleInputChange("useCustomPrincipalRemark", "", true)}
+        />
+        <label className="form-check-label" htmlFor="customPrincipalRemark">
+          Custom
+        </label>
+      </div>
+    </div>
+    
+    {/* Show auto-generated principal remark when auto is selected */}
+    {!scores?.useCustomPrincipalRemark && (
+      <h4>Auto Principal's Remark: {overallPrincipalRemark(studentClassFilter)}</h4>
+    )}
+    
+    {/* Show custom principal remark input when custom is selected */}
+    {scores?.useCustomPrincipalRemark && (
+      <input
+        type="text"
+        className="form-control"
+        placeholder="Enter custom principal remark"
+        value={scores?.customPrincipalRemark || ""}
+        onChange={(e) =>
+          handleInputChange("customPrincipalRemark", "", e.target.value)
+        }
+      />
+    )}
+  </div>
   {/* Enhanced Additional Evaluation Section */}
   <div className="additional-evaluation mt-4" style={{ marginTop: "20px" }}>
     <h3
@@ -1789,6 +1849,9 @@ Number of Subjects: ${termSubjects.length}`;
               term={termFilter}
               subjects={subjects}
               scores={scores}
+              overallPrincipalRemark={overallPrincipalRemark}
+              useCustomPrincipalRemark={scores?.useCustomPrincipalRemark}
+              customPrincipalRemark={scores?.customPrincipalRemark}
             />
           </Modal.Body>
           <Modal.Footer>
@@ -1802,7 +1865,7 @@ Number of Subjects: ${termSubjects.length}`;
   );
 }
 
-const PreviewResultComponent = ({ studentName, studentClass, term, subjects, scores }) => {
+const PreviewResultComponent = ({ studentName, studentClass, term, subjects, scores, overallPrincipalRemark, useCustomPrincipalRemark, customPrincipalRemark }) => {
   // Function to determine class level group
   const getClassLevelGroup = (classKey) => {
     if (classKey.includes("pre-nursery") || classKey.includes("nursery") || classKey.includes("creche")) {
@@ -1930,6 +1993,9 @@ const PreviewResultComponent = ({ studentName, studentClass, term, subjects, sco
         </h3>
         <h3 style={{ color: "#2d89ef" }}>
           Overall Grade: {validSubjects.length > 0 ? calculateOverallGrade() : "N/A"}
+        </h3>
+        <h3 style={{ color: "#2d89ef", marginTop: "20px" }}>
+          Principal's Comment: {useCustomPrincipalRemark ? (customPrincipalRemark || "N/A") : (overallPrincipalRemark ? overallPrincipalRemark(studentClass) : "N/A")}
         </h3>
       </div>
     </div>

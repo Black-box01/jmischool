@@ -513,6 +513,7 @@ const ResultCardComponent: React.FC<{ studentData?: any; passport?: any; selecte
                 </td>
                 <td style={{ color: 'green', fontWeight: 700 }}>
                   <strong style={{ color: 'green', fontWeight: 700 }}>Total Score:</strong> {overallScore?.overallTotal},
+                  <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Average: </strong>{termResult && termResult.length > 0 ? (overallScore?.overallTotal / termResult.length).toFixed(2) : '0.00'},
                   <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Grade: </strong>{overallScore?.overallGrade}
                 </td>
               </tr>
@@ -675,7 +676,7 @@ const ResultCardComponent: React.FC<{ studentData?: any; passport?: any; selecte
         <section className='footer'>
           <div>
             <p><strong>Teacher's comment: </strong>{overallScore?.overallRemark}</p>
-            <p><strong>Principal's comment: </strong>{overallScore?.overallPricipalRemark}</p>
+            <p><strong>Principal's comment: </strong>{overallScore?.overallPrincipalRemark}</p>
           </div>
           <div>
             <p><strong>Debit Amount: </strong>{db ? `₦ ${db}` : '-'}</p>
