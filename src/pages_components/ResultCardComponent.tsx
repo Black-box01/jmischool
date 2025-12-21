@@ -127,23 +127,30 @@ const ResultCardComponent: React.FC<{ studentData?: any; passport?: any; selecte
       }
 
       // Update state with the fetched data
-      setSettings(data);
-    } catch (err) {
-      console.error('Error fetching settings table');
+      setSettings(data || []);
+    } catch (err: any) {
+      console.error('Error fetching settings table:', err.message || err);
+      setSettings([]); // Set empty array on error
     }
   };
 
   // Fetch list of students in the same class
   const classStudentsList = async () => {
+    // Skip if required data is not available
+    if (!studentData?.studentClass) {
+      return;
+    }
+    
     try {
       const { data, error } = await supabase
         .from('jmis_result')
         .select('*')
-        .eq('studentClass', studentData?.studentClass);
+        .eq('studentClass', studentData.studentClass);
       if (error) throw error;
-      setStudentList(data); // Update state with the fetched data
-    } catch (err) {
-      console.error('Error fetching class student list');
+      setStudentList(data || []); // Update state with the fetched data
+    } catch (err: any) {
+      console.error('Error fetching class student list:', err.message || err);
+      setStudentList([]); // Set empty array on error
     }
   };
 
@@ -153,26 +160,32 @@ const ResultCardComponent: React.FC<{ studentData?: any; passport?: any; selecte
         .from('jmis_classfees')
         .select('*');
       if (classFeesError) throw classFeesError;
-      setClassBal(classFeesData); // Update state with the fetched data
-    } catch (err) {
-      console.error('Error fetching class student list');
+      setClassBal(classFeesData || []); // Update state with the fetched data
+    } catch (err: any) {
+      console.error('Error fetching class fees data:', err.message || err);
+      setClassBal([]); // Set empty array on error
     }
   };
 
   useEffect(() => {
     const fetchPaymentData = async () => {
+      // Skip if required data is not available
+      if (!studentData?.studentName || !selectedTerm) {
+        return;
+      }
+      
       const set = selectedTerm;
       try {
         const { data: paymentsData, error: paymentsError } = await supabase
           .from('jmis_paymentsinfo')
           .select('*')
-          .eq('name', studentData?.studentName)
+          .eq('name', studentData.studentName)
           .eq('currentterm', set);
         if (paymentsError) throw paymentsError;
-        setPayments(paymentsData); // Update state with the fetched data
-      } catch (err) {
-        console.error('Error fetching payment data:', err);
-        // setPaymentsError(err);
+        setPayments(paymentsData || []); // Update state with the fetched data
+      } catch (err: any) {
+        console.error('Error fetching payment data:', err.message || err);
+        setPayments([]); // Set empty array on error
       }
     };
 
@@ -186,10 +199,11 @@ const ResultCardComponent: React.FC<{ studentData?: any; passport?: any; selecte
     // paymentData();
     fetchSettingsTable();
     classStudentsList();
-  }, [classFee, fetchSettingsTable, classStudentsList]);
+  }, []);
 
   const ff = studentData?.studentClass.toLowerCase();
   const db = classBal[0]?.[ff] - payments[0]?.amountpaid;
+  const debitAmount = studentData?.overall1st?.debitAmount || studentData?.overall2nd?.debitAmount || studentData?.overall3rd?.debitAmount || null;
 
   // Function to determine class level group
   const getClassLevelGroup = (classKey: string) => {
@@ -679,7 +693,10 @@ const ResultCardComponent: React.FC<{ studentData?: any; passport?: any; selecte
             <p><strong>Principal's comment: </strong>{overallScore?.overallPrincipalRemark}</p>
           </div>
           <div>
-            <p><strong>Debit Amount: </strong>{db ? `₦ ${db}` : '-'}</p>
+            {/* Show debit amount only to jmis_userauth users */}
+            {/* {(user && userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email)) ? ( */}
+              <p><strong>Debit Amount: </strong>{debitAmount ? `₦ ${debitAmount}` : '-'}</p>
+            {/* ) : null} */}
             <p><strong>Next Term School Fees: </strong>₦{setting?.nextTermFees}</p>
           </div>
         </section>

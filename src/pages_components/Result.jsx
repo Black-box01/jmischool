@@ -712,6 +712,7 @@ export default function Result() {
     // Add overall evaluation fields
     newScores.useCustomOverallRemark = false;
     newScores.customOverallRemark = "";
+    newScores.debitAmount = { value: "" };
     
     // Initialize all psychomotor and affective domain fields
     newScores.daysPresent = { value: "" };
@@ -1017,6 +1018,7 @@ export default function Result() {
       handlingTools: scores["handlingTools"]?.value || "",
       drawingPainting: scores["drawingPainting"]?.value || "",
       musicalSkills: scores["musicalSkills"]?.value || "",
+      debitAmount: scores["debitAmount"]?.value || "",
     }
 
     const updatedResultData = {
@@ -1836,6 +1838,44 @@ Number of Subjects: ${termSubjects.length}`;
         </div>
       ))}
     </div>
+    
+    {/* Debit Amount Section - Only visible to jmis_userauth users */}
+    {(userAuth && userAuth.some && userAuth.some(auth => auth.email === user?.user_metadata?.email)) && (
+      <div className="debit-amount" style={{ marginBottom: "30px" }}>
+        <h4
+          style={{
+            fontSize: "1.3rem",
+            fontWeight: "600",
+            marginBottom: "15px",
+            color: "#2d89ef",
+          }}
+        >
+          Debit Amount
+        </h4>
+        <div className="form-group" style={{ marginBottom: "20px" }}>
+          <label
+            htmlFor="debitAmount"
+            style={{ fontWeight: "500", fontSize: "1rem" }}
+          >
+            Amount:
+          </label>
+          <input
+            id="debitAmount"
+            type="number"
+            className="form-control shadow elegant-input"
+            value={scores?.debitAmount?.value}
+            placeholder="Enter debit amount"
+            onChange={(e) => handleInputChange("debitAmount", "value", e.target.value)}
+            style={{
+              padding: "10px",
+              fontSize: "1rem",
+              borderRadius: "5px",
+              border: "1px solid #ccc",
+            }}
+          />
+        </div>
+      </div>
+    )}
   </div>
 </div>
         <Modal show={showPreviewModal} onHide={handleClosePreviewModal} size="xl" centered>
