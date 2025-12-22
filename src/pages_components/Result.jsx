@@ -2017,9 +2017,9 @@ const PreviewResultComponent = ({ studentName, studentClass, term, subjects, sco
                 <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.test || "0"}</td>
                 <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.project || "0"}</td>
                 <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.examination || "0"}</td>
-                {classLevelGroup !== "early-years" && (
+                {/* {classLevelGroup !== "early-years" && ( */}
                   <td style={{ border: "1px solid #ddd", padding: "8px" }}>{total}</td>
-                )}
+                {/* )} */}
                 <td style={{ border: "1px solid #ddd", padding: "8px" }}>{grade}</td>
                 <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.remark || ""}</td>
               </tr>
