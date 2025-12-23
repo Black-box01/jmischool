@@ -189,12 +189,12 @@ export const NavbarWeb = () => {
       // If a match is found, navigate to the ResultCardComponent
       if (isRouterAvailable) {
         router.push({
-          pathname: '/resultCardComponent',
-          query: {
-            studentData: encodeURIComponent(JSON.stringify(resultData)),
-            passport: encodeURIComponent(JSON.stringify(studentData || {})),
-            selectedTerm
-          }
+          // pathname: '/resultCardComponent',
+          // query: {
+          //   studentData: encodeURIComponent(JSON.stringify(resultData)),
+          //   passport: encodeURIComponent(JSON.stringify(studentData || {})),
+          //   selectedTerm
+          // }
         });
       } else {
         // Fallback to window.location for cases where router is not available
