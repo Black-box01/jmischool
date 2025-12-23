@@ -13,9 +13,21 @@ function ResultCardComponentContent() {
   const selectedTermParam = searchParams.get('selectedTerm');
   
   // Parse the data
+  console.log('Raw URL parameters in ResultCardComponent page:', {
+    studentDataParam,
+    passportParam,
+    selectedTermParam
+  });
+  
   const studentData = studentDataParam ? JSON.parse(decodeURIComponent(studentDataParam)) : undefined;
   const passport = passportParam ? JSON.parse(decodeURIComponent(passportParam)) : undefined;
   const selectedTerm = selectedTermParam ? decodeURIComponent(selectedTermParam) : undefined;
+  
+  console.log('Parsed data in ResultCardComponent page:', {
+    studentData,
+    passport,
+    selectedTerm
+  });
   
   // Pass data as props to the component
   return <ResultCardComponent studentData={studentData} passport={passport} selectedTerm={selectedTerm} />;

@@ -11,7 +11,7 @@ import Modal from "react-bootstrap/Modal";
 import Form from "react-bootstrap/Form";
 import { supabase } from "../supabaseClient.js";
 import { useRouter } from "next/router"; // Importing useRouter for navigation
-import logo from '../assets/logo.png'
+// import logo from './logo.png'
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
@@ -127,12 +127,50 @@ export const NavbarWeb = () => {
       }
       
       // If result data exists, fetch the passport data from jmis_student table
-      const { data: studentData, error: studentError } = await supabase
+      // First try with name and token (exact match)
+      let { data: studentData, error: studentError } = await supabase
         .from("jmis_student")
         .select("*")
         .eq("name", studentName)
         .eq("token", pin)
-        .single(); // Expect a single match for the studentName and token
+        .single();
+      
+      // If no exact match, try case-insensitive search (in case of capitalization differences)
+      if (studentError || !studentData) {
+        console.log('No exact match found, trying case-insensitive search');
+        const result = await supabase
+          .from("jmis_student")
+          .select("*")
+          .ilike("name", studentName.trim())
+          .eq("token", pin)
+          .single();
+        
+        studentData = result.data;
+        studentError = result.error;
+      }
+      
+      // If still no data, try just with token (in case name has formatting differences)
+      if (studentError || !studentData) {
+        console.log('No name/token match found, trying token only');
+        const result = await supabase
+          .from("jmis_student")
+          .select("*")
+          .eq("token", pin)
+          .single();
+        
+        studentData = result.data;
+        studentError = result.error;
+      }
+      
+      // Log the final result
+      if (studentError) {
+        console.log('Final attempt also failed, no passport data found for:', { studentName, pin });
+      } else {
+        console.log('Successfully found passport data:', studentData);
+      }
+      
+      console.log('Fetched student data (passport data):', studentData);
+      console.log('Student error:', studentError);
       
       if (studentError) {
         console.error("Error fetching student data:", studentError);
@@ -141,6 +179,13 @@ export const NavbarWeb = () => {
       }
       
       setShowModal(false); // Close the modal
+      // Log the data being passed
+      console.log('Data being passed to ResultCardComponent:', {
+        resultData,
+        studentData,
+        selectedTerm
+      });
+      
       // If a match is found, navigate to the ResultCardComponent
       if (isRouterAvailable) {
         router.push({
@@ -179,7 +224,7 @@ export const NavbarWeb = () => {
           <>
             <Navbar.Brand href="#" className="navbar-brand-custom">
               <img
-                src={logo}
+                src="/logo.png"
                 alt="School Logo"
                 className="img-fluid"
                 style={{ width: '50px', height: '50px' }}

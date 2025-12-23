@@ -107,6 +107,18 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
   const studentData = propStudentData || (isRouterAvailable && router?.query?.studentData ? JSON.parse(decodeURIComponent(router.query.studentData as string)) : undefined);
   const passport = propPassport || (isRouterAvailable && router?.query?.passport ? JSON.parse(decodeURIComponent(router.query.passport as string)) : undefined);
   const selectedTerm = propSelectedTerm || (isRouterAvailable ? router?.query?.selectedTerm as string | undefined : undefined);
+  
+  // Log the received data for debugging
+  console.log('Received data in ResultCardComponent:', {
+    propStudentData,
+    propPassport,
+    propSelectedTerm,
+    routerQuery: router?.query,
+    studentData,
+    passport,
+    selectedTerm,
+    isRouterAvailable
+  });
   const [settings, setSettings] = useState<Settings[]>(propStudentData?.settings || []);
   const setting = settings[0];
   const [studentList, setStudentList] = useState<classList[]>(propStudentData?.classList || []);
@@ -538,22 +550,25 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
             <p className="mb-0"><strong>Phone No: </strong>09138182203 | <strong>Email: </strong><a href="mailto:jeshurunmontessori@gmail.com">jeshurunmontessori@gmail.com</a></p>
           </div>
           <div className="col-md-2 text-end">
-            {passport && passport.passport ? (
-              <img
-                src={imgUrl + passport.passport}
-                alt="Student Passport"
-                className="img-fluid rounded-circle border"
-                style={{ width: '50px', height: '50px' }}
-                onError={(e) => {
-                  console.error('Failed to load passport image:', imgUrl + passport.passport);
-                  e.currentTarget.style.display = 'none';
-                }}
-              />
-            ) : (
-              <div className="d-flex align-items-center justify-content-center" style={{ width: '50px', height: '50px', backgroundColor: '#e9ecef', borderRadius: '50%' }}>
-                <span>No Image</span>
-              </div>
-            )}
+            {(() => {
+              console.log('Passport data for image display:', { passport, hasPassport: passport && passport.passport, imgUrl });
+              return passport && passport.passport ? (
+                <img
+                  src={imgUrl + passport.passport}
+                  alt="Student Passport"
+                  className="img-fluid rounded-circle border"
+                  style={{ width: '50px', height: '50px' }}
+                  onError={(e) => {
+                    console.error('Failed to load passport image:', imgUrl + passport.passport);
+                    e.currentTarget.style.display = 'none';
+                  }}
+                />
+              ) : (
+                <div className="d-flex align-items-center justify-content-center" style={{ width: '50px', height: '50px', backgroundColor: '#e9ecef', borderRadius: '50%' }}>
+                  <span>No Image</span>
+                </div>
+              );
+            })()}
           </div>
         </header>
         <ToastContainer />
