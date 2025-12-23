@@ -546,8 +546,8 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
           <div className="col-md-8 text-center school-info">
             <h6 className="text-uppercase fw-bold text-primary">jeshurun montessori international school</h6>
             {/* <p className="mb-1 text-danger text-uppercase"><strong>Motto: finis cricine pendet</strong></p> */}
-            <p className="mb-1"><strong>Address: </strong>No 11 Amadi Street, School Road, Oginigba Port Harcourt </p>
-            <p className="mb-0"><strong>Phone No: </strong>09138182203 | <strong>Email: </strong><a href="mailto:jeshurunmontessori@gmail.com">jeshurunmontessori@gmail.com</a></p>
+            <p className="mb-1"><strong>Address: </strong>Everlasting Grace Estate, besides Princess Favour Hotel, Eze T.O.A Ejekwu Road, Atali Rivers State</p>
+            <p className="mb-0"><strong>Phone No: </strong>+2349137184534 | <strong>Email: </strong><a href="mailto:jeshurunmontessori@gmail.com">jeshurunmontessori@gmail.com</a></p>
           </div>
           <div className="col-md-2 text-end">
             {(() => {
