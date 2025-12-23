@@ -177,8 +177,8 @@ const QuizHome = () => {
       subject.class.toLowerCase().includes(filterClass.toLowerCase())
   );
 
-  const imgUrl = 'https://btnatydmfunhwgoeguus.supabase.co/storage/v1/object/public/passport//';
-  const subjectImage = 'https://btnatydmfunhwgoeguus.supabase.co/storage/v1/object/public/cbt//';
+  const imgUrl = 'https://btnatydmfunhwgoeguus.supabase.co/storage/v1/object/public/passport/';
+  const subjectImage = 'https://btnatydmfunhwgoeguus.supabase.co/storage/v1/object/public/cbt/';
 
   const formatDuration = (duration) => {
     if (duration < 60) {

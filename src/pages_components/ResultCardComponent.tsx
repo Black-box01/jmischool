@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from "react";
 import 'bootstrap/dist/css/bootstrap.min.css';
 import "../styles/ResultCardComponent.css";
+import type { NextRouter } from 'next/router';
 // Using logo from public directory
 const logo = '/logo.jpg';
 import { supabase } from "../supabaseClient";
 import approved from '../assets/approved.png';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import { useRouter } from 'next/router';
 
 interface Settings {
   id: number;
@@ -34,6 +36,15 @@ interface classList {
   uploadResult: boolean;
 }
 
+// Extending the classList interface to include additional optional data that can be passed via props
+interface ExtendedStudentData extends classList {
+  settings?: Settings[];
+  classList?: classList[];
+  payments?: any[];
+  classBal?: any[];
+  preventTokenUpdate?: boolean;
+}
+
 interface SubjectResult {
   test?: string;
   project?: string;
@@ -53,26 +64,61 @@ interface overall {
   overallGrade: string;
   overallTotal: number;
   overallRemark: string;
+  overallPrincipalRemark?: string;
+  daysPresent?: string;
+  daysAbsent?: string;
+  punctuality?: string;
+  neatness?: string;
+  honesty?: string;
+  coOperation?: string;
+  leadership?: string;
+  helpingOthers?: string;
+  emotionalStability?: string;
+  health?: string;
+  attentiveness?: string;
+  attitudeToSchoolWork?: string;
+  handWriting?: string;
+  verbalFrequency?: string;
+  games?: string;
+  handlingTools?: string;
+  drawingPainting?: string;
+  musicalSkills?: string;
+  debitAmount?: string;
 }
 
-const ResultCardComponent: React.FC<{ studentData?: any; passport?: any; selectedTerm?: string; }> = ({ studentData: propStudentData, passport: propPassport, selectedTerm: propSelectedTerm }) => {
+const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passport?: any; selectedTerm?: string; }> = ({ studentData: propStudentData, passport: propPassport, selectedTerm: propSelectedTerm }) => {
+  // Safely initialize router
+  
+  let router: NextRouter | undefined;
+  let isRouterAvailable = false;
+  
+  try {
+    router = useRouter();
+    isRouterAvailable = !!(router && router.query);
+  } catch (error) {
+    console.warn('NextRouter not available in this context');
+  }
+  
   // For backwards compatibility with React Router, fallback to location.state if props aren't provided
   // const location = useLocation();
   // const { studentData, passport, selectedTerm } = location.state || {};
   
-  // Use props if provided, otherwise fall back to undefined
-  const studentData = propStudentData;
-  const passport = propPassport;
-  const selectedTerm = propSelectedTerm;
-  const [settings, setSettings] = useState<Settings[]>([]);
+  // Use props if provided, otherwise try to get from router query
+  const studentData = propStudentData || (isRouterAvailable && router?.query?.studentData ? JSON.parse(decodeURIComponent(router.query.studentData as string)) : undefined);
+  const passport = propPassport || (isRouterAvailable && router?.query?.passport ? JSON.parse(decodeURIComponent(router.query.passport as string)) : undefined);
+  const selectedTerm = propSelectedTerm || (isRouterAvailable ? router?.query?.selectedTerm as string | undefined : undefined);
+  const [settings, setSettings] = useState<Settings[]>(propStudentData?.settings || []);
   const setting = settings[0];
-  const [studentList, setStudentList] = useState<classList[]>([]);
-  const [payments, setPayments] = useState<any[]>([]);
-  const [classBal, setClassBal] = useState<any[]>([]);
-  // const navigate = useNavigate(); // React Router version
-    // Using window.location for Next.js compatibility
+  const [studentList, setStudentList] = useState<classList[]>(propStudentData?.classList || []);
+  const [payments, setPayments] = useState<any[]>(propStudentData?.payments || []);
+  const [classBal, setClassBal] = useState<any[]>(propStudentData?.classBal || []);
+  // Using router when available, fallback to window.location for Next.js compatibility
     const navigate = (path: string) => {
-      window.location.href = path;
+      if (isRouterAvailable && router) {
+        router.push(path);
+      } else {
+        window.location.href = path;
+      }
     };
 
   const getOverallScore = () => {
@@ -85,9 +131,9 @@ const ResultCardComponent: React.FC<{ studentData?: any; passport?: any; selecte
   const overallScore = getOverallScore(); // Get the relevant overall score
 
   const resultScore = (): SubjectResult[] | null => {
-    if (selectedTerm === "1st term") return studentData?.term1Subjects;
-    if (selectedTerm === "2nd term") return studentData?.term2Subjects;
-    if (selectedTerm === "3rd term") return studentData?.term3Subjects;
+    if (selectedTerm === "1st term") return studentData?.term1Subjects ?? null;
+    if (selectedTerm === "2nd term") return studentData?.term2Subjects ?? null;
+    if (selectedTerm === "3rd term") return studentData?.term3Subjects ?? null;
     return null; // Default if no valid term is found
   };
 
@@ -182,23 +228,39 @@ const ResultCardComponent: React.FC<{ studentData?: any; passport?: any; selecte
           .eq('name', studentData.studentName)
           .eq('currentterm', set);
         if (paymentsError) throw paymentsError;
-        setPayments(paymentsData || []); // Update state with the fetched data
+        // Only update state if we don't already have payment data from props
+        if (!propStudentData?.payments || propStudentData.payments.length === 0) {
+          setPayments(paymentsData || []);
+        }
       } catch (err: any) {
         console.error('Error fetching payment data:', err.message || err);
-        setPayments([]); // Set empty array on error
+        // Only update state if we don't already have payment data from props
+        if (!propStudentData?.payments || propStudentData.payments.length === 0) {
+          setPayments([]); // Set empty array on error
+        }
       }
     };
 
-    if (studentData && setting) {
+    // Only fetch payment data if student data exists and we don't already have payment data from props
+    if (studentData && (!propStudentData?.payments || propStudentData.payments.length === 0)) {
       fetchPaymentData();
     }
-  }, [studentData, setting, selectedTerm]);
+  }, [studentData, selectedTerm, propStudentData?.payments]);
 
   useEffect(() => {
-    classFee();
-    // paymentData();
-    fetchSettingsTable();
-    classStudentsList();
+    // Only fetch additional data if it's not already provided in props
+    // If student data is passed with additional data, don't make unnecessary API calls
+    if (!propStudentData?.settings || propStudentData.settings.length === 0) {
+      fetchSettingsTable();
+    }
+    
+    if (!propStudentData?.classList || propStudentData.classList.length === 0) {
+      classStudentsList();
+    }
+    
+    if (!propStudentData?.classBal || propStudentData.classBal.length === 0) {
+      classFee();
+    }
   }, []);
 
   const ff = studentData?.studentClass.toLowerCase();
@@ -420,11 +482,13 @@ const ResultCardComponent: React.FC<{ studentData?: any; passport?: any; selecte
   //   return "low-score"; // Red for low scores
   // };
 
-  const imgUrl = 'https://btnatydmfunhwgoeguus.supabase.co/storage/v1/object/public/passport//';
+  const imgUrl = 'https://btnatydmfunhwgoeguus.supabase.co/storage/v1/object/public/passport/';
 
   useEffect(() => {
     const updateTokenCount = async () => {
-      if (studentData?.tokenCount !== undefined) {
+      // Only update token count if we have the student ID and we're not using pre-fetched data
+      // This prevents token consumption when viewing results that were already fetched
+      if (studentData?.tokenCount !== undefined && studentData?.id && (!propStudentData || !propStudentData.preventTokenUpdate)) {
         const newTokenCount = studentData.tokenCount === 0 ? 0 : studentData.tokenCount - 1;
         toast.warn('Token remains ' + newTokenCount + ' Usage');
 
@@ -441,9 +505,9 @@ const ResultCardComponent: React.FC<{ studentData?: any; passport?: any; selecte
     };
 
     updateTokenCount();
-  }, [studentData]);
+  }, [studentData, propStudentData]);
 
-  if (studentData?.tokenCount <= 0) {
+  if (studentData?.tokenCount <= 0 && !propStudentData?.preventTokenUpdate) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', textAlign: 'center', height: '100vh', backgroundColor: '#f8f9fa', boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)' }}>
         <h2 style={{ color: '#dc3545', marginBottom: '20px', textShadow: '2px 1px 4px rgba(0, 0, 0, 0.4)' }}>Token has been exhausted</h2>
@@ -474,12 +538,22 @@ const ResultCardComponent: React.FC<{ studentData?: any; passport?: any; selecte
             <p className="mb-0"><strong>Phone No: </strong>09138182203 | <strong>Email: </strong><a href="mailto:jeshurunmontessori@gmail.com">jeshurunmontessori@gmail.com</a></p>
           </div>
           <div className="col-md-2 text-end">
-            <img
-              src={imgUrl + passport?.passport}
-              alt=""
-              className="img-fluid rounded-circle border"
-              style={{ width: '50px', height: '50px' }}
-            />
+            {passport && passport.passport ? (
+              <img
+                src={imgUrl + passport.passport}
+                alt="Student Passport"
+                className="img-fluid rounded-circle border"
+                style={{ width: '50px', height: '50px' }}
+                onError={(e) => {
+                  console.error('Failed to load passport image:', imgUrl + passport.passport);
+                  e.currentTarget.style.display = 'none';
+                }}
+              />
+            ) : (
+              <div className="d-flex align-items-center justify-content-center" style={{ width: '50px', height: '50px', backgroundColor: '#e9ecef', borderRadius: '50%' }}>
+                <span>No Image</span>
+              </div>
+            )}
           </div>
         </header>
         <ToastContainer />

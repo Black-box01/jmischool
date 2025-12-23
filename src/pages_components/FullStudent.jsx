@@ -177,7 +177,7 @@ Student Class: ${studentData.class}`;
     XLSX.writeFile(wb, "students_data.xlsx"); // Export the workbook as an Excel file
   };
 
-  const passportUrl = 'https://btnatydmfunhwgoeguus.supabase.co/storage/v1/object/public/passport///'
+  const passportUrl = 'https://btnatydmfunhwgoeguus.supabase.co/storage/v1/object/public/passport/'
 
   return (
     <div className="flex flex-col items-center justify-start min-h-screen py-5 w-full">
