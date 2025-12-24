@@ -279,134 +279,77 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
   const db = classBal[0]?.[ff] - payments[0]?.amountpaid;
   const debitAmount = studentData?.overall1st?.debitAmount || studentData?.overall2nd?.debitAmount || studentData?.overall3rd?.debitAmount || null;
 
-  // Function to determine class level group
+  // Function to determine class level group - now using primary/secondary grading for all levels
   const getClassLevelGroup = (classKey: string) => {
-    const lowerClassKey = classKey.toLowerCase();
-    if (lowerClassKey.includes("pre nursery") || lowerClassKey.includes("nursery") || lowerClassKey.includes("creche")) {
-      return "early-years";
-    } else if (lowerClassKey.includes("year 1") || lowerClassKey.includes("year 2") || lowerClassKey.includes("year 3") ||
-      lowerClassKey.includes("year 4") || lowerClassKey.includes("year 5") || lowerClassKey.includes("year 6")) {
-      return "primary";
-    } else if (lowerClassKey.includes("year 7") || lowerClassKey.includes("year 8") || lowerClassKey.includes("year 9")) {
-      return "secondary";
-    }
-    return "primary"; // default
+    return "primary"; // Always return "primary" to use the same grading system for all levels
   };
 
   const classLevelGroup = getClassLevelGroup(studentData?.studentClass || "");
 
-  // Updated getColorForGrade function to match the new grading system
+  // Updated getColorForGrade function to use the primary/secondary grading system for all levels
   const getColorForGrade = (grade: string) => {
-    if (classLevelGroup === "early-years") {
-      // For early years: A, B, C, D, E
-      if (grade === "A") return "good-grade";
-      if (grade === "B" || grade === "C") return "average-grade";
-      if (grade === "D" || grade === "E") return "low-grade";
-    } else {
-      // For primary and secondary: A+, A, B+, B, C+, C, D, E
-      if (grade === "A+" || grade === "A") return "good-grade";
-      if (grade === "B+" || grade === "B" || grade === "C+") return "average-grade";
-      if (grade === "C" || grade === "D" || grade === "E") return "low-grade";
-    }
+    // For primary and secondary: A+, A, B+, B, C+, C, D, E (used for all levels now)
+    if (grade === "A+" || grade === "A") return "good-grade";
+    if (grade === "B+" || grade === "B" || grade === "C+") return "average-grade";
+    if (grade === "C" || grade === "D" || grade === "E") return "low-grade";
     return ""; // default
   };
 
-  // Updated Score Range and Grade Meaning table to match the new grading system
+  // Updated Score Range and Grade Meaning table to always use the primary/secondary grading system
   const renderGradingTable = () => {
-    if (classLevelGroup === "early-years") {
-      return (
-        <table className="table table-bordered table-sm redesigned-table">
-          <thead className="table-light">
-            <tr>
-              <th>Score Range</th>
-              <th>Grade</th>
-              <th>Description</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>90-100</td>
-              <td>A</td>
-              <td>Excellent</td>
-            </tr>
-            <tr>
-              <td>80-89</td>
-              <td>B</td>
-              <td>Very Good</td>
-            </tr>
-            <tr>
-              <td>70-79</td>
-              <td>C</td>
-              <td>Good</td>
-            </tr>
-            <tr>
-              <td>60-69</td>
-              <td>D</td>
-              <td>Satisfactory</td>
-            </tr>
-            <tr>
-              <td>0-59</td>
-              <td>E</td>
-              <td>Needs Improvement</td>
-            </tr>
-          </tbody>
-        </table>
-      );
-    } else {
-      return (
-        <table className="table table-bordered table-sm redesigned-table">
-          <thead className="table-light">
-            <tr>
-              <th>Score Range</th>
-              <th>Grade</th>
-              <th>Description</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>96-100</td>
-              <td>A+</td>
-              <td>Excellent</td>
-            </tr>
-            <tr>
-              <td>86-95</td>
-              <td>A</td>
-              <td>Very Good</td>
-            </tr>
-            <tr>
-              <td>80-85</td>
-              <td>B+</td>
-              <td>Good</td>
-            </tr>
-            <tr>
-              <td>70-79</td>
-              <td>B</td>
-              <td>Satisfactory</td>
-            </tr>
-            <tr>
-              <td>66-69</td>
-              <td>C+</td>
-              <td>Fair</td>
-            </tr>
-            <tr>
-              <td>56-65</td>
-              <td>C</td>
-              <td>Average</td>
-            </tr>
-            <tr>
-              <td>46-55</td>
-              <td>D</td>
-              <td>Below Average</td>
-            </tr>
-            <tr>
-              <td>0-45</td>
-              <td>E</td>
-              <td>Poor</td>
-            </tr>
-          </tbody>
-        </table>
-      );
-    }
+    return (
+      <table className="table table-bordered table-sm redesigned-table">
+        <thead className="table-light">
+          <tr>
+            <th>Score Range</th>
+            <th>Grade</th>
+            <th>Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>96-100</td>
+            <td>A+</td>
+            <td>Excellent</td>
+          </tr>
+          <tr>
+            <td>86-95</td>
+            <td>A</td>
+            <td>Very Good</td>
+          </tr>
+          <tr>
+            <td>80-85</td>
+            <td>B+</td>
+            <td>Good</td>
+          </tr>
+          <tr>
+            <td>70-79</td>
+            <td>B</td>
+            <td>Satisfactory</td>
+          </tr>
+          <tr>
+            <td>66-69</td>
+            <td>C+</td>
+            <td>Fair</td>
+          </tr>
+          <tr>
+            <td>56-65</td>
+            <td>C</td>
+            <td>Average</td>
+          </tr>
+          <tr>
+            <td>46-55</td>
+            <td>D</td>
+            <td>Below Average</td>
+          </tr>
+          <tr>
+            <td>0-45</td>
+            <td>E</td>
+            <td>Poor</td>
+          </tr>
+        </tbody>
+      </table>
+    );
   };
 
   // Calculate the student's position in class
@@ -529,6 +472,10 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
     );
   }
 
+  const handlePrint = () => {
+    window.print();
+  };
+
   return (
     uploadResult ? (
       <div className="container-fluid" style={{ fontSize: '10px', lineHeight: '1.1' }}>
@@ -547,7 +494,7 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
             <h6 className="text-uppercase fw-bold text-primary">jeshurun montessori international school</h6>
             {/* <p className="mb-1 text-danger text-uppercase"><strong>Motto: finis cricine pendet</strong></p> */}
             <p className="mb-1"><strong>Address: </strong>Everlasting Grace Estate, besides Princess Favour Hotel, Eze T.O.A Ejekwu Road, Atali Rivers State</p>
-            <p className="mb-0"><strong>Phone No: </strong>+2349137184534 | <strong>Email: </strong><a href="mailto:jeshurunmontessori@gmail.com">jeshurunmontessori@gmail.com</a></p>
+            <p className="mb-0"><strong>Phone No: </strong>+2349137184534, +2349078808642 | <strong>Email: </strong><a href="mailto:jeshurunmontessori@gmail.com">jeshurunmontessori@gmail.com</a></p>
           </div>
           <div className="col-md-2 text-end">
             {(() => {
@@ -626,27 +573,38 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
 
         {/* Academic Results & Other Sections */}
         <section className="result-section">
-          <h3 className="title">Academic Results</h3>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ flex: 1, textAlign: 'center' }}>
+              <h3 className="title">Academic Results</h3>
+            </div>
+            {/* Print Button */}
+            <div className="print-button-container">
+              <button 
+                onClick={handlePrint}
+                className="btn btn-primary"
+                style={{
+                  backgroundColor: '#007bff',
+                  borderColor: '#007bff',
+                  padding: '8px 15px',
+                  fontSize: '14px',
+                  borderRadius: '5px',
+                  cursor: 'pointer',
+                  marginLeft: '10px'
+                }}
+              >
+                Print Result
+              </button>
+            </div>
+          </div>
           <table className="result-table">
             <thead>
               <tr>
                 <th>Subject</th>
-                {classLevelGroup === "early-years" ? (
-                  <>
-                    <th>Test</th>
-                    <th>Project</th>
-                    <th>Examination</th>
-                    <th>Grade</th>
-                  </>
-                ) : (
-                  <>
-                    <th>Test (30)</th>
-                    <th>Project (10)</th>
-                    <th>Examination (60)</th>
-                    <th>Total (100)</th>
-                    <th>Grade</th>
-                  </>
-                )}
+                <th>Test (30)</th>
+                <th>Project (10)</th>
+                <th>Examination (60)</th>
+                <th>Total (100)</th>
+                <th>Grade</th>
                 <th>Remarks</th>
               </tr>
             </thead>
@@ -664,11 +622,9 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
                     <td className={getColorForScore(Number(result.examination || result.exam || 0))}>
                       {result.examination || result.exam || "-"}
                     </td>
-                    {classLevelGroup !== "early-years" && (
-                      <td className={getColorForScore(result.total || 0)}>
-                        {result.total || "-"}
-                      </td>
-                    )}
+                    <td className={getColorForScore(result.total || 0)}>
+                      {result.total || "-"}
+                    </td>
                     <td className={getColorForGrade(result.grade || "")}>
                       {result.grade || "-"}
                     </td>
@@ -677,7 +633,7 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
                 ))
               ) : (
                 <tr>
-                  <td colSpan={classLevelGroup === "early-years" ? 6 : 7} className="text-center">
+                  <td colSpan={7} className="text-center">
                     No results found
                   </td>
                 </tr>
@@ -789,6 +745,8 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
             <p><strong>Next Term School Fees: </strong>₦{setting?.nextTermFees}</p>
           </div>
         </section>
+        
+
       </div>
     ) : (
       <div

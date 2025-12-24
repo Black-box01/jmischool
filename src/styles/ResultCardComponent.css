@@ -126,8 +126,13 @@ body{
   font-weight: bold;
   /* letter-spacing: 1px; */
 }
+
 .result-table td{
   text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100px;
 }
 
 .result-table thead th {
@@ -261,6 +266,13 @@ body{
   font-size: 10px;
 }
 
+.redesigned-table td {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100px;
+}
+
 .redesigned-table thead th {
   background-color: #eef5ff; /* Light blue table header */
   color: #333; /* Darker text */
@@ -306,5 +318,73 @@ body{
 @media (max-width: 480px) {
   .footer {
     display: inline-block;
+  }
+}
+
+/* Print Styles */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  
+  .container-fluid,
+  .container-fluid * {
+    visibility: visible;
+  }
+  
+  .container-fluid {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    font-size: 12px !important;
+    line-height: 1.2;
+  }
+  
+  /* Ensure all elements are visible in print */
+  .result-table,
+  .redesigned-table {
+    font-size: 10px !important;
+    line-height: 1;
+  }
+  
+  .compact-table {
+    font-size: 10px !important;
+    line-height: 1;
+  }
+  
+  /* Hide print button in print view */
+  .print-button-container {
+    display: none !important;
+  }
+  
+  /* Ensure colors are preserved in print */
+  .good-score,
+  .average-score,
+  .low-score,
+  .good-grade,
+  .average-grade,
+  .low-grade {
+    -webkit-print-color-adjust: exact;
+    color-adjust: exact;
+  }
+  
+  /* Ensure table borders are visible in print */
+  .result-table,
+  .result-table th,
+  .result-table td,
+  .redesigned-table,
+  .redesigned-table th,
+  .redesigned-table td {
+    border: 1px solid #000 !important;
+  }
+  
+  /* Truncate text with ellipsis in print view */
+  .result-table td,
+  .redesigned-table td {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100px; /* Adjust as needed */
   }
 }

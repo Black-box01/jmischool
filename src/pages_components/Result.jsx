@@ -236,11 +236,11 @@ const schoolSubjects = {
   ]
 };
 
-// Function to determine class level group
+// Function to determine class level group - now using primary grading for all levels including early years
 const getClassLevelGroup = (classKey) => {
   const lowerClassKey = classKey.toLowerCase();
   if (lowerClassKey.includes("pre-nursery") || lowerClassKey.includes("nursery") || lowerClassKey.includes("creche")) {
-    return "early-years";
+    return "primary"; // Use primary grading for early years
   } else if (lowerClassKey.includes("year1") || lowerClassKey.includes("year2") || lowerClassKey.includes("year3") || 
              lowerClassKey.includes("year4") || lowerClassKey.includes("year5") || lowerClassKey.includes("year6")) {
     return "primary";
@@ -699,13 +699,8 @@ export default function Result() {
     const classLevelGroup = getClassLevelGroup(classKey);
     
     const newScores = newSubjects.reduce((acc, subject) => {
-      if (classLevelGroup === "early-years") {
-        // For creche, nursery, prenursery: Test, Project, Examination with alphabetical grading
-        acc[subject] = { test: "", project: "", examination: "", remark: "", useCustomRemark: false, customRemark: "" };
-      } else {
-        // For primary and secondary: Test (30), Project (10), Examination (60)
-        acc[subject] = { test: "", project: "", examination: "", remark: "", useCustomRemark: false, customRemark: "" };
-      }
+      // Use same structure for all class levels
+      acc[subject] = { test: "", project: "", examination: "", remark: "", useCustomRemark: false, customRemark: "" };
       return acc;
     }, {});
     
@@ -771,24 +766,15 @@ export default function Result() {
     return test + project + examination;
   }
   const determineGrade = (total, classLevelGroup) => {
-    if (classLevelGroup === "early-years") {
-      // Alphabetical grading for early years (A, B, C, D, E)
-      if (total >= 90) return "A";
-      if (total >= 80) return "B";
-      if (total >= 70) return "C";
-      if (total >= 60) return "D";
-      return "E";
-    } else {
-      // Numerical grading for primary and secondary
-      if (total >= 96) return "A+";
-      if (total >= 86) return "A";
-      if (total >= 80) return "B+";
-      if (total >= 70) return "B";
-      if (total >= 66) return "C+";
-      if (total >= 56) return "C";
-      if (total >= 46) return "D";
-      return "E";
-    }
+    // Use primary/secondary grading system for all levels
+    if (total >= 96) return "A+";
+    if (total >= 86) return "A";
+    if (total >= 80) return "B+";
+    if (total >= 70) return "B";
+    if (total >= 66) return "C+";
+    if (total >= 56) return "C";
+    if (total >= 46) return "D";
+    return "E";
   }
 
   const calculateOverallTotal = (studentClass) => {
@@ -1461,7 +1447,7 @@ Number of Subjects: ${termSubjects.length}`;
                   <input
                     type="number"
                     className="form-control"
-                    placeholder={getClassLevelGroup(studentClassFilter.toLowerCase()) === "early-years" ? "Test Score" : "Test (30)"}
+                    placeholder="Test (30)"
                     value={scores[subject]?.test}
                     onChange={(e) =>
                       handleInputChange(subject, "test", e.target.value)
@@ -1472,7 +1458,7 @@ Number of Subjects: ${termSubjects.length}`;
                   <input
                     type="number"
                     className="form-control"
-                    placeholder={getClassLevelGroup(studentClassFilter.toLowerCase()) === "early-years" ? "Project Score" : "Project (10)"}
+                    placeholder="Project (10)"
                     value={scores[subject]?.project}
                     onChange={(e) =>
                       handleInputChange(subject, "project", e.target.value)
@@ -1483,7 +1469,7 @@ Number of Subjects: ${termSubjects.length}`;
                   <input
                     type="number"
                     className="form-control"
-                    placeholder={getClassLevelGroup(studentClassFilter.toLowerCase()) === "early-years" ? "Examination Score" : "Examination (60)"}
+                    placeholder="Examination (60)"
                     value={scores[subject]?.examination}
                     onChange={(e) =>
                       handleInputChange(subject, "examination", e.target.value)
@@ -1906,10 +1892,10 @@ Number of Subjects: ${termSubjects.length}`;
 }
 
 const PreviewResultComponent = ({ studentName, studentClass, term, subjects, scores, overallPrincipalRemark, useCustomPrincipalRemark, customPrincipalRemark }) => {
-  // Function to determine class level group
+  // Function to determine class level group - now using primary grading for all levels including early years
   const getClassLevelGroup = (classKey) => {
     if (classKey.includes("pre-nursery") || classKey.includes("nursery") || classKey.includes("creche")) {
-      return "early-years";
+      return "primary"; // Use primary grading for early years
     } else if (classKey.includes("year1") || classKey.includes("year2") || classKey.includes("year3") || 
                classKey.includes("year4") || classKey.includes("year5") || classKey.includes("year6")) {
       return "primary";
@@ -1922,49 +1908,32 @@ const PreviewResultComponent = ({ studentName, studentClass, term, subjects, sco
   const classLevelGroup = getClassLevelGroup(studentClass.toLowerCase());
 
   const calculateTotal = (subjectScores, classLevelGroup) => {
-    // For all classes including early years: Test + Project + Examination = Total
+    // For all classes: Test + Project + Examination = Total
     const test = parseFloat(subjectScores.test || 0);
     const project = parseFloat(subjectScores.project || 0);
     const examination = parseFloat(subjectScores.examination || 0);
     return test + project + examination;
   };
   const determineGrade = (total, classLevelGroup) => {
-    if (classLevelGroup === "early-years") {
-      // Alphabetical grading for early years (A, B, C, D, E)
-      if (total >= 90) return "A";
-      if (total >= 80) return "B";
-      if (total >= 70) return "C";
-      if (total >= 60) return "D";
-      return "E";
-    } else {
-      // Numerical grading for primary and secondary
-      if (total >= 96) return "A+";
-      if (total >= 86) return "A";
-      if (total >= 80) return "B+";
-      if (total >= 70) return "B";
-      if (total >= 66) return "C+";
-      if (total >= 56) return "C";
-      if (total >= 46) return "D";
-      return "E";
-    }
+    // Use primary/secondary grading system for all levels
+    if (total >= 96) return "A+";
+    if (total >= 86) return "A";
+    if (total >= 80) return "B+";
+    if (total >= 70) return "B";
+    if (total >= 66) return "C+";
+    if (total >= 56) return "C";
+    if (total >= 46) return "D";
+    return "E";
   };
 
   // Filter subjects that have valid scores
   const validSubjects = subjects.filter((subject) => {
     const subjectScores = scores[subject] || {};
-    if (classLevelGroup === "early-years") {
-      return (
-        subjectScores.test !== undefined &&
-        subjectScores.project !== undefined &&
-        subjectScores.examination !== undefined
-      );
-    } else {
-      return (
-        subjectScores.test !== undefined &&
-        subjectScores.project !== undefined &&
-        subjectScores.examination !== undefined
-      );
-    }
+    return (
+      subjectScores.test !== undefined &&
+      subjectScores.project !== undefined &&
+      subjectScores.examination !== undefined
+    );
   });
 
   const calculateOverallTotal = () => {
@@ -2017,9 +1986,7 @@ const PreviewResultComponent = ({ studentName, studentClass, term, subjects, sco
                 <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.test || "0"}</td>
                 <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.project || "0"}</td>
                 <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.examination || "0"}</td>
-                {/* {classLevelGroup !== "early-years" && ( */}
-                  <td style={{ border: "1px solid #ddd", padding: "8px" }}>{total}</td>
-                {/* )} */}
+                <td style={{ border: "1px solid #ddd", padding: "8px" }}>{total}</td>
                 <td style={{ border: "1px solid #ddd", padding: "8px" }}>{grade}</td>
                 <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.remark || ""}</td>
               </tr>
