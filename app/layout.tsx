@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Rhema E.S. App",
+  title: "Rhema E.S.",
   description: "Rhema Expert Solutions School Management System",
 };
 

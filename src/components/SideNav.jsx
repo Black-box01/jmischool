@@ -143,7 +143,7 @@ const SideNav = ({ collapsed, setCollapsed }) => {
         }}
       >
         <img
-          src="/logo.png"
+          src="/logo.jpg"
           alt="School Logo"
           style={{
             width: 40,
@@ -165,7 +165,7 @@ const SideNav = ({ collapsed, setCollapsed }) => {
           }}
           onError={(e) => {
             console.error('Logo failed to load:', e);
-            console.log('Logo source:', '/logo.png');
+            console.log('Logo source:', '/logo.jpg');
           }}
           onLoad={() => {
             console.log('Logo loaded successfully');

@@ -11,7 +11,7 @@ import Modal from "react-bootstrap/Modal";
 import Form from "react-bootstrap/Form";
 import { supabase } from "../supabaseClient.js";
 import { useRouter } from "next/router"; // Importing useRouter for navigation
-// import logo from './logo.png'
+// import logo from './logo.jpg'
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
@@ -224,7 +224,7 @@ export const NavbarWeb = () => {
           <>
             <Navbar.Brand href="#" className="navbar-brand-custom">
               <img
-                src="/logo.png"
+                src="/logo.jpg"
                 alt="School Logo"
                 className="img-fluid"
                 style={{ width: '50px', height: '50px' }}
