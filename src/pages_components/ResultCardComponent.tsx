@@ -547,9 +547,9 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
                 <td>
                   <strong>No. of Students in Class: </strong>{studentList?.length}
                 </td>
-                <td>
+                {/* <td>
                   <strong>Position in Entire Class: </strong>{calculatePositionUsingSubjectScores()} Position
-                </td>
+                </td> */}
               </tr>
               <tr>
                 <td>
@@ -738,10 +738,8 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
             <p><strong>Principal's comment: </strong>{overallScore?.overallPrincipalRemark}</p>
           </div>
           <div>
-            {/* Show debit amount only to jmis_userauth users */}
-            {/* {(user && userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email)) ? ( */}
-              <p><strong>Debit Amount: </strong>{debitAmount ? `₦ ${debitAmount}` : '-'}</p>
-            {/* ) : null} */}
+            
+              {/* <p><strong>Debit Amount: </strong>{debitAmount ? `₦ ${debitAmount}` : '-'}</p> */}
             <p><strong>Next Term School Fees: </strong>₦{setting?.nextTermFees}</p>
           </div>
         </section>
