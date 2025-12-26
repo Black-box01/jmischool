@@ -17,6 +17,7 @@ function Setting() {
   const [term, setTerm] = useState('');
   const [nextTermBegins, setNextTermBegins] = useState('');
   const [nextTermFees, setNextTermFees] = useState();
+  const [classFees, setClassFees] = useState([]);
   const [schoolOpened, setSchoolOpened] = useState();
   const [checkResult, setCheckResult] = useState(""); // State for storing checkResult date
   const [heroContent, setHeroContent] = useState([{ image: '', heading: '', content: '' }]);
@@ -94,6 +95,20 @@ const [newDetailContent, setNewDetailContent] = useState('');
         setAdminEmail(settings.adminEmail || ''); // Set admin email
         setCbtPassword(settings.cbtPassword || '');
         setLockResult(settings.lockResult || false); // Fetch lockResult value
+      }
+      
+      // Fetch class-specific fees
+      try {
+        const { data: classFeesData, error: classFeesError } = await supabase
+          .from('jmis_class_specific_fees')
+          .select('*');
+          
+        if (classFeesError) throw classFeesError;
+        
+        setClassFees(classFeesData || []);
+      } catch (feeError) {
+        console.error('Error fetching class fees:', feeError);
+        toast.error('Error fetching class fees');
       }
       } catch (e) {
       console.error('Error fetching data:', e);
@@ -204,6 +219,7 @@ const processImages = async (contentArray) => {
         contactContent,
         adminEmail,
         cbtPassword,
+        use_class_specific_fees: true, // Enable class-specific fees
         user_id: user.id,
       };
     // Check if settings for the user already exist
@@ -225,6 +241,19 @@ const processImages = async (contentArray) => {
       if (saveError) {
         console.error('Error saving settings:', saveError);
         throw saveError;
+      }
+      
+      // Save class-specific fees
+      for (const fee of classFees) {
+        const { error: feeError } = await supabase
+          .from('jmis_class_specific_fees')
+          .update({ next_term_fees: fee.next_term_fees })
+          .eq('class_name', fee.class_name);
+          
+        if (feeError) {
+          console.error('Error saving class fee:', feeError);
+          toast.error(`Error saving fee for ${fee.class_name}`);
+        }
       }
 
     toast.success('Settings saved successfully!');
@@ -303,6 +332,17 @@ const handleRemoveDetail = (index) => {
   };
 
   const getPublicUrl = 'https://btnatydmfunhwgoeguus.supabase.co/storage/v1/object/public/setting//'
+
+  // Function to update class fees
+  const updateClassFee = (className, newFee) => {
+    setClassFees(prevFees => 
+      prevFees.map(fee => 
+        fee.class_name === className 
+          ? { ...fee, next_term_fees: parseFloat(newFee) || 0 } 
+          : fee
+      )
+    );
+  };
 
   return (
     <div className="settings-container">
@@ -450,6 +490,30 @@ const handleRemoveDetail = (index) => {
                   ) : (
                                     <button className="btn" disabled>Only For Admins</button>
                                 )}
+              </div>
+              
+              {/* Class-Specific Fees Section */}
+              <div className="settings-section">
+                <h2 className="settings-subheading">Class-Specific Next Term Fees</h2>
+                <p>Set different fees for each class level:</p>
+                <div className="class-fees-container">
+                  {classFees && classFees.length > 0 ? (
+                    classFees.map((fee, index) => (
+                      <div key={index} className="class-fee-item">
+                        <label>{fee.class_name}:</label>
+                        <input
+                          type="number"
+                          value={fee.next_term_fees || 0}
+                          onChange={(e) => updateClassFee(fee.class_name, e.target.value)}
+                          className="settings-input"
+                          placeholder="Fee amount"
+                        />
+                      </div>
+                    ))
+                  ) : (
+                    <p>No class fees configured yet.</p>
+                  )}
+                </div>
               </div>
               
  {/* Hero Section */}

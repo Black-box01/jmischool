@@ -227,7 +227,7 @@ export const NavbarWeb = () => {
                 src="/logo.jpg"
                 alt="School Logo"
                 className="img-fluid"
-                style={{ width: '50px', height: '50px' }}
+                style={{ width: '50px', height: '50px', borderRadius: '100px' }}
               />
             </Navbar.Brand>
             <Navbar.Toggle aria-controls={`offcanvasNavbar-expand-${expand}`} />

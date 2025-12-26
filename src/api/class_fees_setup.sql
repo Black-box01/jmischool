@@ -1,16 +1,16 @@
--- SQL script to update jmis_settings table to support class-specific next term fees
+-- SQL script to set up class-specific fees functionality
 
--- First, let's create a new table to store class-specific fees
-CREATE TABLE IF NOT EXISTS jmis_classfees (
+-- Create the jmis_class_specific_fees table to store fees for each class
+CREATE TABLE IF NOT EXISTS jmis_class_specific_fees (
   id SERIAL PRIMARY KEY,
-  class_name VARCHAR(255) NOT NULL,
+  class_name VARCHAR(255) NOT NULL UNIQUE,
   next_term_fees DECIMAL(10, 2) DEFAULT 0.00,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Insert default fees for common classes if they don't exist
-INSERT INTO jmis_classfees (class_name, next_term_fees)
+INSERT INTO jmis_class_specific_fees (class_name, next_term_fees)
 SELECT class_name, 0.00
 FROM (VALUES 
   ('Creche', 0.00),
@@ -32,9 +32,7 @@ ON CONFLICT (class_name) DO NOTHING;
 
 -- Add a column to jmis_settings to indicate if class-specific fees are enabled
 ALTER TABLE jmis_settings 
-ADD COLUMN IF NOT EXISTS use_class_specific_fees BOOLEAN DEFAULT FALSE;
+ADD COLUMN IF NOT EXISTS use_class_specific_fees BOOLEAN DEFAULT TRUE;
 
--- Update existing records to enable class-specific fees by default
-UPDATE jmis_settings 
-SET use_class_specific_fees = TRUE 
-WHERE use_class_specific_fees IS NULL OR use_class_specific_fees = FALSE;
+-- Create indexes for better performance
+CREATE INDEX IF NOT EXISTS idx_class_specific_fees_class_name ON jmis_class_specific_fees(class_name);

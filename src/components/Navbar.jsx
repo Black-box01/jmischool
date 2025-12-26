@@ -76,7 +76,7 @@ export const NavbarComponent = () => {
                 src={logo}
                 alt="School Logo" 
                 className="img-fluid"
-                style={{ width: '50px', height: '50px', padding: 0, cursor: 'pointer' }}
+                style={{ width: '50px', height: '50px', padding: 0, cursor: 'pointer', borderRadius: '100px' }}
                 onClick={refreshPage}
               />
               {/* <FaSync onClick={refreshPage} style={{ cursor: 'pointer', marginLeft: '8px' }} /> */}

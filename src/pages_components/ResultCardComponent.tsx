@@ -42,6 +42,7 @@ interface ExtendedStudentData extends classList {
   classList?: classList[];
   payments?: any[];
   classBal?: any[];
+  classFees?: any[];
   preventTokenUpdate?: boolean;
 }
 
@@ -124,6 +125,7 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
   const [studentList, setStudentList] = useState<classList[]>(propStudentData?.classList || []);
   const [payments, setPayments] = useState<any[]>(propStudentData?.payments || []);
   const [classBal, setClassBal] = useState<any[]>(propStudentData?.classBal || []);
+  const [classFees, setClassFees] = useState<any[]>([]);
   // Using router when available, fallback to window.location for Next.js compatibility
     const navigate = (path: string) => {
       if (isRouterAvailable && router) {
@@ -215,12 +217,25 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
   const classFee = async () => {
     try {
       const { data: classFeesData, error: classFeesError } = await supabase
-        .from('jmis_classfees')
+        .from('jmis_class_specific_fees')
         .select('*');
       if (classFeesError) throw classFeesError;
-      setClassBal(classFeesData || []); // Update state with the fetched data
+      setClassFees(classFeesData || []); // Update state with the fetched data
     } catch (err: any) {
       console.error('Error fetching class fees data:', err.message || err);
+      setClassFees([]); // Set empty array on error
+    }
+  };
+  
+  const classBalance = async () => {
+    try {
+      const { data: classBalData, error: classBalError } = await supabase
+        .from('jmis_paymentsinfo')
+        .select('*');
+      if (classBalError) throw classBalError;
+      setClassBal(classBalData || []); // Update state with the fetched data
+    } catch (err: any) {
+      console.error('Error fetching class balance data:', err.message || err);
       setClassBal([]); // Set empty array on error
     }
   };
@@ -271,6 +286,14 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
     }
     
     if (!propStudentData?.classBal || propStudentData.classBal.length === 0) {
+      classFee();
+      classBalance();
+    }
+  }, []);
+  
+  // Effect to ensure class fees are loaded when student class changes
+  useEffect(() => {
+    if (!propStudentData?.classFees || propStudentData.classFees.length === 0) {
       classFee();
     }
   }, []);
@@ -547,9 +570,10 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
                 <td>
                   <strong>No. of Students in Class: </strong>{studentList?.length}
                 </td>
-                {/* <td>
-                  <strong>Position in Entire Class: </strong>{calculatePositionUsingSubjectScores()} Position
-                </td> */}
+                <td>
+                  {/* <strong>Position in Entire Class: </strong>{calculatePositionUsingSubjectScores()} Position */}
+                  <strong style={{ color: 'green', fontWeight: 700 }}>Total Score:</strong> {overallScore?.overallTotal},
+                </td>
               </tr>
               <tr>
                 <td>
@@ -562,7 +586,7 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
                   <strong>Days Absent: </strong>{overallScore?.daysAbsent}
                 </td>
                 <td style={{ color: 'green', fontWeight: 700 }}>
-                  <strong style={{ color: 'green', fontWeight: 700 }}>Total Score:</strong> {overallScore?.overallTotal},
+                  {/* <strong style={{ color: 'green', fontWeight: 700 }}>Total Score:</strong> {overallScore?.overallTotal}, */}
                   <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Average: </strong>{termResult && termResult.length > 0 ? (overallScore?.overallTotal / termResult.length).toFixed(2) : '0.00'},
                   <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Grade: </strong>{overallScore?.overallGrade}
                 </td>
@@ -740,7 +764,15 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
           <div>
             
               {/* <p><strong>Debit Amount: </strong>{debitAmount ? `₦ ${debitAmount}` : '-'}</p> */}
-            <p><strong>Next Term School Fees: </strong>₦{setting?.nextTermFees}</p>
+            <p><strong>Next Term School Fees: </strong>₦{(() => {
+              if (studentData?.studentClass && classFees && classFees.length > 0) {
+                const classFee = classFees.find(fee => 
+                  fee.class_name?.toLowerCase() === studentData.studentClass.toLowerCase()
+                );
+                return classFee?.next_term_fees || setting?.nextTermFees || 0;
+              }
+              return setting?.nextTermFees || 0;
+            })()}</p>
           </div>
         </section>
         

@@ -153,7 +153,8 @@ const SideNav = ({ collapsed, setCollapsed }) => {
             marginRight: collapsed ? 0 : 8,
             transition: "width 0.2s, height 0.2s",
             objectFit: "contain",
-            display: "block"
+            display: "block",
+            borderRadius: '100px'
           }}
           onClick={() => {
             if (isRouterAvailable) {

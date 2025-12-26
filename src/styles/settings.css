@@ -107,3 +107,31 @@
 .toggle-password-btn:hover {
   background-color: #0056b3;
 }
+
+.class-fees-container {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  margin-top: 20px;
+}
+
+.class-fee-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid #e0e0e0;
+  border-radius: 5px;
+  background-color: #f9f9f9;
+}
+
+.class-fee-item label {
+  min-width: 150px;
+  font-weight: 600;
+  color: #333;
+}
+
+.class-fee-item input {
+  flex: 1;
+  max-width: 200px;
+}
