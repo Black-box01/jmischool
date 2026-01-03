@@ -299,8 +299,81 @@ const MidtermResult = () => {
       initialScores.customOverallRemark = "";
       
       setScores(initialScores);
+      
+      // Fetch existing midterm results if they exist
+      fetchExistingMidtermResults();
     }
   }, [selectedStudent, studentClassFilter]);
+  
+  const fetchExistingMidtermResults = async () => {
+    if (!selectedStudent || !studentClassFilter || !termFilter) return;
+    
+    const studentInfo = studentIdMap[selectedStudent];
+    if (!studentInfo) return;
+    
+    try {
+      const { data: existingResultData, error: fetchError } = await supabase
+        .from("jmis_result")
+        .select("*")
+        .eq("studentId", studentInfo.id)
+        .single();
+      
+      if (fetchError && fetchError.code !== "PGRST116") {
+        throw fetchError;
+      }
+      
+      if (existingResultData) {
+        // Get the correct term key based on selected term
+        const termKey =
+          termFilter === "1st term"
+            ? "term1midtermsubjects"
+            : termFilter === "2nd term"
+              ? "term2midtermsubjects"
+              : "term3midtermsubjects";
+        
+        const termResults = existingResultData[termKey];
+        
+        if (termResults && termResults.length > 0) {
+          // Get the current subjects for this class
+          const normalizedClass = studentClassFilter.toLowerCase().replace(/\s+/g, '');
+          const classSubjects = schoolSubjects[normalizedClass] || [];
+          
+          // Create a new scores object based on current subjects
+          const updatedScores = {};
+          
+          // First, initialize with current scores structure
+          classSubjects.forEach(subject => {
+            updatedScores[subject] = {
+              test: "",
+              project: "",
+              remark: "",
+              useCustomRemark: false,
+              customRemark: ""
+            };
+          });
+          
+          // Then, update with existing data
+          termResults.forEach(result => {
+            const subjectName = result.subjectName;
+            if (updatedScores[subjectName]) {
+              updatedScores[subjectName] = {
+                test: result.test || "",
+                project: result.project || "",
+                remark: result.remark || "",
+                useCustomRemark: false, // Default to false, can be adjusted based on your logic
+                customRemark: ""
+              };
+            }
+          });
+          
+          setScores(updatedScores);
+        }
+      }
+    } catch (error) {
+      console.error("Error fetching existing midterm results:", error);
+      // Don't show error toast here as it might be expected that not all students have existing results
+    }
+  };
 
   const handleScoreChange = (subject, field, value) => {
     setScores(prev => ({
@@ -572,6 +645,11 @@ const MidtermResult = () => {
         <aside style={{
           width: collapsed ? 70 : 240,
           transition: "width 0.2s",
+          height: "100vh",
+          position: "fixed",
+          top: 0,
+          left: 0,
+          zIndex: 1000,
         }}>
           <SideNav collapsed={collapsed} setCollapsed={setCollapsed} />
         </aside>
@@ -585,6 +663,7 @@ const MidtermResult = () => {
           minHeight: "100vh",
           marginBottom: isMobile ? 70 : 0, // space for bottom nav
           marginLeft: isMobile ? 0 : (collapsed ? 70 : 240), // Add left margin when sidebar is visible
+          position: "relative",
         }}
       >
         <div className="container-fluid mt-4">
