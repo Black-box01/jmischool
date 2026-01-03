@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import 'bootstrap/dist/css/bootstrap.min.css';
@@ -6,148 +8,207 @@ import 'react-toastify/dist/ReactToastify.css';
 import { supabase } from "../supabaseClient.js";
 import { sendEmailNotification } from '../api/emailNotificationService';
 import '../styles/QuizComponent.css';
-// Using logo from public directory
-const logo = '/logo.jpg';
 import { FaCheck, FaTrophy, FaEye, FaEyeSlash } from 'react-icons/fa';
 
+// Using logo from public directory
+const logo = '/logo.jpg';
+
 const schoolSubjects = {
-  creche: ["Basic Games", "Toy Arrangement", "Rhymes"],
-  pre: [
-    "Language Skills",
+  creche: [
+    "Literacy",
     "Numeracy",
-    "Songs & Rhymes",
-    "Social Habit",
-    "Health Habit",
-    "Science",
-    "Spiritual Development",
-    "Everyday Practical life",
-    "Creative Arts",
+    "General Subjects",
+    "Pre-writing",
+    "Christian Religious Knowledge",
+    "Diction"
   ],
-  nursery1: [
-    "Language Skills",
+  "pre-nursery1": [
+    "Literacy",
     "Numeracy",
-    "Social habits",
-    "Health habits",
-    "Science",
-    "Creative arts",
-    "Spiritual development",
-    "Computer studies",
-    "Songs & rhymes",
-    "Everyday practical life",
+    "General Subjects",
+    "Pre-writing",
+    "Christian Religious Knowledge",
+    "Diction"
   ],
-  nursery2: [
-    "Grammar",
+  "pre-nursery2": [
+    "Literacy",
     "Numeracy",
-    "Social Habits",
-    "Health Habits",
-    "Science",
-    "Creative Arts",
-    "Spiritual Development",
-    "Computer Rtudies",
-    "Songs & rhymes",
-    "Everyday Practical life",
-    "Calligraphy",
-    "Comprehension",
-    "Phonics",
+    "General Subjects",
+    "Pre-writing",
+    "Christian Religious Knowledge",
+    "Diction"
+  ],
+  nursery: [
+    "Literacy",
+    "Numeracy",
+    "General Subjects",
+    "Pre-writing",
+    "Christian Religious Knowledge",
+    "Arts and Craft",
+    "Diction"
   ],
   year1: [
-    "Literacy",
+    "Basic Science",
+    "Physical and Health Education",
+    "Information & Computer Technology",
+    "Pre-Vocational",
     "Numeracy",
-    "C.R.S",
-    "Basic Science & Tech.",
-    "Quantitative Reasoning",
+    "P. S. H. E",
+    "Critical Thinking",
+    "Literacy",
+    "Diction",
+    "Cultural and creative arts",
     "Geography",
-    "Computer Studies",
-    "Creative Arts",
-    "Verbal Reasoning",
-    "Handwriting",
+    "Christian Religious Knowledge",
     "Music",
-    "P.H.E",
-    "Social Studies",
-    "Civic Education"
+    "Handwriting"
   ],
   year2: [
-    "Literacy",
+    "Basic Science",
+    "Physical and Health Education",
+    "Information & Computer Technology",
+    "Pre-Vocational",
     "Numeracy",
-    "C.R.S",
-    "Basic Science & Tech.",
-    "Quantitative Reasoning",
+    "P. S. H. E",
+    "Critical Thinking",
+    "Literacy",
+    "Diction",
+    "Cultural and creative arts",
     "Geography",
-    "Computer Studies",
-    "Creative Arts",
-    "Verbal Reasoning",
-    "Handwriting",
+    "Christian Religious Knowledge",
     "Music",
-    "P.H.E",
-    "Social Studies",
-    "Civic Education"
+    "Handwriting"
   ],
   year3: [
-    "Grammar",
+    "Basic Science",
+    "Physical and Health Education",
+    "Information & Computer Technology",
+    "Pre-Vocational",
     "Numeracy",
-    "C.R.S",
-    "Basic Science & Tech.",
-    "Quantitative Reasoning",
+    "P. S. H. E",
+    "Critical Thinking",
+    "Literacy",
+    "Diction",
+    "Cultural and creative arts",
     "Geography",
-    "I.C.T",
-    "C.C.A",
-    "Verbal Reasoning",
-    "Handwriting",
+    "Christian Religious Knowledge",
     "Music",
-    "P.H.E",
-    "Social Studies",
-    "Civic Education",
-    "History",
-    "Phonics",
-    "Comprehension",
-    "Composition",
-    "Literature",
-    "Spelling"
+    "Handwriting"
   ],
   year4: [
-    "Grammar",
+    "Basic Science",
+    "Physical and Health Education",
+    "Information & Computer Technology",
+    "Pre-Vocational",
     "Numeracy",
-    "C.R.S",
-    "Basic Science & Tech.",
-    "Quantitative Reasoning",
+    "P. S. H. E",
+    "Critical Thinking",
+    "Literacy",
+    "Diction",
+    "Cultural and creative arts",
     "Geography",
-    "I.C.T",
-    "C.C.A",
-    "Verbal Reasoning",
-    "Handwriting",
+    "Christian Religious Knowledge",
     "Music",
-    "P.H.E",
-    "Social Studies",
-    "Civic Education",
-    "History",
-    "Phonics",
-    "Comprehension",
-    "Composition",
-    "Literature",
-    "Spelling"
+    "Handwriting"
   ],
   year5: [
-    "Grammar",
+    "Basic Science",
+    "Physical and Health Education",
+    "Information & Computer Technology",
+    "Pre-Vocational",
     "Numeracy",
-    "C.R.S",
-    "Basic Science & Tech.",
-    "Quantitative Reasoning",
+    "P. S. H. E",
+    "Critical Thinking",
+    "Literacy",
+    "Diction",
+    "Cultural and creative arts",
     "Geography",
-    "I.C.T",
-    "C.C.A",
-    "Verbal Reasoning",
-    "Handwriting",
+    "Christian Religious Knowledge",
     "Music",
-    "P.H.E",
-    "Social Studies",
-    "Civic Education",
-    "History",
-    "Phonics",
-    "Comprehension",
-    "Composition",
-    "Literature",
-    "Spelling"
+    "Handwriting"
   ],
+  year6: [
+    "Basic Science",
+    "Physical and Health Education",
+    "Information & Computer Technology",
+    "Pre-Vocational",
+    "Numeracy",
+    "P. S. H. E",
+    "Critical Thinking",
+    "Literacy",
+    "Diction",
+    "Cultural and creative arts",
+    "Geography",
+    "Christian Religious Knowledge",
+    "Music",
+    "Handwriting"
+  ],
+  year7: [
+    "Basic Science",
+    "Physical and Health Education",
+    "Information & Computer Technology",
+    "Home Economics",
+    "Numeracy",
+    "Basic Technology",
+    "History",
+    "Literacy / Literature",
+    "Diction",
+    "Cultural and creative arts",
+    "Biology",
+    "Business Studies",
+    "Christian Religious Knowledge",
+    "Music",
+    "Civic Education",
+    "Social Studies",
+    "Agriculture Studies",
+    "Physics",
+    "Chemistry",
+    "Handwriting"
+  ],
+  year8: [
+    "Basic Science",
+    "Physical and Health Education",
+    "Information & Computer Technology",
+    "Home Economics",
+    "Numeracy",
+    "Basic Technology",
+    "History",
+    "Literacy / Literature",
+    "Diction",
+    "Cultural and creative arts",
+    "Biology",
+    "Business Studies",
+    "Christian Religious Knowledge",
+    "Music",
+    "Civic Education",
+    "Social Studies",
+    "Agriculture Studies",
+    "Physics",
+    "Chemistry",
+    "Handwriting"
+  ],
+  year9: [
+    "Basic Science",
+    "Physical and Health Education",
+    "Information & Computer Technology",
+    "Home Economics",
+    "Numeracy",
+    "Basic Technology",
+    "History",
+    "Literacy / Literature",
+    "Diction",
+    "Cultural and creative arts",
+    "Biology",
+    "Business Studies",
+    "Christian Religious Knowledge",
+    "Music",
+    "Civic Education",
+    "Social Studies",
+    "Agriculture Studies",
+    "Physics",
+    "Chemistry",
+    "Handwriting"
+  ]
 };
 
 const QuizComponent = () => {
@@ -505,10 +566,11 @@ Score: ${Math.round((score / questions.length) * 100)}%`;
               <div className="score-modal">
                 <div className="score-content">
                   <FaTrophy className="score-icon" />
-                  <h2>Exam Score Section</h2>
-                  <p>{getCongratulationMessage(percentageScore)}</p>
-                  <p><strong>Subject:</strong> {subject}</p>
-                  <p><strong>Score:</strong> {score} out of {questions.length} ({percentageScore.toFixed(2)}%)</p>
+                  <h2>Congratulations!</h2>
+                  <p>You have successfully completed your exam.</p>
+                  {/* <p>{getCongratulationMessage(percentageScore)}</p> */}
+                  {/* <p><strong>Subject:</strong> {subject}</p> */}
+                  {/* <p><strong>Score:</strong> {score} out of {questions.length} ({percentageScore.toFixed(2)}%)</p> */}
                   <button onClick={handleSubmitExam} className="btn btn-primary mt-3">
                     {isSubmitted ? "Exam Submitted Successfully" : "Submit Exam"}
                   </button>

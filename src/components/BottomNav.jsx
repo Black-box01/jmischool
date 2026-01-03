@@ -22,6 +22,7 @@ const getNavItems = (isTeacher, isAdmin) => [
     { path: "/setting", icon: <FaCog />, label: "Settings" }
   ] : []),
   { path: "/result", icon: <FaChartBar />, label: "Results" },
+  { path: "/midterm_result", icon: <FaChartBar />, label: "Midterm Results" },
 ];
 
 const BottomNav = ({ isTeacher, isAdmin }) => {

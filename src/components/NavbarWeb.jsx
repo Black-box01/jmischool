@@ -13,13 +13,16 @@ import { supabase } from "../supabaseClient.js";
 import { useRouter } from "next/router"; // Importing useRouter for navigation
 // import logo from './logo.jpg'
 import { ToastContainer, toast } from 'react-toastify';
+import { FaEye, FaEyeSlash } from 'react-icons/fa';
 import 'react-toastify/dist/ReactToastify.css';
 
 export const NavbarWeb = () => {
   const [showModal, setShowModal] = useState(false); // State for showing/hiding the modal
   const [pin, setPin] = useState(""); // State for storing PIN input
+  const [showPin, setShowPin] = useState(false); // State for showing/hiding PIN
   const [studentName, setStudentName] = useState(""); // State for storing student name input
   const [selectedTerm, setSelectedTerm] = useState(""); // State for storing student name input
+  const [resultType, setResultType] = useState(""); // State for selecting result type (midterm or general)
   // Safely initialize router
   let router;
   let isRouterAvailable = false;
@@ -99,6 +102,10 @@ export const NavbarWeb = () => {
   // Handles the form submission for entering PIN and studentName
   const handlePinSubmit = async (e) => {
     e.preventDefault();
+    if (!resultType) {
+      toast.error("Select a result type (general or midterm).");
+      return;
+    }
     if (!selectedTerm) {
       toast.error("Select a term result you wish to see.");
       return;
@@ -183,19 +190,20 @@ export const NavbarWeb = () => {
       console.log('Data being passed to ResultCardComponent:', {
         resultData,
         studentData,
-        selectedTerm
+        selectedTerm,
+        resultType
       });
       
-      // If a match is found, navigate to the ResultCardComponent
+      // If a match is found, navigate to the appropriate result page based on resultType
+      let resultPage;
+      if (resultType === 'midterm') {
+        resultPage = '/midterm_resultcard';
+      } else {
+        resultPage = '/resultCardComponent';
+      }
+      
       if (isRouterAvailable) {
-        router.push({
-          // pathname: '/resultCardComponent',
-          // query: {
-          //   studentData: encodeURIComponent(JSON.stringify(resultData)),
-          //   passport: encodeURIComponent(JSON.stringify(studentData || {})),
-          //   selectedTerm
-          // }
-        });
+        router.push(`${resultPage}?studentData=${encodeURIComponent(JSON.stringify(resultData))}&passport=${encodeURIComponent(JSON.stringify(studentData || {}))}&selectedTerm=${encodeURIComponent(selectedTerm)}`);
       } else {
         // Fallback to window.location for cases where router is not available
         const queryParams = new URLSearchParams({
@@ -203,7 +211,7 @@ export const NavbarWeb = () => {
           passport: encodeURIComponent(JSON.stringify(studentData || {})),
           selectedTerm
         }).toString();
-        window.location.href = `/resultCardComponent?${queryParams}`;
+        window.location.href = `${resultPage}?${queryParams}`;
       } // Passing the matched data as encoded query parameters or fallback to window.location
     } catch (error) {
       console.error("Error verifying student credentials:", error.message);
@@ -340,19 +348,30 @@ export const NavbarWeb = () => {
                 </Form.Group>
                 <Form.Group className="mb-3">
                   <Form.Label>Access PIN</Form.Label>
-                  <Form.Control
-                    type="password"
-                    placeholder="Enter PIN"
-                    value={pin}
-                    onChange={(e) => setPin(e.target.value)} // Update PIN state
-                    required
-                  />
+                  <div className="position-relative">
+                    <Form.Control
+                      type={showPin ? "text" : "password"}
+                      placeholder="Enter PIN"
+                      value={pin}
+                      onChange={(e) => setPin(e.target.value)} // Update PIN state
+                      required
+                      style={{ paddingRight: '40px' }}
+                    />
+                    <button
+                      type="button"
+                      className="btn position-absolute end-0 top-50 translate-middle-y border-0 bg-transparent"
+                      onClick={() => setShowPin(!showPin)}
+                      style={{ right: '10px', color: '#6c757d' }}
+                    >
+                      {showPin ? <FaEyeSlash /> : <FaEye />}
+                    </button>
+                  </div>
                   <Form.Text className="text-muted">
                     Please enter the details provided by the school administrator.
                   </Form.Text>
                 </Form.Group>
                 <div style={{ margin: "18px 0" }}>
-  <label style={{ fontWeight: 700, color: "#4e73df" }}>Select Term Result to View</label>
+  <label style={{ fontWeight: 700, color: "#4e73df" }}>Select Result Type</label>
   <div
     style={{
       marginTop: 8,
@@ -368,26 +387,66 @@ export const NavbarWeb = () => {
     }}
   >
     <select
-      value={selectedTerm}
-      onChange={e => setSelectedTerm(e.target.value)}
+      value={resultType}
+      onChange={e => setResultType(e.target.value)}
       style={{
         border: "none",
         outline: "none",
         background: "transparent",
         width: "100%",
         fontSize: 16,
-        color: selectedTerm ? "#222" : "#888",
+        color: resultType ? "#222" : "#888",
       }}
+      required
     >
       <option value="" disabled>
-        -- Select Term --
+        -- Select Result Type --
       </option>
-      <option value="1st term">1st Term</option>
-      <option value="2nd term">2nd Term</option>
-      <option value="3rd term">3rd Term</option>
+      <option value="general">General Term Result</option>
+      <option value="midterm">Midterm Result</option>
     </select>
   </div>
 </div>
+{resultType && (
+  <div style={{ margin: "18px 0" }}>
+    <label style={{ fontWeight: 700, color: "#4e73df" }}>Select Term Result to View</label>
+    <div
+      style={{
+        marginTop: 8,
+        width: "100%",
+        borderRadius: 10,
+        border: "1.5px solid #e3e9f7",
+        background: "#fff",
+        boxShadow: "0 2px 8px rgba(44,62,80,0.07)",
+        padding: "10px 14px",
+        fontSize: 16,
+        color: "#222",
+        cursor: "pointer",
+      }}
+    >
+      <select
+        value={selectedTerm}
+        onChange={e => setSelectedTerm(e.target.value)}
+        style={{
+          border: "none",
+          outline: "none",
+          background: "transparent",
+          width: "100%",
+          fontSize: 16,
+          color: selectedTerm ? "#222" : "#888",
+        }}
+        required={!!resultType}
+      >
+        <option value="" disabled>
+          -- Select Term --
+        </option>
+        <option value="1st term">1st Term</option>
+        <option value="2nd term">2nd Term</option>
+        <option value="3rd term">3rd Term</option>
+      </select>
+    </div>
+  </div>
+)}
                 <Button variant="primary" type="submit" className="w-100" disabled={lock}>
                   Submit
                 </Button>

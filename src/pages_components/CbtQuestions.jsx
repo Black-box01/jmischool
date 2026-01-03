@@ -30,6 +30,7 @@ const CbtQuestions = () => {
   const [newSubject, setNewSubject] = useState('');
   const [newClass, setNewClass] = useState(''); // New state for class
   const [newDuration, setNewDuration] = useState('');
+  const [newPurpose, setNewPurpose] = useState('practice'); // New purpose field
   const [newImage, setNewImage] = useState(null);
   const [imageFile, setImageFile] = useState(null);
   const [imageFileName, setImageFileName] = useState(null);
@@ -199,6 +200,7 @@ const CbtQuestions = () => {
     setNewSubject('');
     setNewClass('');
     setNewDuration('');
+    setNewPurpose('practice'); // Reset purpose state
     setNewImage(null);
     setImageFile(null);
     setShowModal(true); // Open the main modal for manual entry
@@ -270,6 +272,7 @@ const CbtQuestions = () => {
     setNewSubject(question.subject);
     setNewClass(question.class); // Set class state
     setNewDuration(question.duration);
+    setNewPurpose(question.purpose || 'practice'); // Set purpose state
     setNewImage(question.image);
     setShowModal(true);
   };
@@ -331,6 +334,7 @@ Class: ${questionData.class}`;
         subject: newSubject,
         class: newClass, // Include class in update data
         duration: newDuration,
+        purpose: newPurpose, // Include purpose in update data
         image: imageUrl,
       };
 
@@ -385,6 +389,7 @@ Duration: ${newDuration} minutes`;
         subject: newSubject,
         class: newClass,
         duration: newDuration,
+        purpose: newPurpose, // Include purpose in new question data
         image: newImage ? await uploadImage(imageFile) : null,
         questions: questionsData,
       };
@@ -671,6 +676,10 @@ Number of Questions: ${questionsData.length}`;
                 <option value="Year 3">Year 3</option>
                 <option value="Year 4">Year 4</option>
                 <option value="Year 5">Year 5</option>
+                <option value="Year 6">Year 6</option>
+                <option value="Year 7">Year 7</option>
+                <option value="Year 8">Year 8</option>
+                <option value="Year 9">Year 9</option>
               </Form.Select>
             </Form.Group>
             <Form.Group controlId="formDuration">
@@ -683,6 +692,19 @@ Number of Questions: ${questionsData.length}`;
                     className="form-control elegant-input shadow-input"
                 style={{fontSize: '15px'}}
               />
+            </Form.Group>
+            <Form.Group controlId="formPurpose">
+              <Form.Label  className="form-label elegant-label" style={{fontSize: '17px', color: 'rgba(11, 131, 244, 0.84)', marginTop: '13px'}}>Purpose:</Form.Label>
+              <Form.Select
+                value={newPurpose}
+                onChange={(e) => setNewPurpose(e.target.value)}
+                className="form-control elegant-input shadow-input"
+                style={{fontSize: '15px'}}
+              >
+                <option value="practice">Practice</option>
+                <option value="test">Test</option>
+                <option value="exam">Exam</option>
+              </Form.Select>
             </Form.Group>
             <Form.Group controlId="formImage">
               <Form.Label  className="form-label elegant-label" style={{fontSize: '17px', color: 'rgba(11, 131, 244, 0.84)', marginTop: '13px'}}>Image:</Form.Label>

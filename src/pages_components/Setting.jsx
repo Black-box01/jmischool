@@ -16,9 +16,9 @@ function Setting() {
   const [session, setSession] = useState('');
   const [term, setTerm] = useState('');
   const [nextTermBegins, setNextTermBegins] = useState('');
-  const [nextTermFees, setNextTermFees] = useState();
+  const [nextTermFees, setNextTermFees] = useState(0);
   const [classFees, setClassFees] = useState([]);
-  const [schoolOpened, setSchoolOpened] = useState();
+  const [schoolOpened, setSchoolOpened] = useState(0);
   const [checkResult, setCheckResult] = useState(""); // State for storing checkResult date
   const [heroContent, setHeroContent] = useState([{ image: '', heading: '', content: '' }]);
   const [aboutContent, setAboutContent] = useState({ text: '', text2: '', details: [{ heading: '', content: '' }] });
@@ -105,7 +105,10 @@ const [newDetailContent, setNewDetailContent] = useState('');
           
         if (classFeesError) throw classFeesError;
         
-        setClassFees(classFeesData || []);
+        setClassFees(Array.isArray(classFeesData) ? classFeesData.map(fee => ({
+                ...fee,
+                next_term_fees: fee.next_term_fees || 0
+              })) : []);
       } catch (feeError) {
         console.error('Error fetching class fees:', feeError);
         toast.error('Error fetching class fees');
@@ -338,7 +341,7 @@ const handleRemoveDetail = (index) => {
     setClassFees(prevFees => 
       prevFees.map(fee => 
         fee.class_name === className 
-          ? { ...fee, next_term_fees: parseFloat(newFee) || 0 } 
+          ? { ...fee, next_term_fees: newFee === '' ? 0 : parseFloat(newFee) || 0 } 
           : fee
       )
     );

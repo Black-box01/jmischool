@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/router";
 import { supabase } from "../supabaseClient.js";
-import { ToastContainer, toast } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css";
+import { ToastContainer, toast } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
+import { abbreviateSubject, getStandardRemarks } from '../utils/subjectUtils';
 import Button from "react-bootstrap/Button";
 import Form from "react-bootstrap/Form";
 import Modal from "react-bootstrap/Modal";
@@ -261,7 +262,28 @@ export default function Result() {
   const [subjects, setSubjects] = useState([]);
   const [studentsOptions, setStudentsOptions] = useState([]);
   const [studentIdMap, setStudentIdMap] = useState({});
-  const [scores, setScores] = useState({});
+  const [scores, setScores] = useState({
+    debitAmount: { value: "" },
+    // Initialize all psychomotor and affective domain fields
+    handWriting: { value: "" },
+    verbalFrequency: { value: "" },
+    games: { value: "" },
+    handlingTools: { value: "" },
+    drawingPainting: { value: "" },
+    musicalSkills: { value: "" },
+    daysPresent: { value: "" },
+    daysAbsent: { value: "" },
+    punctuality: { value: "" },
+    neatness: { value: "" },
+    honesty: { value: "" },
+    coOperation: { value: "" },
+    leadership: { value: "" },
+    helpingOthers: { value: "" },
+    emotionalStability: { value: "" },
+    health: { value: "" },
+    attentiveness: { value: "" },
+    attitudeToSchoolWork: { value: "" }
+  });
   const [selectedStudent, setSelectedStudent] = useState("");
   const [fetchedResultId, setFetchedResultId] = useState(null);
   const [termSubjects, setTermSubjects] = useState({
@@ -707,27 +729,6 @@ export default function Result() {
     // Add overall evaluation fields
     newScores.useCustomOverallRemark = false;
     newScores.customOverallRemark = "";
-    newScores.debitAmount = { value: "" };
-    
-    // Initialize all psychomotor and affective domain fields
-    newScores.daysPresent = { value: "" };
-    newScores.daysAbsent = { value: "" };
-    newScores.punctuality = { value: "" };
-    newScores.neatness = { value: "" };
-    newScores.honesty = { value: "" };
-    newScores.coOperation = { value: "" };
-    newScores.leadership = { value: "" };
-    newScores.helpingOthers = { value: "" };
-    newScores.emotionalStability = { value: "" };
-    newScores.health = { value: "" };
-    newScores.attentiveness = { value: "" };
-    newScores.attitudeToSchoolWork = { value: "" };
-    newScores.handWriting = { value: "" };
-    newScores.verbalFrequency = { value: "" };
-    newScores.games = { value: "" };
-    newScores.handlingTools = { value: "" };
-    newScores.drawingPainting = { value: "" };
-    newScores.musicalSkills = { value: "" };
     
     setScores(newScores);
   }
@@ -810,14 +811,14 @@ export default function Result() {
   }
 
   const gradeRemarks = {
-    "A+": ["Excellent", "Outstanding Performance", "Keep it up"],
-    "A": ["Very Good", "Great Effort", "Well Done"],
-    "B+": ["Good", "Fair Performance", "Can Do Better"],
-    "B": ["Satisfactory", "Needs Improvement", "Work Harder"],
-    "C+": ["Average", "Below Expectations", "Put in More Effort"],
-    "C": ["Below Average", "Needs Careful Attention", "Focus More"],
-    "D": ["Poor", "Unacceptable", "Needs Serious Intervention"],
-    "E": ["Very Poor", "Failing", "Requires Immediate Help"]
+    "A+": ["Excellent", "Outstanding", "Keep it up"],
+    "A": ["Very good", "Outstanding", "Great effort"],
+    "B+": ["Good", "Satisfactory", "More effort"],
+    "B": ["Good", "Satisfactory", "Work harder"],
+    "C+": ["Fair", "Below average", "More effort"],
+    "C": ["Fair", "Needs attention", "Focus more"],
+    "D": ["Poor", "Unacceptable", "Serious help needed"],
+    "E": ["Poor", "Failing", "Immediate help"]
   }
 
   const fetchStudentToken = async (studentName, studentClass) => {

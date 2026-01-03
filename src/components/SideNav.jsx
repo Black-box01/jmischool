@@ -352,6 +352,16 @@ const SideNav = ({ collapsed, setCollapsed }) => {
               {collapsed ? <span>📊</span> : "Results"}
             </Link>
           </li>
+          <li>
+            <Link
+              href="/midterm_result"
+              className={isActive("/midterm_result") ? "sidenav-link active" : "sidenav-link"}
+              style={linkStyle(isActive("/midterm_result"), collapsed)}
+              title="Midterm Results"
+            >
+              {collapsed ? <span>📈</span> : "Midterm Results"}
+            </Link>
+          </li>
         </ul>
       </nav>
       <div style={{ padding: collapsed ? "12px" : "24px", borderTop: "1px solid #444" }}>

@@ -9,6 +9,7 @@ import approved from '../assets/approved.png';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { useRouter } from 'next/router';
+import { abbreviateSubject } from '../utils/subjectUtils';
 
 interface Settings {
   id: number;
@@ -636,7 +637,8 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
               {termResult && termResult.length > 0 ? (
                 termResult.map((result) => (
                   <tr key={result.subjectName}>
-                    <td>{result.subjectName.slice(0, 24)}</td>
+                    <td>{abbreviateSubject(result.subjectName)}</td>
+                    {/* <td>{abbreviateSubject(result.subjectName).slice(0, 24)}</td> */}
                     <td className={getColorForScore(Number(result.test || result.note || result.ca1 || 0))}>
                       {result.test || result.note || result.ca1 || "-"}
                     </td>
