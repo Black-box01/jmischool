@@ -408,7 +408,7 @@ const handleRemoveDetail = (index) => {
                   className="settings-input"
                   />
                 </div>
-                <div className="settings-input-group">
+                {/* <div className="settings-input-group">
                   <label>Next Term Fees:</label>
                   <input
                     type="number"
@@ -417,7 +417,7 @@ const handleRemoveDetail = (index) => {
                     onChange={(e) => setNextTermFees(Number(e.target.value))}
                   className="settings-input"
                   />
-                </div>
+                </div> */}
                 <div className="settings-input-group">
                   <label>Admin Email:</label>
                   <input

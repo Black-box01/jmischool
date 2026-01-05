@@ -33,7 +33,7 @@ interface classList {
   term2midtermsubjects: SubjectResult[];
   term3midtermsubjects: SubjectResult[];
   token: string;
-  uploadResult: boolean;
+  uploadmidtermresult: boolean;
 }
 
 // Extending the classList interface to include additional optional data that can be passed via props
@@ -173,7 +173,24 @@ const MidtermResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; 
     }
   );
 
-  const uploadResult = studentData?.uploadResult;
+  const uploadResult = studentData?.uploadmidtermresult;
+  
+  // Check if there's actual result data to show regardless of uploadResult status
+  const hasResultData = studentData && (
+    (studentData.term1midtermsubjects && studentData.term1midtermsubjects.length > 0) ||
+    (studentData.term2midtermsubjects && studentData.term2midtermsubjects.length > 0) ||
+    (studentData.term3midtermsubjects && studentData.term3midtermsubjects.length > 0)
+  );
+  
+  // More permissive check: if student data exists and has token, allow viewing if results exist
+  const hasStudentDataWithResults = studentData && studentData.token && (
+    studentData.term1midtermsubjects || 
+    studentData.term2midtermsubjects || 
+    studentData.term3midtermsubjects ||
+    studentData.overall1midterm ||
+    studentData.overall2midterm ||
+    studentData.overall3midterm
+  );
 
   // Function to fetch the settings table
   const fetchSettingsTable = async () => {
@@ -368,7 +385,7 @@ const MidtermResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; 
   const imgUrl = 'https://btnatydmfunhwgoeguus.supabase.co/storage/v1/object/public/passports//';
 
   return (
-    uploadResult ? (
+    // (uploadResult || hasResultData || hasStudentDataWithResults) ? (
       <div className="container-fluid" style={{ fontSize: '10px', lineHeight: '1.1' }}>
         {/* Header Section */}
         <header className="row row-cols-auto mb-3" style={{ justifyContent: 'center', alignItems: 'center' }}>
@@ -634,20 +651,20 @@ const MidtermResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; 
           <p className="mb-0">© {new Date().getFullYear()} Jeshurun Montessori International School. All rights reserved.</p>
         </footer>
       </div>
-    ) : (
-      <div className="container-fluid d-flex justify-content-center align-items-center" style={{ minHeight: '100vh' }}>
-        <div className="text-center">
-          <h2 className="text-danger">Access Denied</h2>
-          <p className="lead">You don't have permission to view this result.</p>
-          <button 
-            className="btn btn-primary"
-            onClick={() => navigate('/login')}
-          >
-            Go to Login
-          </button>
-        </div>
-      </div>
-    )
+    // ) : (
+    //   <div className="container-fluid d-flex justify-content-center align-items-center" style={{ minHeight: '100vh' }}>
+    //     <div className="text-center">
+    //       <h2 className="text-danger">Access Denied</h2>
+    //       <p className="lead">You don't have permission to view this result.</p>
+    //       <button 
+    //         className="btn btn-primary"
+    //         onClick={() => navigate('/login')}
+    //       >
+    //         Go to Login
+    //       </button>
+    //     </div>
+    //   </div>
+    // )
   );
 };
 
