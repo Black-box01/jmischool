@@ -299,7 +299,7 @@ export const NavbarWeb = () => {
                     Admin
                   </Nav.Link>
                   <Nav.Link
-                    href="/CBTHome"
+                    href="/quiz"
                     className="navbar-button hover-effect pt-2 px-3 text-center"
                     style={{backgroundColor: 'rgba(229, 159, 7, 0.96)'}}
                   >
