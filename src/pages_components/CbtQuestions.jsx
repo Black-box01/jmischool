@@ -774,7 +774,7 @@ Number of Questions: ${questionsData.length}`;
                 </div>
             </Form>
           </Modal.Body>
-          <Modal.Footer>
+          <Modal.Footer style={{ paddingBottom: '120px' }}>
             <Button variant="secondary" onClick={() => setShowModal(false)}>
               Close
             </Button>
