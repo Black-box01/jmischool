@@ -21,6 +21,8 @@ export default function FullStudent() {
   const [enlargedImage, setEnlargedImage] = useState(null); // State for enlarged image view
   const [loading, setLoading] = useState(true); // Add loading state
   const [userauth, setUserAuth] = useState([]); // State for userauth
+  const [devAuth, setDevAuth] = useState([]); // State for devauth
+  const [studentResults, setStudentResults] = useState([]); // State for student results tokens
   // Safely initialize router
     let router;
     let isRouterAvailable = false;
@@ -47,26 +49,56 @@ export default function FullStudent() {
         setUser(currentUser);
         
         // Fetch all required data in parallel
-        const [userData, teacherData, studentData] = await Promise.all([
+        const results = await Promise.allSettled([
           supabase.from('jmis_userauth').select('email'),
           supabase.from('jmis_teacherauth').select('email'),
-          supabase.from('jmis_student').select('*')
+          supabase.from('devauth').select('email'),
+          supabase.from('jmis_student').select('*'),
+          supabase.from('jmis_result').select('studentId, token, tokenCount')
         ]);
         
+        const [userData, teacherData, devData, studentData, resultData] = results.map(r => r.status === 'fulfilled' ? r.value : { error: r.reason });
+
         // Handle user auth data
-        if (userData.error) throw userData.error;
-        setUserAuth(userData.data || []);
+        if (userData.error) {
+          console.error('User Auth Error:', userData.error);
+        } else {
+          setUserAuth(userData.data || []);
+        }
+
+        // Handle dev auth data
+        if (devData.error) {
+          console.error('Dev Auth Error:', devData.error);
+        } else {
+          console.log('Dev Auth Data:', devData.data);
+          setDevAuth(devData.data || []);
+        }
         
         // Handle teacher auth data
-        if (teacherData.error) throw teacherData.error;
-        setTeacherAuth(teacherData.data || []);
+        if (teacherData.error) {
+          console.error('Teacher Auth Error:', teacherData.error);
+        } else {
+          setTeacherAuth(teacherData.data || []);
+        }
         
         // Handle student data
-        if (studentData.error) throw studentData.error;
-        setStudents(studentData.data || []);
+        if (studentData.error) {
+          console.error('Student Data Error:', studentData.error);
+          throw studentData.error; // Critical
+        } else {
+          setStudents(studentData.data || []);
+        }
+
+        // Handle result data
+        if (resultData.error) {
+          console.error('Result Data Error (jmis_result):', resultData.error);
+        } else {
+          setStudentResults(resultData.data || []);
+        }
         
         // Check if user is a teacher and redirect if needed
-        const isTeacher = teacherData.data && teacherData.data.some(auth => auth.email === currentUser?.user_metadata?.email);
+        const currentTeacherData = teacherData.data || [];
+        const isTeacher = currentTeacherData.some(auth => auth.email === currentUser?.user_metadata?.email);
         if (isTeacher) {
           if (isRouterAvailable) {
             router.push('/home');
@@ -90,23 +122,58 @@ export default function FullStudent() {
 
   const handleEditClick = (student) => { // {{ edit_5 }}
     setEditingStudent(student);
-    setUpdatedData({ id: student.id, name: student.name, class: student.class, sex: student.sex, parentcontact: student.parentcontact });
+    const studentResult = studentResults.find(r => String(r.studentId) === String(student.id)) || {};
+    setUpdatedData({ 
+      id: student.id, 
+      name: student.name, 
+      class: student.class, 
+      sex: student.sex, 
+      parentcontact: student.parentcontact,
+      token: student.token || studentResult.token || "",
+      tokenCount: studentResult.tokenCount || 0
+    });
   };
 
   const handleSaveClick = async () => { 
-    const { error } = await supabase
-      .from('jmis_student')
-      .update({ name: updatedData.name, class: updatedData.class, sex: updatedData.sex, parentcontact: updatedData.parentcontact })
-      .eq('id', updatedData.id);
+    try {
+      // Update jmis_student (only token)
+      const { error: studentError } = await supabase
+        .from('jmis_student')
+        .update({ 
+          name: updatedData.name, 
+          class: updatedData.class, 
+          sex: updatedData.sex, 
+          parentcontact: updatedData.parentcontact,
+          token: updatedData.token 
+        })
+        .eq('id', updatedData.id);
 
-    if (error) {
-      console.error(error);
-    } else {
+      if (studentError) throw studentError;
+
+      // Update jmis_result (both token and tokenCount)
+      const { error: resultError } = await supabase
+        .from('jmis_result')
+        .update({ 
+          token: updatedData.token, 
+          tokenCount: updatedData.tokenCount 
+        })
+        .eq('studentId', updatedData.id);
+
+      if (resultError) throw resultError;
+
       setEditingStudent(null);
-      // Re-fetch students to get updated data
-      const { data } = await supabase.from('jmis_student').select('*');
-      setStudents(data);
-      toast.error('Student Info Edited Succesfully')
+      // Re-fetch data to get updated values
+      const [newStudentData, newResultData] = await Promise.all([
+        supabase.from('jmis_student').select('*'),
+        supabase.from('jmis_result').select('studentId, token, tokenCount')
+      ]);
+      
+      setStudents(newStudentData.data || []);
+      setStudentResults(newResultData.data || []);
+      toast.success('Student Info Edited Successfully');
+    } catch (error) {
+      console.error('Error saving student info:', error);
+      toast.error('Failed to update student info');
     }
   };
 
@@ -243,6 +310,22 @@ Student Class: ${studentData.class}`;
                         <th>Class</th>
                         <th>Gender</th>
                         <th>Parent Contact</th>
+                        {(() => {
+                          const isDev = devAuth && devAuth.some(auth => 
+                            auth.email === user?.email || 
+                            auth.email === user?.user_metadata?.email
+                          );
+                          console.log('Is Dev User:', isDev);
+                          if (isDev) {
+                            return (
+                              <>
+                                <th>Token</th>
+                                <th>Token Count</th>
+                              </>
+                            );
+                          }
+                          return null;
+                        })()}
                         <th>Actions</th>
                       </tr>
                     </thead>
@@ -307,10 +390,52 @@ Student Class: ${studentData.class}`;
                                 student.parentcontact
                               )}
                             </td>
+                            {(() => {
+                              const isDev = devAuth && devAuth.some(auth => 
+                                auth.email === user?.email || 
+                                auth.email === user?.user_metadata?.email
+                              );
+                              if (isDev) {
+                                return (
+                                  <>
+                                    <td>
+                                      {editingStudent?.id === student.id ? (
+                                        <input
+                                          type="text"
+                                          value={updatedData.token}
+                                          onChange={(e) => setUpdatedData({ ...updatedData, token: e.target.value })}
+                                        />
+                                      ) : (() => {
+                                        const studentResult = studentResults.find(r => String(r.studentId) === String(student.id));
+                                        return student.token || studentResult?.token || "N/A";
+                                      })()}
+                                    </td>
+                                    <td>
+                                      {editingStudent?.id === student.id ? (
+                                        <input
+                                          type="number"
+                                          value={updatedData.tokenCount}
+                                          onChange={(e) => setUpdatedData({ ...updatedData, tokenCount: parseInt(e.target.value) || 0 })}
+                                        />
+                                      ) : (() => {
+                                        const studentResult = studentResults.find(r => String(r.studentId) === String(student.id));
+                                        console.log(`Matching student ${student.id}:`, studentResult);
+                                        const count = studentResult ? studentResult.tokenCount : 0;
+                                        return count !== null && count !== undefined ? count : 0;
+                                      })()}
+                                    </td>
+                                  </>
+                                );
+                              }
+                              return null;
+                            })()}
                             <td>
                               {userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email) ? (
                                 editingStudent?.id === student.id ? (
-                                  <button onClick={handleSaveClick} className="btn btn-success">Save</button>
+                                  <div className="d-flex gap-2">
+                                    <button onClick={handleSaveClick} className="btn btn-success">Save</button>
+                                    <button onClick={() => setEditingStudent(null)} className="btn btn-secondary">Cancel</button>
+                                  </div>
                                 ) : (
                                   <div className="d-flex gap-2">
                                     <button onClick={() => handleEditClick(student)} className="btn btn-primary">Edit</button>
