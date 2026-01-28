@@ -10,7 +10,7 @@ import { sendEmailNotification } from '../api/emailNotificationService';
 // import * as mammoth from 'mammoth';
 // Mammoth removed for browser compatibility
 // Reference to the template file in the public directory
-const cbtTemplate = '/CBT_Question_Template.docx';
+const cbtTemplate = '/cbtTemplate.json';
 // import emailjs from '@emailjs/browser'; // Unused
 // import { sendEmailNotification as sendEmailNotificationClient, getAdminEmail } from '../api/emailClient';
 // EMAIL FUNCTIONALITY COMMENTED OUT FOR VERCEL DEPLOYMENT
@@ -216,7 +216,7 @@ const CbtQuestions = () => {
     
     const fileInput = document.createElement("input");
     fileInput.type = "file";
-    fileInput.accept = ".json, .docx"; // Accept JSON and Word files
+    fileInput.accept = ".json"; // Accept JSON files
     fileInput.onchange = async (event) => {
       const file = event.target.files[0];
       if (file) {
@@ -555,7 +555,7 @@ Number of Questions: ${questionsData.length}`;
       <Button
         variant="info"
         href={cbtTemplate}
-        download="CBT_Question_Template.docx"
+        download="cbtTemplate.json"
         style={{ marginBottom: "20px", fontWeight: "600" }}
       >
         Download CBT Question Template
@@ -798,7 +798,7 @@ Number of Questions: ${questionsData.length}`;
         Insert Questions Manually
       </Button>
       <Button variant="success" onClick={handleDocumentUpload} style={{ width: '45%' }}>
-        Insert Questions from Document
+        Insert Questions from JSON
       </Button>
     </div>
   </Modal.Body>
