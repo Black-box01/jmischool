@@ -2,7 +2,7 @@ import React from "react";
 import { useRouter } from "next/router";
 import { usePathname } from "next/navigation";
 import { supabase } from "../supabaseClient";
-import { FaHome, FaMoneyBill, FaUserGraduate, FaCalendarAlt, FaFileAlt, FaChalkboardTeacher, FaCreditCard, FaBook, FaUsers, FaChartBar, FaCog, FaSignOutAlt } from "react-icons/fa";
+import { FaHome, FaMoneyBill, FaUserGraduate, FaCalendarAlt, FaFileAlt, FaChalkboardTeacher, FaCreditCard, FaBook, FaUsers, FaChartBar, FaCog, FaSignOutAlt, FaClipboardList } from "react-icons/fa";
 
 const getNavItems = (isTeacher, isAdmin) => [
   { path: "/home", icon: <FaHome />, label: "Home" },
@@ -19,7 +19,8 @@ const getNavItems = (isTeacher, isAdmin) => [
   ...(!isTeacher ? [
     { path: "/full_payment", icon: <FaBook />, label: "Full Payment Record" },
     { path: "/full_student", icon: <FaUsers />, label: "Full Student Record" },
-    { path: "/setting", icon: <FaCog />, label: "Settings" }
+    { path: "/setting", icon: <FaCog />, label: "Settings" },
+    { path: "/CBTQuestions", icon: <FaClipboardList />, label: "CBT Questions" }
   ] : []),
   { path: "/result", icon: <FaChartBar />, label: "Results" },
   { path: "/midterm_result", icon: <FaChartBar />, label: "Midterm Results" },
