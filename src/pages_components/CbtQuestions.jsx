@@ -569,7 +569,7 @@ Number of Questions: ${questionsData.length}`;
 
 
   return (
-    <div className="flex flex-col items-center justify-center h-screen pt-5">
+    <div className="flex flex-col items-center justify-center h-screen pt-[100px] md:pt-5">
       <div className="flex flex-col items-center justify-center">
         {/* Show loading indicator while verifying credentials */}
         {loading ? (
