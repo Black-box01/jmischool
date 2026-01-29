@@ -122,6 +122,13 @@ const CbtQuestions = () => {
     initializeData();
   }, []);
 
+  // Scroll to top when cbtQuestions changes
+  useEffect(() => {
+    if (cbtQuestions.length > 0) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [cbtQuestions]);
+
   // Check if the current user is a teacher
   // const isTeacher = user && teacherAuth && teacherAuth.some && teacherAuth.some(auth => auth.email === user?.user_metadata?.email); // Unused
 
@@ -569,8 +576,8 @@ Number of Questions: ${questionsData.length}`;
 
 
   return (
-    <div className="flex flex-col items-center justify-center h-screen pt-[100px] md:pt-5">
-      <div className="flex flex-col items-center justify-center">
+    <div className="flex flex-col items-center justify-center" style={{ minHeight: '100vh', height: 'auto' }}>
+      <div className="flex flex-col items-center justify-center" style={{ width: '100%' }}>
         {/* Show loading indicator while verifying credentials */}
         {loading ? (
           <div
@@ -603,7 +610,7 @@ Number of Questions: ${questionsData.length}`;
             {/* <NavbarComponent /> */
 }
             <ToastContainer />
-            <div className="container" style={{paddingTop: '500px'}}>
+            <div className="container md:pt-75 sm:pt-75 pt-75">
               <div className="row">
               <div className="col-12 text-center">
       <Button
