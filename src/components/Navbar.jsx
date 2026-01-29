@@ -124,7 +124,7 @@ export const NavbarComponent = () => {
                     </>
                     )}
                   </NavDropdown>
-                  <Nav.Link href="/cbtquestions">CBT Questions</Nav.Link>
+                  <Nav.Link href="/CBTQuestions">CBT Questions</Nav.Link>
                   <Nav.Link href="/result">Results</Nav.Link>
                   {(userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email)) && (
                     <>

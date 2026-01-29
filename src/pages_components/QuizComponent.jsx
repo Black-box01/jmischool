@@ -223,7 +223,7 @@ const QuizComponent = () => {
     console.warn('NextRouter not available in this context');
   }
   
-  const { name, newClass, currentTerm, newSex, subject, duration } = router?.query || {};
+  const { name, newClass, currentTerm, newSex, subject, duration, purpose } = router?.query || {};
 
   const [questions, setQuestions] = useState([]);
   const [currentQuestion, setCurrentQuestion] = useState(0);
@@ -351,8 +351,8 @@ const QuizComponent = () => {
   };
 
   const handleSubmitExam = async () => {
-    setShowScore(true);
     await uploadResults();
+    setShowScore(true);
     setIsSubmitted(true);
   };
 
@@ -391,6 +391,12 @@ const QuizComponent = () => {
   };
 
   const uploadResults = async () => {
+    // Don't save practice scores
+    if (purpose === 'practice') {
+      toast.success("Practice test completed! Results not saved.");
+      return;
+    }
+
     const studentId = await fetchStudentId(name, newClass);
     if (!studentId) {
       toast.error("Error: Unable to fetch student ID.");
@@ -403,6 +409,10 @@ const QuizComponent = () => {
         : currentTerm === "2nd Term"
           ? "term2Subjects"
           : "term3Subjects";
+
+    // Determine the field to update based on purpose
+    // midterm -> ca1, exam -> exam
+    const scoreField = purpose === 'midterm' ? 'ca1' : 'exam';
 
     try {
       const { data: existingResultData, error: fetchError } = await supabase
@@ -420,15 +430,14 @@ const QuizComponent = () => {
       const subjectIndex = termSubjects.findIndex((item) => item.subjectName === subject);
 
       if (subjectIndex !== -1) {
-        termSubjects[subjectIndex].cbt = score.toString(); // Convert score to string
+        termSubjects[subjectIndex][scoreField] = score.toString(); // Update the appropriate field
       } else {
         termSubjects.push({
           subjectName: subject,
           note: "",
           homework: "",
-          ca1: "",
-          exam: "",
-          cbt: score.toString(), // Convert score to string
+          ca1: scoreField === 'ca1' ? score.toString() : "",
+          exam: scoreField === 'exam' ? score.toString() : "",
           remark: "",
         });
       }
@@ -448,9 +457,8 @@ const QuizComponent = () => {
           subjectName: subj,
           note: "",
           homework: "",
-          ca1: "",
-          exam: "",
-          cbt: subj === subject ? score.toString() : "0", // Convert score to string
+          ca1: subj === subject && scoreField === 'ca1' ? score.toString() : "",
+          exam: subj === subject && scoreField === 'exam' ? score.toString() : "",
           remark: "",
         })),
       };
@@ -468,12 +476,13 @@ const QuizComponent = () => {
           }
 
           // Send email notification for updated results
-          const emailSubject = 'CBT Result Updated';
+          const emailSubject = `CBT ${purpose === 'midterm' ? 'Mid-term Test' : 'Exam'} Result Updated`;
           const emailMessage = `A CBT result has been updated:
 
 Student Name: ${name}
 Class: ${newClass}
 Subject: ${subject}
+Type: ${purpose === 'midterm' ? 'Mid-term Test' : 'Exam'}
 Score: ${Math.round((score / questions.length) * 100)}%`;
           await sendEmailNotification(supabase, emailSubject, emailMessage);
 
@@ -489,12 +498,13 @@ Score: ${Math.round((score / questions.length) * 100)}%`;
           }
 
           // Send email notification for new results
-          const emailSubject = 'New CBT Result Uploaded';
+          const emailSubject = `New CBT ${purpose === 'midterm' ? 'Mid-term Test' : 'Exam'} Result Uploaded`;
           const emailMessage = `A new CBT result has been uploaded:
 
 Student Name: ${name}
 Class: ${newClass}
 Subject: ${subject}
+Type: ${purpose === 'midterm' ? 'Mid-term Test' : 'Exam'}
 Score: ${Math.round((score / questions.length) * 100)}%`;
           await sendEmailNotification(supabase, emailSubject, emailMessage);
 
@@ -567,7 +577,7 @@ Score: ${Math.round((score / questions.length) * 100)}%`;
                 <div className="score-content">
                   <FaTrophy className="score-icon" />
                   <h2>Congratulations!</h2>
-                  <p>You have successfully completed your exam.</p>
+                  <p>Your {purpose === 'midterm' ? 'mid-term test' : purpose === 'exam' ? 'exam' : 'practice test'} has been submitted successfully.</p>
                   {/* <p>{getCongratulationMessage(percentageScore)}</p> */}
                   {/* <p><strong>Subject:</strong> {subject}</p> */}
                   {/* <p><strong>Score:</strong> {score} out of {questions.length} ({percentageScore.toFixed(2)}%)</p> */}

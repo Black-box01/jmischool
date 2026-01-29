@@ -19,9 +19,9 @@ const getNavItems = (isTeacher, isAdmin) => [
   ...(!isTeacher ? [
     { path: "/full_payment", icon: <FaBook />, label: "Full Payment Record" },
     { path: "/full_student", icon: <FaUsers />, label: "Full Student Record" },
-    { path: "/setting", icon: <FaCog />, label: "Settings" },
-    { path: "/CBTQuestions", icon: <FaClipboardList />, label: "CBT Questions" }
+    { path: "/setting", icon: <FaCog />, label: "Settings" }
   ] : []),
+  { path: "/CBTQuestions", icon: <FaClipboardList />, label: "CBT Questions" },
   { path: "/result", icon: <FaChartBar />, label: "Results" },
   { path: "/midterm_result", icon: <FaChartBar />, label: "Midterm Results" },
 ];

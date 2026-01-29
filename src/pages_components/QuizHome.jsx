@@ -96,13 +96,14 @@ const QuizHome = () => {
       try {
         const { data, error } = await supabase
           .from('jmis_cbtQuestions') // Assuming 'cbtQuestions' is the table name
-          .select('subject, class, duration, questions, image'); // Adjust the field names as necessary
+          .select('subject, class, duration, questions, image, purpose'); // Added purpose field
         if (error) throw error;
         const formattedSubjects = data.map(subject => ({
           name: subject.subject,
           image: subject.image,
           class: subject.class,
           duration: subject.duration,
+          purpose: subject.purpose || 'practice',
           questions: subject.questions.length, // Assuming questions is a JSONB array
         }));
         setSubjects(formattedSubjects);
@@ -126,7 +127,7 @@ const QuizHome = () => {
     }
   };
 
-  const handleStartExam = (subject, duration) => {
+  const handleStartExam = (subject, duration, purpose) => {
     if (isRouterAvailable) {
       router.push({
         pathname: '/CBT',
@@ -136,7 +137,8 @@ const QuizHome = () => {
           currentTerm,
           newSex,
         subject,
-        duration
+        duration,
+        purpose
       }
     });
     } else {
@@ -147,7 +149,8 @@ const QuizHome = () => {
         currentTerm,
         newSex,
         subject,
-        duration
+        duration,
+        purpose
       }).toString();
       window.location.href = `/CBT?${queryParams}`;
     }
@@ -172,9 +175,11 @@ const QuizHome = () => {
   ];
 
   const filteredSubjects = subjects.filter(
-    (subject) =>
-      subject.name.toLowerCase().includes(filterSubject.toLowerCase()) &&
-      subject.class.toLowerCase().includes(filterClass.toLowerCase())
+    (subject) => {
+      const subjectNameMatch = subject.name.toLowerCase().replace(/\s+/g, '').includes(filterSubject.toLowerCase().replace(/\s+/g, ''));
+      const classMatch = filterClass === '' || subject.class.toLowerCase().replace(/\s+/g, '') === filterClass.toLowerCase().replace(/\s+/g, '');
+      return subjectNameMatch && classMatch;
+    }
   );
 
   const imgUrl = 'https://btnatydmfunhwgoeguus.supabase.co/storage/v1/object/public/passport/';
@@ -285,27 +290,59 @@ const QuizHome = () => {
               />
             </div>
             <div className="col-md-6">
-              <input
-                type="text"
+              <select
                 className="form-control filter-input"
-                placeholder="Filter by Class"
                 value={filterClass}
                 onChange={(e) => setFilterClass(e.target.value)}
-              />
+              >
+                <option value="">All Classes</option>
+                {classOptions.map((cls, idx) => (
+                  <option key={idx} value={cls}>{cls}</option>
+                ))}
+              </select>
             </div>
           </div>
           <div className="row">
-            {filteredSubjects.map((subject, index) => (
+            {filteredSubjects.map((subject, index) => {
+              // Generate a color based on the subject name
+              const getColorFromName = (name) => {
+                const colors = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#FFA07A', '#98D8C8', '#F7DC6F', '#BB8FCE', '#85C1E2'];
+                let hash = 0;
+                for (let i = 0; i < name.length; i++) {
+                  hash = name.charCodeAt(i) + ((hash << 5) - hash);
+                }
+                return colors[Math.abs(hash) % colors.length];
+              };
+              
+              return (
               <div className="col-md-4 mb-4" key={index}>
                 <div className="card itemInput">
-                  <img src={`${subjectImage}${subject.image}`} className="card-img-top" alt={subject.name} />
+                  {subject.image ? (
+                    <img src={`${subjectImage}${subject.image}`} className="card-img-top" alt={subject.name} />
+                  ) : (
+                    <div 
+                      className="card-img-top d-flex align-items-center justify-content-center"
+                      style={{
+                        height: '200px',
+                        background: `linear-gradient(135deg, ${getColorFromName(subject.name)} 0%, ${getColorFromName(subject.name + 'shade')} 100%)`,
+                        color: 'white',
+                        fontSize: '24px',
+                        fontWeight: 'bold',
+                        textAlign: 'center',
+                        padding: '20px'
+                      }}
+                    >
+                      {subject.name}
+                    </div>
+                  )}
                   <div className="card-body">
                     <h5 className="card-title">{subject.name}</h5>
                     <p className="card-text"><span className='text-primary' style={{fontWeight: '600'}}>Class: </span>{subject.class}</p>
                     <p className="card-text"><span className='text-primary' style={{fontWeight: '600'}}>Duration: </span>{formatDuration(subject.duration)}</p>
                     <p className="card-text"><span className='text-primary' style={{ fontWeight: '600' }}>Questions: </span>{subject.questions} questions</p>
+                    <p className="card-text"><span className='text-primary' style={{ fontWeight: '600' }}>Type: </span>{subject.purpose === 'midterm' ? 'Mid-term Test' : subject.purpose === 'exam' ? 'Exam' : 'Practice'}</p>
                     <div className='flex d-flex align-self-center gap-3'>
-                    <button onClick={() => handleStartExam(subject.name, subject.duration)} className="btn btn-primary" disabled={isStartExamDisabled}>
+                    <button onClick={() => handleStartExam(subject.name, subject.duration, subject.purpose)} className="btn btn-primary" disabled={isStartExamDisabled}>
                       Start Exam
                       </button>
                       <div style={{gap: '8px', display: 'flex', justifyContent: 'center', alignItems: 'center'}}>
@@ -316,7 +353,7 @@ const QuizHome = () => {
                   </div>
                 </div>
               </div>
-            ))}
+            )})}
           </div>
         </div>
       )}

@@ -216,7 +216,7 @@ const CbtQuestions = () => {
     
     const fileInput = document.createElement("input");
     fileInput.type = "file";
-    fileInput.accept = ".json"; // Accept JSON files
+    fileInput.accept = ".json, .docx"; // Accept JSON and DOCX files
     fileInput.onchange = async (event) => {
       const file = event.target.files[0];
       if (file) {
@@ -241,10 +241,64 @@ const CbtQuestions = () => {
 
             setQuestionsData(formattedQuestions);
           } else if (file.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") {
-            // Handle Word document file
-            // Removed mammoth usage for browser compatibility
-            toast.error("Word document upload is not supported in the browser version. Please use the .json format.");
-            throw new Error("Word document upload is not supported in the browser version. Please use the .json format.");
+            // Handle DOCX file - simple text extraction
+            toast.info("Processing DOCX file...");
+            const arrayBuffer = await file.arrayBuffer();
+            const result = await window.mammoth.extractRawText({ arrayBuffer });
+            const text = result.value;
+            
+            // Parse the text content
+            const lines = text.split('\n').filter(line => line.trim() !== '');
+            const questions = [];
+            let currentQuestion = null;
+            
+            lines.forEach(line => {
+              const trimmedLine = line.trim();
+              
+              // Check for question (starts with number followed by period or closing parenthesis)
+              if (/^\d+[.):]/.test(trimmedLine)) {
+                if (currentQuestion) {
+                  questions.push(currentQuestion);
+                }
+                currentQuestion = {
+                  questionText: trimmedLine.replace(/^\d+[.):]\s*/, ''),
+                  answerOptions: [],
+                  correctAnswer: null
+                };
+              }
+              // Check for answer option (A, B, C, D)
+              else if (/^[A-D][.)]/.test(trimmedLine) && currentQuestion) {
+                const optionText = trimmedLine.substring(2).trim();
+                currentQuestion.answerOptions.push({
+                  answerText: optionText,
+                  isCorrect: false
+                });
+              }
+              // Check for correct answer indicator
+              else if (/answer:?\s*[A-D]/i.test(trimmedLine) && currentQuestion) {
+                const match = trimmedLine.match(/answer:?\s*([A-D])/i);
+                if (match) {
+                  const correctLetter = match[1].toUpperCase();
+                  const correctIndex = correctLetter.charCodeAt(0) - 65;
+                  if (currentQuestion.answerOptions[correctIndex]) {
+                    currentQuestion.answerOptions.forEach((opt, idx) => {
+                      opt.isCorrect = idx === correctIndex;
+                    });
+                  }
+                }
+              }
+            });
+            
+            if (currentQuestion) {
+              questions.push(currentQuestion);
+            }
+            
+            if (questions.length === 0) {
+              throw new Error("No valid questions found in the document. Please check the format.");
+            }
+            
+            setQuestionsData(questions);
+            toast.success(`Loaded ${questions.length} questions from DOCX`);
           } else {
             throw new Error("Unsupported file type. Please upload a .json or .docx file.");
           }
@@ -561,8 +615,8 @@ Number of Questions: ${questionsData.length}`;
         Download CBT Question Template
       </Button>
     </div>
-                <div onClick={handleAddQuestion} style={{ cursor: 'pointer', marginBottom: '40px', padding: '10px' }}>
-                  <div className="card-body d-flex justify-content-center align-items-center itemInput py-0" style={{borderRadius: '20px'}}>
+                <div onClick={handleAddQuestion} style={{ cursor: 'pointer', marginBottom: '40px', padding: '10px', position: 'relative', zIndex: 1 }}>
+                  <div className="card-body d-flex justify-content-center align-items-center itemInput py-0" style={{borderRadius: '20px', minHeight: '100px'}}>
                     <h1 className="text-primary" style={{fontSize: '80px', fontWeight: '700'}} >+</h1>
                   </div>
                 </div>
@@ -798,7 +852,7 @@ Number of Questions: ${questionsData.length}`;
         Insert Questions Manually
       </Button>
       <Button variant="success" onClick={handleDocumentUpload} style={{ width: '45%' }}>
-        Insert Questions from JSON
+        Insert Questions from Document
       </Button>
     </div>
   </Modal.Body>

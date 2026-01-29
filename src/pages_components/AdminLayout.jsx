@@ -14,6 +14,8 @@ const AdminLayout = ({ children }) => {
   const [teacherAuth, setTeacherAuth] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isAuthorized, setIsAuthorized] = useState(false);
+  const [isTeacherUser, setIsTeacherUser] = useState(false);
+  const [isAdminUser, setIsAdminUser] = useState(false);
 
   // Detect mobile device (simple approach)
   const isMobile = window.innerWidth <= 768;
@@ -51,6 +53,9 @@ const AdminLayout = ({ children }) => {
         // Check if user is authorized (either admin or teacher)
         const isTeacher = teacherData && teacherData.some(auth => auth.email === currentUser?.user_metadata?.email);
         const isAdmin = userData && userData.some(auth => auth.email === currentUser?.user_metadata?.email);
+        
+        setIsTeacherUser(isTeacher);
+        setIsAdminUser(isAdmin);
         
         // User is authorized if they are either an admin or a teacher
         setIsAuthorized(isTeacher || isAdmin);
@@ -111,7 +116,7 @@ const AdminLayout = ({ children }) => {
       >
         {children}
       </main>
-      {isMobile && <BottomNav isTeacher={isTeacher} isAdmin={isAdmin} />}
+      {isMobile && <BottomNav isTeacher={isTeacherUser} isAdmin={isAdminUser} />}
     </div>
   );
 };
