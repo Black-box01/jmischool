@@ -603,7 +603,7 @@ Number of Questions: ${questionsData.length}`;
             {/* <NavbarComponent /> */
 }
             <ToastContainer />
-            <div className="container" style={{paddingTop: '100px'}}>
+            <div className="container" style={{paddingTop: '500px'}}>
               <div className="row">
               <div className="col-12 text-center">
       <Button
