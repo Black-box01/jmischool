@@ -10,7 +10,7 @@ import { sendEmailNotification } from '../api/emailNotificationService';
 // import * as mammoth from 'mammoth';
 // Mammoth removed for browser compatibility
 // Reference to the template file in the public directory
-const cbtTemplate = '/cbtTemplate.json';
+const cbtTemplate = '/CBT_Question.docx';
 // import emailjs from '@emailjs/browser'; // Unused
 // import { sendEmailNotification as sendEmailNotificationClient, getAdminEmail } from '../api/emailClient';
 // EMAIL FUNCTIONALITY COMMENTED OUT FOR VERCEL DEPLOYMENT
@@ -37,6 +37,7 @@ const CbtQuestions = () => {
   const [buttonText, setButtonText] = useState('Save Changes');
   const [showCustomAlert, setShowCustomAlert] = useState(false); // State for custom alert modal
   const [loading, setLoading] = useState(true); // Add loading state
+  const [templateFormat, setTemplateFormat] = useState('docx'); // State for template format selection
   // const [adminEmail, setAdminEmail] = useState(''); // State for admin email - Unused
 
   // Get current user's email for audit trail
@@ -254,58 +255,79 @@ const CbtQuestions = () => {
             const result = await window.mammoth.extractRawText({ arrayBuffer });
             const text = result.value;
             
-            // Parse the text content
-            const lines = text.split('\n').filter(line => line.trim() !== '');
+            // Parse the text content - Updated to handle the provided format
+            const lines = text.split('\n').map(line => line.trim()).filter(line => line !== '');
             const questions = [];
             let currentQuestion = null;
             
-            lines.forEach(line => {
-              const trimmedLine = line.trim();
+            for (let i = 0; i < lines.length; i++) {
+              const line = lines[i];
               
-              // Check for question (starts with number followed by period or closing parenthesis)
-              if (/^\d+[.):]/.test(trimmedLine)) {
-                if (currentQuestion) {
+              // Check for question (starts with number followed by period)
+              if (/^\d+\.\s/.test(line)) {
+                // Save previous question if exists
+                if (currentQuestion && currentQuestion.answerOptions.length > 0) {
                   questions.push(currentQuestion);
                 }
+                
+                // Start new question
                 currentQuestion = {
-                  questionText: trimmedLine.replace(/^\d+[.):]\s*/, ''),
+                  questionText: line.replace(/^\d+\.\s*/, '').trim(),
                   answerOptions: [],
                   correctAnswer: null
                 };
               }
-              // Check for answer option (A, B, C, D)
-              else if (/^[A-D][.)]/.test(trimmedLine) && currentQuestion) {
-                const optionText = trimmedLine.substring(2).trim();
-                currentQuestion.answerOptions.push({
-                  answerText: optionText,
-                  isCorrect: false
-                });
-              }
-              // Check for correct answer indicator
-              else if (/answer:?\s*[A-D]/i.test(trimmedLine) && currentQuestion) {
-                const match = trimmedLine.match(/answer:?\s*([A-D])/i);
-                if (match) {
-                  const correctLetter = match[1].toUpperCase();
-                  const correctIndex = correctLetter.charCodeAt(0) - 65;
-                  if (currentQuestion.answerOptions[correctIndex]) {
-                    currentQuestion.answerOptions.forEach((opt, idx) => {
-                      opt.isCorrect = idx === correctIndex;
-                    });
-                  }
+              // Check for answer option (a), (b), (c), (d) - case insensitive
+              else if (/^\([a-d]\)/i.test(line) && currentQuestion) {
+                const optionLetter = line.match(/^\(([a-d])\)/i)[1].toLowerCase();
+                const optionText = line.replace(/^\([a-d]\)\s*/i, '').trim();
+                
+                if (optionText) {
+                  currentQuestion.answerOptions.push({
+                    answerText: optionText,
+                    isCorrect: false,
+                    optionLetter: optionLetter
+                  });
                 }
               }
-            });
+              // Check for correct answer - Answer: a or Answer a (with/without colon)
+              else if (/^answer:?\s*[a-d]/i.test(line) && currentQuestion) {
+                const match = line.match(/^answer:?\s*([a-d])/i);
+                if (match) {
+                  const correctLetter = match[1].toLowerCase();
+                  
+                  // Mark the correct answer
+                  currentQuestion.answerOptions.forEach((opt) => {
+                    opt.isCorrect = opt.optionLetter === correctLetter;
+                  });
+                  
+                  // Remove temporary optionLetter property
+                  currentQuestion.answerOptions.forEach((opt) => {
+                    delete opt.optionLetter;
+                  });
+                }
+              }
+            }
             
-            if (currentQuestion) {
+            // Add the last question
+            if (currentQuestion && currentQuestion.answerOptions.length > 0) {
               questions.push(currentQuestion);
             }
             
-            if (questions.length === 0) {
+            // Validate questions
+            const validQuestions = questions.filter(q => {
+              const hasQuestion = q.questionText && q.questionText.length > 0;
+              const hasOptions = q.answerOptions && q.answerOptions.length >= 2;
+              const hasCorrectAnswer = q.answerOptions.some(opt => opt.isCorrect);
+              return hasQuestion && hasOptions && hasCorrectAnswer;
+            });
+            
+            if (validQuestions.length === 0) {
               throw new Error("No valid questions found in the document. Please check the format.");
             }
             
-            setQuestionsData(questions);
-            toast.success(`Loaded ${questions.length} questions from DOCX`);
+            setQuestionsData(validQuestions);
+            toast.success(`Loaded ${validQuestions.length} questions from DOCX`);
           } else {
             throw new Error("Unsupported file type. Please upload a .json or .docx file.");
           }
@@ -613,14 +635,24 @@ Number of Questions: ${questionsData.length}`;
             <div className="container md:pt-75 sm:pt-75 pt-75">
               <div className="row">
               <div className="col-12 text-center">
-      <Button
-        variant="info"
-        href={cbtTemplate}
-        download="cbtTemplate.json"
-        style={{ marginBottom: "20px", fontWeight: "600" }}
-      >
-        Download CBT Question Template
-      </Button>
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px', marginBottom: '20px', flexWrap: 'wrap' }}>
+        <Form.Select
+          value={templateFormat}
+          onChange={(e) => setTemplateFormat(e.target.value)}
+          style={{ width: '200px', fontWeight: '600' }}
+        >
+          <option value="docx">DOCX Template</option>
+          <option value="json">JSON Template</option>
+        </Form.Select>
+        <Button
+          variant="info"
+          href={templateFormat === 'docx' ? '/CBT_Question.docx' : '/cbtTemplate.json'}
+          download={templateFormat === 'docx' ? 'CBT_Question_Template.docx' : 'cbtTemplate.json'}
+          style={{ fontWeight: "600" }}
+        >
+          Download {templateFormat === 'docx' ? 'DOCX' : 'JSON'} Template
+        </Button>
+      </div>
     </div>
                 <div onClick={handleAddQuestion} style={{ cursor: 'pointer', marginBottom: '40px', padding: '10px', position: 'relative', zIndex: 1 }}>
                   <div className="card-body d-flex justify-content-center align-items-center itemInput py-0" style={{borderRadius: '20px', minHeight: '100px'}}>
