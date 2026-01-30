@@ -255,7 +255,7 @@ const CbtQuestions = () => {
             const result = await window.mammoth.extractRawText({ arrayBuffer });
             const text = result.value;
             
-            // Parse the text content - Updated to handle the provided format
+            // Parse the text content - Updated to handle flexible formats
             const lines = text.split('\n').map(line => line.trim()).filter(line => line !== '');
             const questions = [];
             let currentQuestion = null;
@@ -263,8 +263,8 @@ const CbtQuestions = () => {
             for (let i = 0; i < lines.length; i++) {
               const line = lines[i];
               
-              // Check for question (starts with number followed by period)
-              if (/^\d+\.\s/.test(line)) {
+              // Check for question (starts with number followed by period or dot)
+              if (/^\d+\./.test(line)) {
                 // Save previous question if exists
                 if (currentQuestion && currentQuestion.answerOptions.length > 0) {
                   questions.push(currentQuestion);
@@ -277,10 +277,19 @@ const CbtQuestions = () => {
                   correctAnswer: null
                 };
               }
-              // Check for answer option (a), (b), (c), (d) - case insensitive
-              else if (/^\([a-d]\)/i.test(line) && currentQuestion) {
-                const optionLetter = line.match(/^\(([a-d])\)/i)[1].toLowerCase();
-                const optionText = line.replace(/^\([a-d]\)\s*/i, '').trim();
+              // Check for answer option (A., B., C., D. or A), B), C), D) or (A) (B) (C) (D))
+              else if (/^[A-D][.)\.]\s|\([A-D]\)\s/i.test(line) && currentQuestion) {
+                // Extract option letter and text
+                let optionLetter = '';
+                let optionText = '';
+                
+                if (/^[A-D][.)\.]\s/i.test(line)) {
+                  optionLetter = line.charAt(0).toLowerCase();
+                  optionText = line.replace(/^[A-D][.)\.]\s*/i, '').trim();
+                } else if (/\([A-D]\)\s/i.test(line)) {
+                  optionLetter = line.charAt(1).toLowerCase();
+                  optionText = line.replace(/\([A-D]\)\s*/i, '').trim();
+                }
                 
                 if (optionText) {
                   currentQuestion.answerOptions.push({
@@ -300,11 +309,6 @@ const CbtQuestions = () => {
                   currentQuestion.answerOptions.forEach((opt) => {
                     opt.isCorrect = opt.optionLetter === correctLetter;
                   });
-                  
-                  // Remove temporary optionLetter property
-                  currentQuestion.answerOptions.forEach((opt) => {
-                    delete opt.optionLetter;
-                  });
                 }
               }
             }
@@ -314,12 +318,24 @@ const CbtQuestions = () => {
               questions.push(currentQuestion);
             }
             
-            // Validate questions
-            const validQuestions = questions.filter(q => {
+            // Process questions - remove temporary optionLetter property and handle missing answers
+            const processedQuestions = questions.map(question => {
+              // Remove temporary optionLetter property
+              question.answerOptions.forEach((opt) => {
+                delete opt.optionLetter;
+              });
+              
+              // If no correct answer is marked, leave all as false (to be filled later)
+              const hasCorrectAnswer = question.answerOptions.some(opt => opt.isCorrect);
+              
+              return question;
+            });
+            
+            // Validate questions - at least need a question and options
+            const validQuestions = processedQuestions.filter(q => {
               const hasQuestion = q.questionText && q.questionText.length > 0;
               const hasOptions = q.answerOptions && q.answerOptions.length >= 2;
-              const hasCorrectAnswer = q.answerOptions.some(opt => opt.isCorrect);
-              return hasQuestion && hasOptions && hasCorrectAnswer;
+              return hasQuestion && hasOptions;
             });
             
             if (validQuestions.length === 0) {
@@ -328,6 +344,12 @@ const CbtQuestions = () => {
             
             setQuestionsData(validQuestions);
             toast.success(`Loaded ${validQuestions.length} questions from DOCX`);
+            
+            // Show warning if some questions have unmarked answers
+            const questionsWithoutAnswers = validQuestions.filter(q => !q.answerOptions.some(opt => opt.isCorrect));
+            if (questionsWithoutAnswers.length > 0) {
+              toast.warn(`${questionsWithoutAnswers.length} question(s) have unmarked answers. You can edit them to set the correct answer.`);
+            }
           } else {
             throw new Error("Unsupported file type. Please upload a .json or .docx file.");
           }
