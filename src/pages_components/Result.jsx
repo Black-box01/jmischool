@@ -490,6 +490,25 @@ export default function Result() {
         // Use the class from studentIdMap for consistency with database
         const studentClass = studentInfo.class || studentClassFilter;
 
+        // Normalize class name for subject lookup
+        let classKey = studentClass.toLowerCase().replace(/\s+/g, '');
+        
+        if (classKey.includes("pre-nursery1")) classKey = "pre-nursery1";
+        else if (classKey.includes("pre-nursery2")) classKey = "pre-nursery2";
+        else if (classKey.includes("pre-nursery")) classKey = "pre-nursery";
+        else if (classKey.includes("nursery")) classKey = "nursery";
+        else if (classKey.includes("year1")) classKey = "year1";
+        else if (classKey.includes("year2")) classKey = "year2";
+        else if (classKey.includes("year3")) classKey = "year3";
+        else if (classKey.includes("year4")) classKey = "year4";
+        else if (classKey.includes("year5")) classKey = "year5";
+        else if (classKey.includes("year6")) classKey = "year6";
+        else if (classKey.includes("year7")) classKey = "year7";
+        else if (classKey.includes("year8")) classKey = "year8";
+        else if (classKey.includes("year9")) classKey = "year9";
+
+        const defaultSubjects = schoolSubjects[classKey] || [];
+
         try {
           const { data: existingResult, error } = await supabase
             .from("jmis_result")
@@ -507,38 +526,58 @@ export default function Result() {
             setFetchedResultId(result.id);
 
             const termSpecificSubjects =
-              termFilter === "1st term"
+              (termFilter === "1st term"
                 ? result.term1Subjects
                 : termFilter === "2nd term"
                   ? result.term2Subjects
-                  : result.term3Subjects;
+                  : result.term3Subjects) || [];
 
-            setSubjects(termSpecificSubjects.map((sub) => sub.subjectName));
-            const newScores = termSpecificSubjects.reduce((acc, subject) => {
-              // Determine if the remark is custom or auto by checking against predefined remarks
-              const totalScore = parseFloat(subject.test || 0) + 
-                parseFloat(subject.project || 0) + 
-                parseFloat(subject.examination || 0);
-              
-              const grade = determineGrade(
-                totalScore,
-                getClassLevelGroup(studentClassFilter.toLowerCase())
-              );
-              
-              // Get the predefined remarks for this grade
-              const predefinedRemarks = grade && gradeRemarks[grade] ? gradeRemarks[grade] : [];
-              
-              // Check if the stored remark matches any of the predefined remarks
-              const isCustomRemark = subject.remark && !predefinedRemarks.includes(subject.remark);
-              
-              acc[subject.subjectName] = {
-                test: subject.test || "",
-                project: subject.project || "",
-                examination: subject.examination || "",
-                remark: subject.remark || "",
-                useCustomRemark: isCustomRemark,
-                customRemark: isCustomRemark ? subject.remark : "",
-              };
+            // Merge default subjects with result subjects (ensuring no duplicates)
+            // We want default subjects first, then any extra subjects from the result
+            const resultSubjectNames = termSpecificSubjects.map((sub) => sub.subjectName);
+            const mergedSubjects = [...new Set([...defaultSubjects, ...resultSubjectNames])];
+            
+            setSubjects(mergedSubjects);
+
+            const newScores = mergedSubjects.reduce((acc, subjectName) => {
+              const subject = termSpecificSubjects.find(s => s.subjectName === subjectName);
+
+              if (subject) {
+                // Determine if the remark is custom or auto by checking against predefined remarks
+                const totalScore = parseFloat(subject.test || 0) + 
+                  parseFloat(subject.project || 0) + 
+                  parseFloat(subject.examination || 0);
+                
+                const grade = determineGrade(
+                  totalScore,
+                  getClassLevelGroup(studentClassFilter.toLowerCase())
+                );
+                
+                // Get the predefined remarks for this grade
+                const predefinedRemarks = grade && gradeRemarks[grade] ? gradeRemarks[grade] : [];
+                
+                // Check if the stored remark matches any of the predefined remarks
+                const isCustomRemark = subject.remark && !predefinedRemarks.includes(subject.remark);
+                
+                acc[subjectName] = {
+                  test: subject.test || "",
+                  project: subject.project || "",
+                  examination: subject.examination || "",
+                  remark: subject.remark || "",
+                  useCustomRemark: isCustomRemark,
+                  customRemark: isCustomRemark ? subject.remark : "",
+                };
+              } else {
+                 // Default empty scores for new/missing subjects
+                 acc[subjectName] = { 
+                    test: "", 
+                    project: "", 
+                    examination: "", 
+                    remark: "", 
+                    useCustomRemark: false, 
+                    customRemark: "" 
+                 };
+              }
               return acc;
             }, {});
 
@@ -597,38 +636,58 @@ export default function Result() {
             setFetchedResultId(result.id);
 
             const termSpecificSubjects =
-              termFilter === "1st term"
+              (termFilter === "1st term"
                 ? result.term1Subjects
                 : termFilter === "2nd term"
                   ? result.term2Subjects
-                  : result.term3Subjects;
+                  : result.term3Subjects) || [];
 
-            setSubjects(termSpecificSubjects.map((sub) => sub.subjectName));
-            const newScores = termSpecificSubjects.reduce((acc, subject) => {
-              // Determine if the remark is custom or auto by checking against predefined remarks
-              const totalScore = parseFloat(subject.test || 0) + 
-                parseFloat(subject.project || 0) + 
-                parseFloat(subject.examination || 0);
-              
-              const grade = determineGrade(
-                totalScore,
-                getClassLevelGroup(studentClassFilter.toLowerCase())
-              );
-              
-              // Get the predefined remarks for this grade
-              const predefinedRemarks = grade && gradeRemarks[grade] ? gradeRemarks[grade] : [];
-              
-              // Check if the stored remark matches any of the predefined remarks
-              const isCustomRemark = subject.remark && !predefinedRemarks.includes(subject.remark);
-              
-              acc[subject.subjectName] = {
-                test: subject.test || "",
-                project: subject.project || "",
-                examination: subject.examination || "",
-                remark: subject.remark || "",
-                useCustomRemark: isCustomRemark,
-                customRemark: isCustomRemark ? subject.remark : "",
-              };
+            // Merge default subjects with result subjects (ensuring no duplicates)
+            // We want default subjects first, then any extra subjects from the result
+            const resultSubjectNames = termSpecificSubjects.map((sub) => sub.subjectName);
+            const mergedSubjects = [...new Set([...defaultSubjects, ...resultSubjectNames])];
+            
+            setSubjects(mergedSubjects);
+
+            const newScores = mergedSubjects.reduce((acc, subjectName) => {
+              const subject = termSpecificSubjects.find(s => s.subjectName === subjectName);
+
+              if (subject) {
+                // Determine if the remark is custom or auto by checking against predefined remarks
+                const totalScore = parseFloat(subject.test || 0) + 
+                  parseFloat(subject.project || 0) + 
+                  parseFloat(subject.examination || 0);
+                
+                const grade = determineGrade(
+                  totalScore,
+                  getClassLevelGroup(studentClassFilter.toLowerCase())
+                );
+                
+                // Get the predefined remarks for this grade
+                const predefinedRemarks = grade && gradeRemarks[grade] ? gradeRemarks[grade] : [];
+                
+                // Check if the stored remark matches any of the predefined remarks
+                const isCustomRemark = subject.remark && !predefinedRemarks.includes(subject.remark);
+                
+                acc[subjectName] = {
+                  test: subject.test || "",
+                  project: subject.project || "",
+                  examination: subject.examination || "",
+                  remark: subject.remark || "",
+                  useCustomRemark: isCustomRemark,
+                  customRemark: isCustomRemark ? subject.remark : "",
+                };
+              } else {
+                 // Default empty scores for new/missing subjects
+                 acc[subjectName] = { 
+                    test: "", 
+                    project: "", 
+                    examination: "", 
+                    remark: "", 
+                    useCustomRemark: false, 
+                    customRemark: "" 
+                 };
+              }
               return acc;
             }, {});
 
@@ -698,7 +757,7 @@ export default function Result() {
   // Update subjects and initialize score structure when student class is selected
   const handleClassChange = (newClass) => {
     setStudentClassFilter(newClass);
-    let classKey = newClass.toLowerCase();
+    let classKey = newClass.toLowerCase().replace(/\s+/g, '');
 
     // For pre-nursery classes, we keep the specific class name instead of mapping to a generic one
     if (classKey.includes("pre-nursery1")) classKey = "pre-nursery1";

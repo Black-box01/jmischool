@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { useRouter } from 'next/router';
+import { useRouter, useSearchParams } from 'next/navigation';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
@@ -212,18 +212,16 @@ const schoolSubjects = {
 };
 
 const QuizComponent = () => {
-  // Safely initialize router
-  let router;
-  let isRouterAvailable = false;
+  const router = useRouter();
+  const searchParams = useSearchParams();
   
-  try {
-    router = useRouter();
-    isRouterAvailable = router && router.push;
-  } catch (error) {
-    console.warn('NextRouter not available in this context');
-  }
-  
-  const { name, newClass, currentTerm, newSex, subject, duration, purpose } = router?.query || {};
+  const name = searchParams.get('name');
+  const newClass = searchParams.get('newClass');
+  const currentTerm = searchParams.get('currentTerm');
+  const newSex = searchParams.get('newSex');
+  const subject = searchParams.get('subject');
+  const duration = searchParams.get('duration');
+  const purpose = searchParams.get('purpose');
 
   const [questions, setQuestions] = useState([]);
   const [currentQuestion, setCurrentQuestion] = useState(0);
@@ -411,8 +409,8 @@ const QuizComponent = () => {
           : "term3Subjects";
 
     // Determine the field to update based on purpose
-    // midterm -> ca1, exam -> exam
-    const scoreField = purpose === 'midterm' ? 'ca1' : 'exam';
+    // midterm/test -> ca1, exam -> exam
+    const scoreField = (purpose === 'midterm' || purpose === 'test') ? 'ca1' : 'exam';
 
     try {
       const { data: existingResultData, error: fetchError } = await supabase
@@ -430,36 +428,69 @@ const QuizComponent = () => {
       const subjectIndex = termSubjects.findIndex((item) => item.subjectName === subject);
 
       if (subjectIndex !== -1) {
-        termSubjects[subjectIndex][scoreField] = score.toString(); // Update the appropriate field
+        // Update existing subject entry
+        const subjectEntry = termSubjects[subjectIndex];
+        
+        // Map 'ca1' -> 'test' and 'exam' -> 'examination' based on user requirement
+        if (scoreField === 'ca1') {
+          subjectEntry.test = score.toString();
+        } else if (scoreField === 'exam') {
+          subjectEntry.examination = score.toString();
+        }
+        
+        // Ensure other fields exist if they don't
+        if (!subjectEntry.grade) subjectEntry.grade = "";
+        if (!subjectEntry.remark) subjectEntry.remark = "";
+        if (!subjectEntry.project) subjectEntry.project = "";
+        
+        // Update total
+        const testScore = parseFloat(subjectEntry.test || 0);
+        const examScore = parseFloat(subjectEntry.examination || 0);
+        const projectScore = parseFloat(subjectEntry.project || 0);
+        subjectEntry.total = testScore + examScore + projectScore;
+        
       } else {
+        // Add new subject entry
         termSubjects.push({
           subjectName: subject,
-          note: "",
-          homework: "",
-          ca1: scoreField === 'ca1' ? score.toString() : "",
-          exam: scoreField === 'exam' ? score.toString() : "",
+          test: scoreField === 'ca1' ? score.toString() : "",
+          grade: "",
+          total: score,
           remark: "",
+          project: "",
+          examination: scoreField === 'exam' ? score.toString() : "",
         });
       }
+
+      const formatClassName = (cls) => {
+        // Assuming cls format is like "Year 1", "JSS 1", etc.
+        // If it comes as "Year1" or "year 1", we standardize it.
+        // User requested "YEAR 1" format.
+        if (!cls) return "";
+        return cls.toUpperCase();
+      };
+
+      const formattedClass = formatClassName(newClass);
 
       const updatedResultData = {
         studentId,
         studentName: name,
-        studentClass: newClass.replace(/\s+/g, ''), // Remove spaces from class name
+        studentClass: formattedClass,
         [termKey]: termSubjects,
       };
 
       const createResultData = {
         studentId,
         studentName: name,
-        studentClass: newClass.replace(/\s+/g, ''), // Remove spaces from class name
+        studentClass: formattedClass,
         [termKey]: schoolSubjects[newClass.toLowerCase().replace(/\s+/g, '')].map((subj) => ({
           subjectName: subj,
-          note: "",
-          homework: "",
-          ca1: subj === subject && scoreField === 'ca1' ? score.toString() : "",
-          exam: subj === subject && scoreField === 'exam' ? score.toString() : "",
-          remark: "",
+          test: subj === subject && scoreField === 'ca1' ? score.toString() : "",
+          grade: "", // Will be calculated/filled later
+          total: subj === subject && scoreField === 'ca1' ? score : (subj === subject && scoreField === 'exam' ? score : 0),
+          remark: "", // Will be filled later
+          project: "", // Placeholder for project score
+          examination: subj === subject && scoreField === 'exam' ? score.toString() : "",
         })),
       };
 
@@ -476,13 +507,13 @@ const QuizComponent = () => {
           }
 
           // Send email notification for updated results
-          const emailSubject = `CBT ${purpose === 'midterm' ? 'Mid-term Test' : 'Exam'} Result Updated`;
+          const emailSubject = `CBT ${(purpose === 'midterm' || purpose === 'test') ? 'Mid-term Test' : 'Exam'} Result Updated`;
           const emailMessage = `A CBT result has been updated:
 
 Student Name: ${name}
 Class: ${newClass}
 Subject: ${subject}
-Type: ${purpose === 'midterm' ? 'Mid-term Test' : 'Exam'}
+Type: ${(purpose === 'midterm' || purpose === 'test') ? 'Mid-term Test' : 'Exam'}
 Score: ${Math.round((score / questions.length) * 100)}%`;
           await sendEmailNotification(supabase, emailSubject, emailMessage);
 
@@ -498,7 +529,7 @@ Score: ${Math.round((score / questions.length) * 100)}%`;
           }
 
           // Send email notification for new results
-          const emailSubject = `New CBT ${purpose === 'midterm' ? 'Mid-term Test' : 'Exam'} Result Uploaded`;
+          const emailSubject = `New CBT ${(purpose === 'midterm' || purpose === 'test') ? 'Mid-term Test' : 'Exam'} Result Uploaded`;
           const emailMessage = `A new CBT result has been uploaded:
 
 Student Name: ${name}
@@ -585,12 +616,7 @@ Score: ${Math.round((score / questions.length) * 100)}%`;
                     {isSubmitted ? "Exam Submitted Successfully" : "Submit Exam"}
                   </button>
                   <button onClick={() => {
-                    if (isRouterAvailable) {
-                      router.push('/CBTHome');
-                    } else {
-                      // Fallback to window.location for cases where router is not available
-                      window.location.href = '/CBTHome';
-                    }
+                    router.push('/quiz');
                   }} className="btn btn-secondary mt-3">Finish</button>
                 </div>
               </div>

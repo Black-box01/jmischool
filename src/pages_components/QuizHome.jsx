@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useRouter } from 'next/router';
+import { useRouter } from 'next/navigation';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import '../styles/QuizHome.css';
 import { ToastContainer, toast } from 'react-toastify';
@@ -26,16 +26,7 @@ const QuizHome = () => {
   const [inputPassword, setInputPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false); // State to manage password visibility
 
-  // Safely initialize router
-  let router;
-  let isRouterAvailable = false;
-  
-  try {
-    router = useRouter();
-    isRouterAvailable = router && router.push;
-  } catch (error) {
-    console.warn('NextRouter not available in this context');
-  }
+  const router = useRouter();
 
   useEffect(() => {
     const fetchAdminPassword = async () => {
@@ -114,9 +105,9 @@ const QuizHome = () => {
     fetchSubjects();
   }, []);
 
-  useEffect(() => {
-    setFilterClass(newClass);
-  }, [newClass]);
+  // useEffect(() => {
+  //   setFilterClass(newClass);
+  // }, [newClass]);
 
   const handlePasswordSubmit = () => {
     if (inputPassword === adminPassword) {
@@ -128,32 +119,16 @@ const QuizHome = () => {
   };
 
   const handleStartExam = (subject, duration, purpose) => {
-    if (isRouterAvailable) {
-      router.push({
-        pathname: '/CBT',
-        query: {
-          name,
-          newClass,
-          currentTerm,
-          newSex,
-        subject,
-        duration,
-        purpose
-      }
-    });
-    } else {
-      // Fallback to window.location for cases where router is not available
-      const queryParams = new URLSearchParams({
-        name,
-        newClass,
-        currentTerm,
-        newSex,
-        subject,
-        duration,
-        purpose
-      }).toString();
-      window.location.href = `/CBT?${queryParams}`;
-    }
+    const queryParams = new URLSearchParams({
+      name,
+      newClass,
+      currentTerm,
+      newSex,
+      subject,
+      duration,
+      purpose
+    }).toString();
+    router.push(`/exam?${queryParams}`);
   };
 
   const classOptions = [
@@ -279,6 +254,7 @@ const QuizHome = () => {
           </div>
 
           <h4 className="mb-3">Select Subject</h4>
+          <p className="text-muted">Showing {filteredSubjects.length} subject{filteredSubjects.length !== 1 ? 's' : ''}</p>
           <div className="row mb-4">
             <div className="col-md-6">
               <input
@@ -340,7 +316,7 @@ const QuizHome = () => {
                     <p className="card-text"><span className='text-primary' style={{fontWeight: '600'}}>Class: </span>{subject.class}</p>
                     <p className="card-text"><span className='text-primary' style={{fontWeight: '600'}}>Duration: </span>{formatDuration(subject.duration)}</p>
                     <p className="card-text"><span className='text-primary' style={{ fontWeight: '600' }}>Questions: </span>{subject.questions} questions</p>
-                    <p className="card-text"><span className='text-primary' style={{ fontWeight: '600' }}>Type: </span>{subject.purpose === 'midterm' ? 'Mid-term Test' : subject.purpose === 'exam' ? 'Exam' : 'Practice'}</p>
+                    <p className="card-text"><span className='text-primary' style={{ fontWeight: '600' }}>Type: </span>{(subject.purpose === 'midterm' || subject.purpose === 'test') ? 'Mid-term Test' : subject.purpose === 'exam' ? 'Exam' : 'Practice'}</p>
                     <div className='flex d-flex align-self-center gap-3'>
                     <button onClick={() => handleStartExam(subject.name, subject.duration, subject.purpose)} className="btn btn-primary" disabled={isStartExamDisabled}>
                       Start Exam
