@@ -197,7 +197,8 @@ export const NavbarWeb = () => {
       // If a match is found, navigate to the appropriate result page based on resultType
       let resultPage;
       if (resultType === 'midterm') {
-        resultPage = '/midterm_resultcard';
+        // resultPage = '/midterm_resultcard';
+        resultPage = '/resultCardComponent'; // Using the unified component for both
       } else {
         resultPage = '/resultCardComponent';
       }

@@ -290,6 +290,15 @@ export default function Result() {
     term1Subjects: [],
     term2Subjects: [],
     term3Subjects: [],
+    overall1st: {},
+    overall2nd: {},
+    overall3rd: {},
+    term1midtermsubjects: [],
+    term2midtermsubjects: [],
+    term3midtermsubjects: [],
+    overall1midterm: {},
+    overall2midterm: {},
+    overall3midterm: {},
   });
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [classStats, setClassStats] = useState([]);
@@ -297,6 +306,7 @@ export default function Result() {
   const [expandedClass, setExpandedClass] = useState(null); // Track the expanded class
   const [uploadedStudents, setUploadedStudents] = useState({}); // Store uploaded students by class
   const [isUploading, setIsUploading] = useState(false); // State to track upload process
+  const [purpose, setPurpose] = useState('fullterm'); // State to manage result purpose (fullterm/midterm)
 
   // const router = useRouter(); // Unused
 
@@ -525,12 +535,14 @@ export default function Result() {
             const result = existingResult[0];
             setFetchedResultId(result.id);
 
-            const termSpecificSubjects =
-              (termFilter === "1st term"
-                ? result.term1Subjects
+            const termKey = 
+              termFilter === "1st term"
+                ? (purpose === "midterm" ? "term1midtermsubjects" : "term1Subjects")
                 : termFilter === "2nd term"
-                  ? result.term2Subjects
-                  : result.term3Subjects) || [];
+                  ? (purpose === "midterm" ? "term2midtermsubjects" : "term2Subjects")
+                  : (purpose === "midterm" ? "term3midtermsubjects" : "term3Subjects");
+
+            const termSpecificSubjects = result[termKey] || [];
 
             // Merge default subjects with result subjects (ensuring no duplicates)
             // We want default subjects first, then any extra subjects from the result
@@ -563,6 +575,7 @@ export default function Result() {
                   test: subject.test || "",
                   project: subject.project || "",
                   examination: subject.examination || "",
+                  midtermScore: subject.midtermScore || "",
                   remark: subject.remark || "",
                   useCustomRemark: isCustomRemark,
                   customRemark: isCustomRemark ? subject.remark : "",
@@ -573,6 +586,7 @@ export default function Result() {
                     test: "", 
                     project: "", 
                     examination: "", 
+                    midtermScore: "",
                     remark: "", 
                     useCustomRemark: false, 
                     customRemark: "" 
@@ -582,12 +596,14 @@ export default function Result() {
             }, {});
 
             // Fix: Ensure additional evaluation data is also populated
-            const overallResult =
+            const overallKey =
               termFilter === "1st term"
-                ? result.overall1st
+                ? (purpose === "midterm" ? "overall1midterm" : "overall1st")
                 : termFilter === "2nd term"
-                  ? result.overall2nd
-                  : result.overall3rd;
+                  ? (purpose === "midterm" ? "overall2midterm" : "overall2nd")
+                  : (purpose === "midterm" ? "overall3midterm" : "overall3rd");
+
+            const overallResult = result[overallKey];
 
             if (overallResult) {
               ["daysPresent", "daysAbsent", "punctuality", "neatness", "honesty", "coOperation",
@@ -628,6 +644,15 @@ export default function Result() {
               term1Subjects: result.term1Subjects || [],
               term2Subjects: result.term2Subjects || [],
               term3Subjects: result.term3Subjects || [],
+              overall1st: result.overall1st || {},
+              overall2nd: result.overall2nd || {},
+              overall3rd: result.overall3rd || {},
+              term1midtermsubjects: result.term1midtermsubjects || [],
+              term2midtermsubjects: result.term2midtermsubjects || [],
+              term3midtermsubjects: result.term3midtermsubjects || [],
+              overall1midterm: result.overall1midterm || {},
+              overall2midterm: result.overall2midterm || {},
+              overall3midterm: result.overall3midterm || {},
             });
           } else if (existingResult && existingResult.length > 1) {
             // Handle multiple results case
@@ -635,12 +660,14 @@ export default function Result() {
             const result = existingResult[0];
             setFetchedResultId(result.id);
 
-            const termSpecificSubjects =
-              (termFilter === "1st term"
-                ? result.term1Subjects
+            const termKey = 
+              termFilter === "1st term"
+                ? (purpose === "midterm" ? "term1midtermsubjects" : "term1Subjects")
                 : termFilter === "2nd term"
-                  ? result.term2Subjects
-                  : result.term3Subjects) || [];
+                  ? (purpose === "midterm" ? "term2midtermsubjects" : "term2Subjects")
+                  : (purpose === "midterm" ? "term3midtermsubjects" : "term3Subjects");
+
+            const termSpecificSubjects = result[termKey] || [];
 
             // Merge default subjects with result subjects (ensuring no duplicates)
             // We want default subjects first, then any extra subjects from the result
@@ -676,6 +703,8 @@ export default function Result() {
                   remark: subject.remark || "",
                   useCustomRemark: isCustomRemark,
                   customRemark: isCustomRemark ? subject.remark : "",
+                  midtermScore: subject.midtermScore || "",
+                  midtermGrade: subject.midtermGrade || "",
                 };
               } else {
                  // Default empty scores for new/missing subjects
@@ -685,19 +714,23 @@ export default function Result() {
                     examination: "", 
                     remark: "", 
                     useCustomRemark: false, 
-                    customRemark: "" 
+                    customRemark: "",
+                    midtermScore: "",
+                    midtermGrade: ""
                  };
               }
               return acc;
             }, {});
 
             // Fix: Ensure additional evaluation data is also populated
-            const overallResult =
+            const overallKey =
               termFilter === "1st term"
-                ? result.overall1st
+                ? (purpose === "midterm" ? "overall1midterm" : "overall1st")
                 : termFilter === "2nd term"
-                  ? result.overall2nd
-                  : result.overall3rd;
+                  ? (purpose === "midterm" ? "overall2midterm" : "overall2nd")
+                  : (purpose === "midterm" ? "overall3midterm" : "overall3rd");
+
+            const overallResult = result[overallKey];
 
             if (overallResult) {
               ["daysPresent", "daysAbsent", "punctuality", "neatness", "honesty", "coOperation",
@@ -738,6 +771,15 @@ export default function Result() {
               term1Subjects: result.term1Subjects || [],
               term2Subjects: result.term2Subjects || [],
               term3Subjects: result.term3Subjects || [],
+              overall1st: result.overall1st || {},
+              overall2nd: result.overall2nd || {},
+              overall3rd: result.overall3rd || {},
+              term1midtermsubjects: result.term1midtermsubjects || [],
+              term2midtermsubjects: result.term2midtermsubjects || [],
+              term3midtermsubjects: result.term3midtermsubjects || [],
+              overall1midterm: result.overall1midterm || {},
+              overall2midterm: result.overall2midterm || {},
+              overall3midterm: result.overall3midterm || {},
             });
           } else {
             setFetchedResultId(null);
@@ -781,7 +823,7 @@ export default function Result() {
     
     const newScores = newSubjects.reduce((acc, subject) => {
       // Use same structure for all class levels
-      acc[subject] = { test: "", project: "", examination: "", remark: "", useCustomRemark: false, customRemark: "" };
+      acc[subject] = { test: "", project: "", examination: "", remark: "", useCustomRemark: false, customRemark: "", midtermScore: "", midtermGrade: "" };
       return acc;
     }, {});
     
@@ -837,6 +879,18 @@ export default function Result() {
     return "E";
   }
 
+  const calculateMidtermGrade = (score) => {
+    score = parseFloat(score || 0);
+    if (score >= 29) return "A+";
+    if (score >= 26) return "A";
+    if (score >= 24) return "B+";
+    if (score >= 21) return "B";
+    if (score >= 20) return "C+";
+    if (score >= 17) return "C";
+    if (score >= 14) return "D";
+    return "E";
+  };
+
   const calculateOverallTotal = (studentClass) => {
     // Use the correct class name for determining the level group
     const classLevelGroup = getClassLevelGroup(studentClass.toLowerCase());
@@ -849,6 +903,11 @@ export default function Result() {
     const classLevelGroup = getClassLevelGroup(studentClass.toLowerCase());
     const overallTotal = calculateOverallTotal(studentClass);
     const average = subjects.length > 0 ? overallTotal / subjects.length : 0;
+    
+    if (purpose === 'midterm') {
+      return calculateMidtermGrade(Math.round(average));
+    }
+
     return determineGrade(average, classLevelGroup);
   }
   const overallRemark = (studentClass) => {
@@ -987,18 +1046,15 @@ export default function Result() {
 
     const termKey =
       termFilter === "1st term"
-        ? "term1Subjects"
+        ? (purpose === "midterm" ? "term1midtermsubjects" : "term1Subjects")
         : termFilter === "2nd term"
-          ? "term2Subjects"
-          : "term3Subjects";
+          ? (purpose === "midterm" ? "term2midtermsubjects" : "term2Subjects")
+          : (purpose === "midterm" ? "term3midtermsubjects" : "term3Subjects");
 
     const termSubjectsToUpload = subjects.map((subject) => {
       const subjectScores = scores[subject] || {};
       // Use the correct class name for determining the level group
       const classLevelGroup = getClassLevelGroup(studentClass.toLowerCase());
-      
-      // For all classes, we save test, project, examination with calculated total and grade
-      const total = calculateTotal(subjectScores, classLevelGroup);
       
       // Determine which remark to save based on user selection
       let remarkToSave = "";
@@ -1007,23 +1063,45 @@ export default function Result() {
       } else {
         remarkToSave = subjectScores.remark ?? "";
       }
-      
-      return {
-        subjectName: subject,
-        test: subjectScores.test ?? "0",
-        project: subjectScores.project ?? "0",
-        examination: subjectScores.examination ?? "0",
-        total: total,
-        grade: determineGrade(total, classLevelGroup),
-        remark: remarkToSave
-      };    });
+
+      if (purpose === "midterm") {
+          const midtermScore = subjectScores.midtermScore ?? "";
+          const midtermGrade = calculateMidtermGrade(midtermScore);
+          return {
+            subjectName: subject,
+            test: midtermScore, // Map midterm score to test field for compatibility
+            project: "0",
+            examination: "0",
+            total: midtermScore, // Total is just the score for now
+            grade: midtermGrade,
+            remark: remarkToSave,
+            midtermScore: midtermScore,
+            midtermGrade: midtermGrade
+          };
+      } else {
+          // For all classes, we save test, project, examination with calculated total and grade
+          const total = calculateTotal(subjectScores, classLevelGroup);
+          
+          return {
+            subjectName: subject,
+            test: subjectScores.test ?? "0",
+            project: subjectScores.project ?? "0",
+            examination: subjectScores.examination ?? "0",
+            total: total,
+            grade: determineGrade(total, classLevelGroup),
+            remark: remarkToSave,
+            midtermScore: subjectScores.midtermScore ?? "", // Keep existing if needed
+            midtermGrade: calculateMidtermGrade(subjectScores.midtermScore) // Keep existing if needed
+          }; 
+      }
+    });
 
     const overallKey =
       termFilter === "1st term"
-        ? "overall1st"
+        ? (purpose === "midterm" ? "overall1midterm" : "overall1st")
         : termFilter === "2nd term"
-          ? "overall2nd"
-          : "overall3rd";
+          ? (purpose === "midterm" ? "overall2midterm" : "overall2nd")
+          : (purpose === "midterm" ? "overall3midterm" : "overall3rd");
 
     // Determine which overall remark to save based on user selection
     let overallRemarkToSave = "";
@@ -1073,12 +1151,21 @@ export default function Result() {
       studentClass: studentClass, // Use the correct class name from studentIdMap
       // Preserve data for other terms when updating
       ...(fetchedResultId && {
-        term1Subjects: termFilter === "1st term" ? termSubjectsToUpload : (termSubjects.term1Subjects || []),
-        term2Subjects: termFilter === "2nd term" ? termSubjectsToUpload : (termSubjects.term2Subjects || []),
-        term3Subjects: termFilter === "3rd term" ? termSubjectsToUpload : (termSubjects.term3Subjects || []),
-        overall1st: termFilter === "1st term" ? termOverallToUpload : (termSubjects.overall1st || {}),
-        overall2nd: termFilter === "2nd term" ? termOverallToUpload : (termSubjects.overall2nd || {}),
-        overall3rd: termFilter === "3rd term" ? termOverallToUpload : (termSubjects.overall3rd || {}),
+        // Fullterm Preservation/Update
+        term1Subjects: (termFilter === "1st term" && purpose === "fullterm") ? termSubjectsToUpload : (termSubjects.term1Subjects || []),
+        term2Subjects: (termFilter === "2nd term" && purpose === "fullterm") ? termSubjectsToUpload : (termSubjects.term2Subjects || []),
+        term3Subjects: (termFilter === "3rd term" && purpose === "fullterm") ? termSubjectsToUpload : (termSubjects.term3Subjects || []),
+        overall1st: (termFilter === "1st term" && purpose === "fullterm") ? termOverallToUpload : (termSubjects.overall1st || {}),
+        overall2nd: (termFilter === "2nd term" && purpose === "fullterm") ? termOverallToUpload : (termSubjects.overall2nd || {}),
+        overall3rd: (termFilter === "3rd term" && purpose === "fullterm") ? termOverallToUpload : (termSubjects.overall3rd || {}),
+
+        // Midterm Preservation/Update
+        term1midtermsubjects: (termFilter === "1st term" && purpose === "midterm") ? termSubjectsToUpload : (termSubjects.term1midtermsubjects || []),
+        term2midtermsubjects: (termFilter === "2nd term" && purpose === "midterm") ? termSubjectsToUpload : (termSubjects.term2midtermsubjects || []),
+        term3midtermsubjects: (termFilter === "3rd term" && purpose === "midterm") ? termSubjectsToUpload : (termSubjects.term3midtermsubjects || []),
+        overall1midterm: (termFilter === "1st term" && purpose === "midterm") ? termOverallToUpload : (termSubjects.overall1midterm || {}),
+        overall2midterm: (termFilter === "2nd term" && purpose === "midterm") ? termOverallToUpload : (termSubjects.overall2midterm || {}),
+        overall3midterm: (termFilter === "3rd term" && purpose === "midterm") ? termOverallToUpload : (termSubjects.overall3midterm || {}),
       }),
       // If creating new record, only set data for current term
       ...(!fetchedResultId && {
@@ -1485,6 +1572,23 @@ Number of Subjects: ${termSubjects.length}`;
               </option>
             ))}
           </datalist>
+
+          {/* Purpose Selector */}
+          <select
+            className="home-select home-input"
+            value={purpose}
+            onChange={(e) => setPurpose(e.target.value)}
+            style={{
+              padding: 10,
+              borderRadius: 5,
+              borderWidth: 1,
+              width: "60%",
+              marginTop: "20px",
+            }}
+          >
+            <option value="fullterm">Full Term Result</option>
+            <option value="midterm">Midterm Result</option>
+          </select>
         </div>
         <br />
         <br />
@@ -1492,119 +1596,211 @@ Number of Subjects: ${termSubjects.length}`;
           <thead>
             <tr>
               <th>Subject</th>
-              <th>Test</th>
-              <th>Project</th>
-              <th>Examination</th>
-              <th>Total (100)</th>
-              <th>Grade</th>
-              <th>Teacher's Remark</th>
+              {purpose === "midterm" ? (
+                <>
+                  <th>Midterm Score (30)</th>
+                  <th>Grade</th>
+                  <th>Teacher's Remark</th>
+                </>
+              ) : (
+                <>
+                  <th>Test</th>
+                  <th>Project</th>
+                  <th>Examination</th>
+                  <th>Total (100)</th>
+                  <th>Grade</th>
+                  <th>Teacher's Remark</th>
+                </>
+              )}
             </tr>
           </thead><tbody>
             {subjects.map((subject) => (
               <tr key={subject}>
                 <td>{subject}</td>
-                <td>
-                  <input
-                    type="number"
-                    className="form-control"
-                    placeholder="Test (30)"
-                    value={scores[subject]?.test}
-                    onChange={(e) =>
-                      handleInputChange(subject, "test", e.target.value)
-                    }
-                  />
-                </td>
-                <td>
-                  <input
-                    type="number"
-                    className="form-control"
-                    placeholder="Project (10)"
-                    value={scores[subject]?.project}
-                    onChange={(e) =>
-                      handleInputChange(subject, "project", e.target.value)
-                    }
-                  />
-                </td>
-                <td>
-                  <input
-                    type="number"
-                    className="form-control"
-                    placeholder="Examination (60)"
-                    value={scores[subject]?.examination}
-                    onChange={(e) =>
-                      handleInputChange(subject, "examination", e.target.value)
-                    }
-                  />
-                </td>
-                
-                  <td>{calculateTotal(scores[subject], getClassLevelGroup(studentClassFilter.toLowerCase()))}</td>
-                <td>{determineGrade(calculateTotal(scores[subject], getClassLevelGroup(studentClassFilter.toLowerCase())), getClassLevelGroup(studentClassFilter.toLowerCase()))}</td>
-                <td>
-                  <div className="d-flex flex-column gap-2">
-                    {/* Radio buttons to choose between auto-generated and custom remark */}
-                    <div className="d-flex gap-3">
-                      <div className="form-check">
-                        <input
-                          className="form-check-input"
-                          type="radio"
-                          name={`remarkType-${subject}`}
-                          id={`autoRemark-${subject}`}
-                          checked={!scores[subject]?.useCustomRemark}
-                          onChange={() => handleInputChange(subject, "useCustomRemark", false)}
-                        />
-                        <label className="form-check-label" htmlFor={`autoRemark-${subject}`}>
-                          Auto
-                        </label>
-                      </div>
-                      <div className="form-check">
-                        <input
-                          className="form-check-input"
-                          type="radio"
-                          name={`remarkType-${subject}`}
-                          id={`customRemark-${subject}`}
-                          checked={scores[subject]?.useCustomRemark}
-                          onChange={() => handleInputChange(subject, "useCustomRemark", true)}
-                        />
-                        <label className="form-check-label" htmlFor={`customRemark-${subject}`}>
-                          Custom
-                        </label>
-                      </div>
-                    </div>
-                    
-                    {/* Show auto-generated remarks dropdown when auto is selected */}
-                    {!scores[subject]?.useCustomRemark && (
-                      <select
-                        className="form-control"
-                        value={scores[subject]?.remark || ""}
-                        onChange={(e) =>
-                          handleInputChange(subject, "remark", e.target.value)
-                        }
-                      >
-                        <option value="">Select Auto Remark</option>
-                        {gradeRemarks[
-                          determineGrade(calculateTotal(scores[subject], getClassLevelGroup(studentClassFilter.toLowerCase())), getClassLevelGroup(studentClassFilter.toLowerCase()))
-                        ]?.map((remark, index) => (
-                          <option key={index} value={remark}>
-                            {remark}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                    
-                    {/* Show custom remark input when custom is selected */}
-                    {scores[subject]?.useCustomRemark && (
+                {purpose === "midterm" ? (
+                  <>
+                    <td>
                       <input
-                        type="text"
+                        type="number"
                         className="form-control"
-                        placeholder="Enter custom remark"
-                        value={scores[subject]?.customRemark || ""}
+                        placeholder="Score (30)"
+                        value={scores[subject]?.midtermScore}
                         onChange={(e) =>
-                          handleInputChange(subject, "customRemark", e.target.value)
+                          handleInputChange(subject, "midtermScore", e.target.value)
                         }
                       />
-                    )}
-                  </div>
-                </td>
+                    </td>
+                    <td>{calculateMidtermGrade(scores[subject]?.midtermScore)}</td>
+                    <td>
+                      <div className="d-flex flex-column gap-2">
+                        <div className="d-flex gap-3">
+                          <div className="form-check">
+                            <input
+                              className="form-check-input"
+                              type="radio"
+                              name={`remarkType-${subject}`}
+                              id={`autoRemark-${subject}`}
+                              checked={!scores[subject]?.useCustomRemark}
+                              onChange={() => handleInputChange(subject, "useCustomRemark", false)}
+                            />
+                            <label className="form-check-label" htmlFor={`autoRemark-${subject}`}>
+                              Auto
+                            </label>
+                          </div>
+                          <div className="form-check">
+                            <input
+                              className="form-check-input"
+                              type="radio"
+                              name={`remarkType-${subject}`}
+                              id={`customRemark-${subject}`}
+                              checked={scores[subject]?.useCustomRemark}
+                              onChange={() => handleInputChange(subject, "useCustomRemark", true)}
+                            />
+                            <label className="form-check-label" htmlFor={`customRemark-${subject}`}>
+                              Custom
+                            </label>
+                          </div>
+                        </div>
+                        
+                        {!scores[subject]?.useCustomRemark && (
+                          <select
+                            className="form-control"
+                            value={scores[subject]?.remark || ""}
+                            onChange={(e) =>
+                              handleInputChange(subject, "remark", e.target.value)
+                            }
+                          >
+                            <option value="">Select Auto Remark</option>
+                            {gradeRemarks[
+                              calculateMidtermGrade(scores[subject]?.midtermScore)
+                            ]?.map((remark, index) => (
+                              <option key={index} value={remark}>
+                                {remark}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                        
+                        {scores[subject]?.useCustomRemark && (
+                          <input
+                            type="text"
+                            className="form-control"
+                            placeholder="Enter custom remark"
+                            value={scores[subject]?.customRemark || ""}
+                            onChange={(e) =>
+                              handleInputChange(subject, "customRemark", e.target.value)
+                            }
+                          />
+                        )}
+                      </div>
+                    </td>
+                  </>
+                ) : (
+                  <>
+                    <td>
+                      <input
+                        type="number"
+                        className="form-control"
+                        placeholder="Test (30)"
+                        value={scores[subject]?.test}
+                        onChange={(e) =>
+                          handleInputChange(subject, "test", e.target.value)
+                        }
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="number"
+                        className="form-control"
+                        placeholder="Project (10)"
+                        value={scores[subject]?.project}
+                        onChange={(e) =>
+                          handleInputChange(subject, "project", e.target.value)
+                        }
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="number"
+                        className="form-control"
+                        placeholder="Examination (60)"
+                        value={scores[subject]?.examination}
+                        onChange={(e) =>
+                          handleInputChange(subject, "examination", e.target.value)
+                        }
+                      />
+                    </td>
+                    
+                      <td>{calculateTotal(scores[subject], getClassLevelGroup(studentClassFilter.toLowerCase()))}</td>
+                    <td>{determineGrade(calculateTotal(scores[subject], getClassLevelGroup(studentClassFilter.toLowerCase())), getClassLevelGroup(studentClassFilter.toLowerCase()))}</td>
+                    <td>
+                      <div className="d-flex flex-column gap-2">
+                        {/* Radio buttons to choose between auto-generated and custom remark */}
+                        <div className="d-flex gap-3">
+                          <div className="form-check">
+                            <input
+                              className="form-check-input"
+                              type="radio"
+                              name={`remarkType-${subject}`}
+                              id={`autoRemark-${subject}`}
+                              checked={!scores[subject]?.useCustomRemark}
+                              onChange={() => handleInputChange(subject, "useCustomRemark", false)}
+                            />
+                            <label className="form-check-label" htmlFor={`autoRemark-${subject}`}>
+                              Auto
+                            </label>
+                          </div>
+                          <div className="form-check">
+                            <input
+                              className="form-check-input"
+                              type="radio"
+                              name={`remarkType-${subject}`}
+                              id={`customRemark-${subject}`}
+                              checked={scores[subject]?.useCustomRemark}
+                              onChange={() => handleInputChange(subject, "useCustomRemark", true)}
+                            />
+                            <label className="form-check-label" htmlFor={`customRemark-${subject}`}>
+                              Custom
+                            </label>
+                          </div>
+                        </div>
+                        
+                        {/* Show auto-generated remarks dropdown when auto is selected */}
+                        {!scores[subject]?.useCustomRemark && (
+                          <select
+                            className="form-control"
+                            value={scores[subject]?.remark || ""}
+                            onChange={(e) =>
+                              handleInputChange(subject, "remark", e.target.value)
+                            }
+                          >
+                            <option value="">Select Auto Remark</option>
+                            {gradeRemarks[
+                              determineGrade(calculateTotal(scores[subject], getClassLevelGroup(studentClassFilter.toLowerCase())), getClassLevelGroup(studentClassFilter.toLowerCase()))
+                            ]?.map((remark, index) => (
+                              <option key={index} value={remark}>
+                                {remark}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                        
+                        {/* Show custom remark input when custom is selected */}
+                        {scores[subject]?.useCustomRemark && (
+                          <input
+                            type="text"
+                            className="form-control"
+                            placeholder="Enter custom remark"
+                            value={scores[subject]?.customRemark || ""}
+                            onChange={(e) =>
+                              handleInputChange(subject, "customRemark", e.target.value)
+                            }
+                          />
+                        )}
+                      </div>
+                    </td>
+                  </>
+                )}
               </tr>
             ))}
           </tbody>
@@ -1938,6 +2134,7 @@ Number of Subjects: ${termSubjects.length}`;
               overallPrincipalRemark={overallPrincipalRemark}
               useCustomPrincipalRemark={scores?.useCustomPrincipalRemark}
               customPrincipalRemark={scores?.customPrincipalRemark}
+              purpose={purpose}
             />
           </Modal.Body>
           <Modal.Footer>
@@ -1951,7 +2148,7 @@ Number of Subjects: ${termSubjects.length}`;
   );
 }
 
-const PreviewResultComponent = ({ studentName, studentClass, term, subjects, scores, overallPrincipalRemark, useCustomPrincipalRemark, customPrincipalRemark }) => {
+const PreviewResultComponent = ({ studentName, studentClass, term, subjects, scores, overallPrincipalRemark, useCustomPrincipalRemark, customPrincipalRemark, purpose }) => {
   // Function to determine class level group - now using primary grading for all levels including early years
   const getClassLevelGroup = (classKey) => {
     if (classKey.includes("pre-nursery") || classKey.includes("nursery") || classKey.includes("creche")) {
@@ -1986,9 +2183,24 @@ const PreviewResultComponent = ({ studentName, studentClass, term, subjects, sco
     return "E";
   };
 
+  const calculateMidtermGrade = (score) => {
+    score = parseFloat(score || 0);
+    if (score >= 29) return "A+";
+    if (score >= 26) return "A";
+    if (score >= 24) return "B+";
+    if (score >= 21) return "B";
+    if (score === 20) return "C+";
+    if (score >= 17) return "C";
+    if (score >= 14) return "D";
+    return "E";
+  };
+
   // Filter subjects that have valid scores
   const validSubjects = subjects.filter((subject) => {
     const subjectScores = scores[subject] || {};
+    if (purpose === "midterm") {
+      return subjectScores.midtermScore !== undefined && subjectScores.midtermScore !== "";
+    }
     return (
       subjectScores.test !== undefined &&
       subjectScores.project !== undefined &&
@@ -2009,7 +2221,7 @@ const PreviewResultComponent = ({ studentName, studentClass, term, subjects, sco
   return (
     <div style={{ padding: "20px", fontFamily: "Arial, sans-serif" }}>
       <h2 style={{ textAlign: "center", color: "#2d89ef", marginBottom: "20px" }}>
-        Result Preview
+        {purpose === "midterm" ? "Midterm Result Preview" : "Result Preview"}
       </h2>
       <div style={{ marginBottom: "20px" }}>
         <p><strong>Student Name:</strong> {studentName}</p>
@@ -2027,12 +2239,22 @@ const PreviewResultComponent = ({ studentName, studentClass, term, subjects, sco
         <thead>
           <tr style={{ backgroundColor: "#f8f9fa", textAlign: "left" }}>
             <th style={{ border: "1px solid #ddd", padding: "8px" }}>Subject</th>
-            <th style={{ border: "1px solid #ddd", padding: "8px" }}>Test</th>
-            <th style={{ border: "1px solid #ddd", padding: "8px" }}>Project</th>
-            <th style={{ border: "1px solid #ddd", padding: "8px" }}>Examination</th>
-            <th style={{ border: "1px solid #ddd", padding: "8px" }}>Total (100)</th>
-            <th style={{ border: "1px solid #ddd", padding: "8px" }}>Grade</th>
-            <th style={{ border: "1px solid #ddd", padding: "8px" }}>Teacher's Remark</th>
+            {purpose === "midterm" ? (
+              <>
+                <th style={{ border: "1px solid #ddd", padding: "8px" }}>Midterm Score (30)</th>
+                <th style={{ border: "1px solid #ddd", padding: "8px" }}>Grade</th>
+                <th style={{ border: "1px solid #ddd", padding: "8px" }}>Remark</th>
+              </>
+            ) : (
+              <>
+                <th style={{ border: "1px solid #ddd", padding: "8px" }}>Test</th>
+                <th style={{ border: "1px solid #ddd", padding: "8px" }}>Project</th>
+                <th style={{ border: "1px solid #ddd", padding: "8px" }}>Examination</th>
+                <th style={{ border: "1px solid #ddd", padding: "8px" }}>Total (100)</th>
+                <th style={{ border: "1px solid #ddd", padding: "8px" }}>Grade</th>
+                <th style={{ border: "1px solid #ddd", padding: "8px" }}>Teacher's Remark</th>
+              </>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -2043,28 +2265,40 @@ const PreviewResultComponent = ({ studentName, studentClass, term, subjects, sco
             return (
               <tr key={subject}>
                 <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subject}</td>
-                <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.test || "0"}</td>
-                <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.project || "0"}</td>
-                <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.examination || "0"}</td>
-                <td style={{ border: "1px solid #ddd", padding: "8px" }}>{total}</td>
-                <td style={{ border: "1px solid #ddd", padding: "8px" }}>{grade}</td>
-                <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.remark || ""}</td>
+                {purpose === "midterm" ? (
+                  <>
+                    <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.midtermScore || "0"}</td>
+                    <td style={{ border: "1px solid #ddd", padding: "8px" }}>{calculateMidtermGrade(subjScore.midtermScore)}</td>
+                    <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.remark || ""}</td>
+                  </>
+                ) : (
+                  <>
+                    <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.test || "0"}</td>
+                    <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.project || "0"}</td>
+                    <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.examination || "0"}</td>
+                    <td style={{ border: "1px solid #ddd", padding: "8px" }}>{total}</td>
+                    <td style={{ border: "1px solid #ddd", padding: "8px" }}>{grade}</td>
+                    <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.remark || ""}</td>
+                  </>
+                )}
               </tr>
             );
           })}
         </tbody>
       </table>
-      <div style={{ textAlign: "center", marginTop: "20px" }}>
-        <h3 style={{ color: "#2d89ef" }}>
-          Overall Total: {calculateOverallTotal()}
-        </h3>
-        <h3 style={{ color: "#2d89ef" }}>
-          Overall Grade: {validSubjects.length > 0 ? calculateOverallGrade() : "N/A"}
-        </h3>
-        <h3 style={{ color: "#2d89ef", marginTop: "20px" }}>
-          Principal's Comment: {useCustomPrincipalRemark ? (customPrincipalRemark || "N/A") : (overallPrincipalRemark ? overallPrincipalRemark(studentClass) : "N/A")}
-        </h3>
-      </div>
+      {purpose !== "midterm" && (
+        <div style={{ textAlign: "center", marginTop: "20px" }}>
+          <h3 style={{ color: "#2d89ef" }}>
+            Overall Total: {calculateOverallTotal()}
+          </h3>
+          <h3 style={{ color: "#2d89ef" }}>
+            Overall Grade: {validSubjects.length > 0 ? calculateOverallGrade() : "N/A"}
+          </h3>
+          <h3 style={{ color: "#2d89ef", marginTop: "20px" }}>
+            Principal's Comment: {useCustomPrincipalRemark ? (customPrincipalRemark || "N/A") : (overallPrincipalRemark ? overallPrincipalRemark(studentClass) : "N/A")}
+          </h3>
+        </div>
+      )}
     </div>
   );
 };

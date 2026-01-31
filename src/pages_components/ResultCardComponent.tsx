@@ -33,6 +33,12 @@ interface classList {
   term1Subjects: SubjectResult[];
   term2Subjects: SubjectResult[];
   term3Subjects: SubjectResult[];
+  term1midtermsubjects?: SubjectResult[];
+  term2midtermsubjects?: SubjectResult[];
+  term3midtermsubjects?: SubjectResult[];
+  overall1midterm?: overall;
+  overall2midterm?: overall;
+  overall3midterm?: overall;
   token: string;
   uploadResult: boolean;
 }
@@ -136,19 +142,37 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
       }
     };
 
+  const isMidterm = selectedTerm?.toLowerCase().includes("midterm") || selectedTerm?.toLowerCase().includes("mid-term");
+
   const getOverallScore = () => {
-    if (selectedTerm === "1st term") return studentData?.overall1st;
-    if (selectedTerm === "2nd term") return studentData?.overall2nd;
-    if (selectedTerm === "3rd term") return studentData?.overall3rd;
+    const term = selectedTerm?.toLowerCase();
+
+    if (isMidterm) {
+      if (term?.includes("1st term")) return studentData?.overall1midterm;
+      if (term?.includes("2nd term")) return studentData?.overall2midterm;
+      if (term?.includes("3rd term")) return studentData?.overall3midterm;
+    }
+
+    if (term?.includes("1st term")) return studentData?.overall1st;
+    if (term?.includes("2nd term")) return studentData?.overall2nd;
+    if (term?.includes("3rd term")) return studentData?.overall3rd;
     return null; // Default if no valid term is found
   };
 
   const overallScore = getOverallScore(); // Get the relevant overall score
 
   const resultScore = (): SubjectResult[] | null => {
-    if (selectedTerm === "1st term") return studentData?.term1Subjects ?? null;
-    if (selectedTerm === "2nd term") return studentData?.term2Subjects ?? null;
-    if (selectedTerm === "3rd term") return studentData?.term3Subjects ?? null;
+    const term = selectedTerm?.toLowerCase();
+
+    if (isMidterm) {
+      if (term?.includes("1st term")) return studentData?.term1midtermsubjects ?? null;
+      if (term?.includes("2nd term")) return studentData?.term2midtermsubjects ?? null;
+      if (term?.includes("3rd term")) return studentData?.term3midtermsubjects ?? null;
+    }
+
+    if (term?.includes("1st term")) return studentData?.term1Subjects ?? null;
+    if (term?.includes("2nd term")) return studentData?.term2Subjects ?? null;
+    if (term?.includes("3rd term")) return studentData?.term3Subjects ?? null;
     return null; // Default if no valid term is found
   };
 
@@ -170,9 +194,15 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
         (result.cbt !== null && result.cbt !== undefined && result.cbt !== "" && result.cbt !== "0");
       
       // Only include subjects that have at least one score
+      // For midterm, we only care about test score, but keeping existing logic is fine as we filter columns later
       return hasTestScore || hasProjectScore || hasExamScore;
     }
   );
+
+  const midtermTotal = isMidterm && termResult ? termResult.reduce((sum, result) => {
+    return sum + Number(result.test || result.note || result.ca1 || 0);
+  }, 0) : 0;
+
 
   const uploadResult = studentData?.uploadResult;
 
@@ -319,8 +349,75 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
     return ""; // default
   };
 
+  const getMidtermGrade = (score: number) => {
+    if (score >= 29) return "A+";
+    if (score >= 26) return "A";
+    if (score >= 24) return "B+";
+    if (score >= 21) return "B";
+    if (score >= 20) return "C+";
+    if (score >= 17) return "C";
+    if (score >= 14) return "D";
+    return "E";
+  };
+
+
   // Updated Score Range and Grade Meaning table to always use the primary/secondary grading system
   const renderGradingTable = () => {
+    if (isMidterm) {
+      return (
+        <table className="table table-bordered table-sm redesigned-table">
+          <thead className="table-light">
+            <tr>
+              <th>Score Range</th>
+              <th>Grade</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>29-30</td>
+              <td>A+</td>
+              <td>Excellent</td>
+            </tr>
+            <tr>
+              <td>26-28</td>
+              <td>A</td>
+              <td>Very Good</td>
+            </tr>
+            <tr>
+              <td>24-25</td>
+              <td>B+</td>
+              <td>Good</td>
+            </tr>
+            <tr>
+              <td>21-23</td>
+              <td>B</td>
+              <td>Satisfactory</td>
+            </tr>
+            <tr>
+              <td>20</td>
+              <td>C+</td>
+              <td>Fair</td>
+            </tr>
+            <tr>
+              <td>17-19</td>
+              <td>C</td>
+              <td>Average</td>
+            </tr>
+            <tr>
+              <td>14-16</td>
+              <td>D</td>
+              <td>Below Average</td>
+            </tr>
+            <tr>
+              <td>0-13</td>
+              <td>E</td>
+              <td>Poor</td>
+            </tr>
+          </tbody>
+        </table>
+      );
+    }
     return (
       <table className="table table-bordered table-sm redesigned-table">
         <thead className="table-light">
@@ -382,9 +479,28 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
 
     // Extract overall totals and sort in descending order
     const sortedStudents = studentList.slice().sort((a, b) => {
-      const totalA = a.overall1st?.overallTotal || 0; // Get the total for 1st term
-      const totalB = b.overall1st?.overallTotal || 0;
-      return totalB - totalA; // Sort descending
+      const term = selectedTerm?.toLowerCase() || "";
+      
+      const getScore = (student: classList) => {
+         if (isMidterm) {
+            if (term.includes("1st term")) return student.overall1midterm?.overallTotal || 0;
+            if (term.includes("2nd term")) return student.overall2midterm?.overallTotal || 0;
+            if (term.includes("3rd term")) return student.overall3midterm?.overallTotal || 0;
+         } else {
+            if (term.includes("1st term")) return student.overall1st?.overallTotal || 0;
+            if (term.includes("2nd term")) {
+                const ov = student.overall2nd;
+                return (Array.isArray(ov) ? ov[0]?.overallTotal : (ov as any)?.overallTotal) || 0;
+            }
+            if (term.includes("3rd term")) {
+                const ov = student.overall3rd;
+                return (Array.isArray(ov) ? ov[0]?.overallTotal : (ov as any)?.overallTotal) || 0;
+            }
+         }
+         return 0;
+      };
+
+      return getScore(b) - getScore(a); // Sort descending
     });
 
     // Find the position of the current student
@@ -400,10 +516,17 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
 
     // Determine which term's subjects to use based on the current term
     const getSubjects = (student: classList): SubjectResult[] => {
-      const term = setting.term?.toLowerCase();
-      if (term === "1st term") return student.term1Subjects || [];
-      if (term === "2nd term") return student.term2Subjects || [];
-      if (term === "3rd term") return student.term3Subjects || [];
+      const term = selectedTerm?.toLowerCase() || setting.term?.toLowerCase();
+      
+      if (isMidterm) {
+        if (term?.includes("1st term")) return student.term1midtermsubjects || [];
+        if (term?.includes("2nd term")) return student.term2midtermsubjects || [];
+        if (term?.includes("3rd term")) return student.term3midtermsubjects || [];
+      }
+      
+      if (term?.includes("1st term")) return student.term1Subjects || [];
+      if (term?.includes("2nd term")) return student.term2Subjects || [];
+      if (term?.includes("3rd term")) return student.term3Subjects || [];
       return [];
     };
 
@@ -411,7 +534,7 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
     const studentsWithTotals = studentList.map((student) => {
       const subjects = getSubjects(student);
       // Sum the 'total' field of each subject
-      const totalScore = subjects.reduce((sum, subject) => sum + (typeof subject.total === "number" ? subject.total : 0), 0);
+      const totalScore = subjects.reduce((sum, subject) => sum + Number(subject.total || 0), 0);
       return { ...student, totalScore };
     });
 
@@ -572,8 +695,8 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
                   <strong>No. of Students in Class: </strong>{studentList?.length}
                 </td>
                 <td>
-                  {/* <strong>Position in Entire Class: </strong>{calculatePositionUsingSubjectScores()} Position */}
-                  <strong style={{ color: 'green', fontWeight: 700 }}>Total Score:</strong> {overallScore?.overallTotal},
+                  <strong>Position in Entire Class: </strong>{calculatePositionUsingSubjectScores()} Position
+                  {/* <strong style={{ color: 'green', fontWeight: 700 }}>Total Score:</strong> {isMidterm ? midtermTotal : overallScore?.overallTotal}, */}
                 </td>
               </tr>
               <tr>
@@ -587,9 +710,9 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
                   <strong>Days Absent: </strong>{overallScore?.daysAbsent}
                 </td>
                 <td style={{ color: 'green', fontWeight: 700 }}>
-                  {/* <strong style={{ color: 'green', fontWeight: 700 }}>Total Score:</strong> {overallScore?.overallTotal}, */}
-                  <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Average: </strong>{termResult && termResult.length > 0 ? (overallScore?.overallTotal / termResult.length).toFixed(2) : '0.00'},
-                  <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Grade: </strong>{overallScore?.overallGrade}
+                  <strong style={{ color: 'green', fontWeight: 700 }}>Total Score:</strong> {isMidterm ? midtermTotal : overallScore?.overallTotal},
+                  <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Average: </strong>{termResult && termResult.length > 0 ? ((isMidterm ? midtermTotal : overallScore?.overallTotal) / termResult.length).toFixed(2) : '0.00'},
+                  <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Grade: </strong>{isMidterm ? getMidtermGrade(midtermTotal / (termResult?.length || 1)) : overallScore?.overallGrade}
                 </td>
               </tr>
             </tbody>
@@ -625,12 +748,22 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
             <thead>
               <tr>
                 <th>Subject</th>
-                <th>Test (30)</th>
-                <th>Project (10)</th>
-                <th>Examination (60)</th>
-                <th>Total (100)</th>
-                <th>Grade</th>
-                <th>Remarks</th>
+                {isMidterm ? (
+                  <>
+                    <th>Midterm Score (30)</th>
+                    <th>Grade</th>
+                    <th>Remarks</th>
+                  </>
+                ) : (
+                  <>
+                    <th>Test (30)</th>
+                    <th>Project (10)</th>
+                    <th>Examination (60)</th>
+                    <th>Total (100)</th>
+                    <th>Grade</th>
+                    <th>Remarks</th>
+                  </>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -638,23 +771,36 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
                 termResult.map((result) => (
                   <tr key={result.subjectName}>
                     <td>{abbreviateSubject(result.subjectName)}</td>
-                    {/* <td>{abbreviateSubject(result.subjectName).slice(0, 24)}</td> */}
-                    <td className={getColorForScore(Number(result.test || result.note || result.ca1 || 0))}>
-                      {result.test || result.note || result.ca1 || "-"}
-                    </td>
-                    <td className={getColorForScore(Number(result.project || result.homework || 0))}>
-                      {result.project || result.homework || "-"}
-                    </td>
-                    <td className={getColorForScore(Number(result.examination || result.exam || 0))}>
-                      {result.examination || result.exam || "-"}
-                    </td>
-                    <td className={getColorForScore(result.total || 0)}>
-                      {result.total || "-"}
-                    </td>
-                    <td className={getColorForGrade(result.grade || "")}>
-                      {result.grade || "-"}
-                    </td>
-                    <td>{result.remark || "-"}</td>
+                    {isMidterm ? (
+                      <>
+                        <td className={getColorForScore(Number(result.test || result.note || result.ca1 || 0))}>
+                          {result.test || result.note || result.ca1 || "-"}
+                        </td>
+                        <td className={getColorForGrade(getMidtermGrade(Number(result.test || result.note || result.ca1 || 0)))}>
+                          {getMidtermGrade(Number(result.test || result.note || result.ca1 || 0))}
+                        </td>
+                        <td>{result.remark || "-"}</td>
+                      </>
+                    ) : (
+                      <>
+                        <td className={getColorForScore(Number(result.test || result.note || result.ca1 || 0))}>
+                          {result.test || result.note || result.ca1 || "-"}
+                        </td>
+                        <td className={getColorForScore(Number(result.project || result.homework || 0))}>
+                          {result.project || result.homework || "-"}
+                        </td>
+                        <td className={getColorForScore(Number(result.examination || result.exam || 0))}>
+                          {result.examination || result.exam || "-"}
+                        </td>
+                        <td className={getColorForScore(result.total || 0)}>
+                          {result.total || "-"}
+                        </td>
+                        <td className={getColorForGrade(result.grade || "")}>
+                          {result.grade || "-"}
+                        </td>
+                        <td>{result.remark || "-"}</td>
+                      </>
+                    )}
                   </tr>
                 ))
               ) : (

@@ -21,10 +21,10 @@ const QuizHome = () => {
   const [filterClass, setFilterClass] = useState('');
   const [studentsOptions, setStudentsOptions] = useState([]);
   const [subjects, setSubjects] = useState([]);
-  const [showModal, setShowModal] = useState(true);
+  // const [showModal, setShowModal] = useState(true); // Modal removed as per request
   const [adminPassword, setAdminPassword] = useState(''); // Initialize without a default value
-  const [inputPassword, setInputPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false); // State to manage password visibility
+  // const [inputPassword, setInputPassword] = useState('');
+  // const [showPassword, setShowPassword] = useState(false); // State to manage password visibility
 
   const router = useRouter();
 
@@ -62,25 +62,43 @@ const QuizHome = () => {
 
   useEffect(() => {
     const fetchProfilePic = async () => {
-      if (name && newClass) {
+      // Find matching student case-insensitively to ensure correct casing for DB query
+      const matchedStudent = studentsOptions.find(s => 
+        s.name.toLowerCase() === name.toLowerCase().trim() && 
+        s.class.toLowerCase().replace(/\s+/g, '') === newClass.toLowerCase().replace(/\s+/g, '')
+      );
+
+      const searchName = matchedStudent ? matchedStudent.name : name;
+      const searchClass = matchedStudent ? matchedStudent.class : newClass;
+
+      if (searchName && searchClass) {
         try {
           const { data, error } = await supabase
             .from('jmis_student')
             .select('passport')
-            .eq('name', name)
-            .eq('class', newClass)
+            .eq('name', searchName)
+            .eq('class', searchClass)
             .single();
           if (error) throw error;
           if (data) {
             setProfilePic(data.passport);
           }
         } catch (error) {
-          toast.error('Student Details is incorrect, check student details');
+          // Only show error if we really tried to fetch
+          console.error("Error fetching profile pic:", error);
+          // toast.error('Student Details is incorrect, check student details'); 
+          // Commented out toast to avoid spamming while typing. 
+          // The visual feedback (profile pic appearing or not) + Start Exam button state is enough?
+          // Original code had toast.
+          if (matchedStudent) { 
+             // If we found a match locally but DB fetch failed, that's a real error worth showing
+             toast.error('Error loading profile picture');
+          }
         }
       }
     }
     fetchProfilePic();
-  }, [name, newClass]);
+  }, [name, newClass, studentsOptions]);
 
   useEffect(() => {
     const fetchSubjects = async () => {
@@ -109,20 +127,33 @@ const QuizHome = () => {
   //   setFilterClass(newClass);
   // }, [newClass]);
 
-  const handlePasswordSubmit = () => {
-    if (inputPassword === adminPassword) {
-      setShowModal(false);
-      toast.success('Access granted');
-    } else {
-      toast.error('Incorrect password. Please try again.');
-    }
-  };
+  // const handlePasswordSubmit = () => {
+  //   if (inputPassword === adminPassword) {
+  //     setShowModal(false);
+  //     toast.success('Access granted');
+  //   } else {
+  //     toast.error('Incorrect password. Please try again.');
+  //   }
+  // };
 
   const handleStartExam = (subject, duration, purpose) => {
+    // Find matching student to ensure correct casing
+    const matchedStudent = studentsOptions.find(s => 
+      s.name.toLowerCase() === name.toLowerCase().trim() && 
+      s.class.toLowerCase().replace(/\s+/g, '') === newClass.toLowerCase().replace(/\s+/g, '')
+    );
+    
+    const validName = matchedStudent ? matchedStudent.name : name;
+    const validClass = matchedStudent ? matchedStudent.class : newClass;
+
+    // Also normalize term if possible
+    const matchedTerm = currentTermOptions.find(t => t.toLowerCase() === currentTerm.toLowerCase().trim());
+    const validTerm = matchedTerm || currentTerm;
+
     const queryParams = new URLSearchParams({
-      name,
-      newClass,
-      currentTerm,
+      name: validName,
+      newClass: validClass,
+      currentTerm: validTerm,
       newSex,
       subject,
       duration,
@@ -170,13 +201,24 @@ const QuizHome = () => {
     }
   };
 
-  const studentExists = studentsOptions.some(student => student.name === name && student.class === newClass);
+  const handleBlur = (value, setValue, options) => {
+    if (!value || !options) return;
+    const match = options.find(opt => opt.toLowerCase() === value.toLowerCase().trim());
+    if (match) {
+      setValue(match);
+    }
+  };
+
+  const studentExists = studentsOptions.some(student => 
+    student.name.toLowerCase() === name.toLowerCase().trim() && 
+    student.class.toLowerCase().replace(/\s+/g, '') === newClass.toLowerCase().replace(/\s+/g, '')
+  );
   const isStartExamDisabled = !name || !newClass || !currentTerm || !newSex || !studentExists;
 
   return (
     <div className="container m-5 p-5">
       <ToastContainer />
-      <Modal className='passwordModal' show={showModal} onHide={() => setShowModal(false)} backdrop="static" keyboard={false}>
+      {/* <Modal className='passwordModal' show={showModal} onHide={() => setShowModal(false)} backdrop="static" keyboard={false}>
         <Modal.Header>
           <Modal.Title>Admin Access Required</Modal.Title>
         </Modal.Header>
@@ -207,8 +249,8 @@ const QuizHome = () => {
             Submit
           </Button>
         </Modal.Footer>
-      </Modal>
-      {!showModal && (
+      </Modal> */}
+      {/* {!showModal && ( */}
         <div>
           <div style={{display: 'flex', justifyContent: 'center', alignItems: 'center', backgroundColor: '#f8f9fa', marginBottom: '40px', padding: '20px', borderRadius: '15px', boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)'}}>
             <img src={logo} alt="logo" style={{height: '130px', width: '130px'}} />
@@ -227,6 +269,7 @@ const QuizHome = () => {
                     placeholder={item.placeholder}
                     value={item.value}
                     onChange={(e) => item.setValue(e.target.value)}
+                    onBlur={() => handleBlur(item.value, item.setValue, item.option)}
                   />
                   <datalist id={`options-${index}`}>
                     {item.option &&
@@ -332,7 +375,7 @@ const QuizHome = () => {
             )})}
           </div>
         </div>
-      )}
+      {/* )} */}
     </div>
   )
 }

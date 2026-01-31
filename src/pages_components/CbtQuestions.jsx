@@ -818,6 +818,7 @@ Number of Questions: ${questionsData.length}`;
               >
                 <option value="practice">Practice</option>
                 <option value="test">Test</option>
+                <option value="midterm">Midterm</option>
                 <option value="exam">Exam</option>
               </Form.Select>
             </Form.Group>

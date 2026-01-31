@@ -14,7 +14,9 @@
   word-wrap: break-word;
   position: fixed;
   width: 85vw; 
-  margin-right: 20px
+  margin-right: 20px;
+  z-index: 100;
+  background-color: #f8f9fa;
 }
 
 .headingText {
@@ -177,4 +179,24 @@ margin-top: 23vh;
 
 .score-section button {
   margin-top: 20px;
+}
+
+.lock-screen {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 400px;
+  background-color: #f8f9fa;
+  border-radius: 10px;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+.lock-screen-content {
+  text-align: center;
+  padding: 40px;
+  background-color: white;
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  max-width: 500px;
+  width: 100%;
 }

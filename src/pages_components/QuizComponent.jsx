@@ -215,13 +215,13 @@ const QuizComponent = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   
-  const name = searchParams.get('name');
-  const newClass = searchParams.get('newClass');
-  const currentTerm = searchParams.get('currentTerm');
+  const name = searchParams.get('name')?.trim();
+  const newClass = searchParams.get('newClass')?.trim();
+  const currentTerm = searchParams.get('currentTerm')?.trim();
   const newSex = searchParams.get('newSex');
-  const subject = searchParams.get('subject');
+  const subject = searchParams.get('subject')?.trim();
   const duration = searchParams.get('duration');
-  const purpose = searchParams.get('purpose');
+  const purpose = searchParams.get('purpose')?.trim();
 
   const [questions, setQuestions] = useState([]);
   const [currentQuestion, setCurrentQuestion] = useState(0);
@@ -229,8 +229,8 @@ const QuizComponent = () => {
   const [score, setScore] = useState(0);
   const [timeLeft, setTimeLeft] = useState(duration * 60); // Convert duration from minutes to seconds
   const [answers, setAnswers] = useState({}); // Store user answers
-  const [adminPassword, setAdminPassword] = useState(""); // State to store admin password
-  const [isLocked, setIsLocked] = useState(false); // State to manage lock screen visibility
+  const [adminPassword, setAdminPassword] = useState(null); // State to store admin password, init to null
+  const [isLocked, setIsLocked] = useState(true); // State to manage lock screen visibility, default to true
   const [passwordInput, setPasswordInput] = useState(""); // State to manage password input visibility
   const [showPassword, setShowPassword] = useState(false); // State to manage password visibility
   const [isSubmitted, setIsSubmitted] = useState(false); // State to manage submission status
@@ -238,19 +238,44 @@ const QuizComponent = () => {
   useEffect(() => {
     const fetchQuestions = async () => {
       try {
-        const { data, error } = await supabase
+        let query = supabase
           .from('jmis_cbtQuestions')
-          .select('questions')
-          .eq('subject', subject);
+          .select('questions');
+
+        if (subject) {
+          query = query.ilike('subject', `%${subject.trim()}%`);
+        }
+
+        if (newClass) {
+          query = query.ilike('class', `%${newClass.trim()}%`);
+        }
+
+        if (purpose) {
+          const trimmedPurpose = purpose.trim().toLowerCase();
+          // Allow 'test' to match 'midterm' as well, since they are often used interchangeably in result processing
+          if (trimmedPurpose === 'test') {
+            query = query.or(`purpose.ilike.%test%,purpose.ilike.%midterm%`);
+          } else {
+            query = query.ilike('purpose', `%${trimmedPurpose}%`);
+          }
+        }
+
+        const { data, error } = await query;
+        
         if (error) throw error;
         // Use the first row if data exists, otherwise default to empty array
+        if (!data || data.length === 0) {
+           console.log("No questions found for:", { subject, newClass, purpose });
+           // Fallback attempt: try looser matching if strict match fails?
+           // For now, just report empty.
+        }
         setQuestions(data && data.length > 0 ? data[0].questions || [] : []);
       } catch (error) {
         toast.error('Error fetching questions: ' + error.message);
       }
     };
     fetchQuestions();
-  }, [subject]);
+  }, [subject, newClass, purpose]);
 
   useEffect(() => {
     const fetchAdminPassword = async () => {
@@ -263,12 +288,15 @@ const QuizComponent = () => {
         setAdminPassword(data && data.length > 0 ? data[0].cbtPassword : "");
       } catch (error) {
         toast.error('Error fetching admin password: ' + error.message);
+        setAdminPassword(""); // Fallback
       }
     };
     fetchAdminPassword();
   }, []);
 
   useEffect(() => {
+    if (isLocked) return;
+
     const timer = setInterval(() => {
       setTimeLeft((prevTime) => {
         if (prevTime <= 1) {
@@ -281,7 +309,7 @@ const QuizComponent = () => {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, []);
+  }, [isLocked]);
 
   useEffect(() => {
     const handleBeforeUnload = (event) => {
@@ -314,6 +342,10 @@ const QuizComponent = () => {
   }, []);
 
   const handleUnlock = () => {
+    if (adminPassword === null) {
+      toast.info("Please wait, loading system configuration...");
+      return;
+    }
     if (passwordInput === adminPassword) {
       setIsLocked(false);
       setPasswordInput("");
@@ -388,6 +420,17 @@ const QuizComponent = () => {
     }
   };
 
+  const calculateMidtermGrade = (score) => {
+    if (score >= 29) return "A+";
+    if (score >= 26) return "A";
+    if (score >= 24) return "B+";
+    if (score >= 21) return "B";
+    if (score >= 20) return "C+";
+    if (score >= 17) return "C";
+    if (score >= 14) return "D";
+    return "E";
+  };
+
   const uploadResults = async () => {
     // Don't save practice scores
     if (purpose === 'practice') {
@@ -401,21 +444,44 @@ const QuizComponent = () => {
       return;
     }
 
-    const termKey =
-      currentTerm === "1st Term"
+    const isMidterm = purpose === 'midterm';
+    
+    // Always use the standard term subjects columns
+    const termKey = currentTerm === "1st Term"
         ? "term1Subjects"
         : currentTerm === "2nd Term"
           ? "term2Subjects"
           : "term3Subjects";
-
+    
     // Determine the field to update based on purpose
-    // midterm/test -> ca1, exam -> exam
+    // midterm/test -> ca1 (test), exam -> exam
     const scoreField = (purpose === 'midterm' || purpose === 'test') ? 'ca1' : 'exam';
 
     try {
+      // Define select query based on whether we need to update midterm columns too
+      let selectQuery = termKey;
+      let midtermKey = null;
+      let overallMidtermKey = null;
+
+      if (isMidterm) {
+        midtermKey = currentTerm === "1st Term"
+          ? "term1midtermsubjects"
+          : currentTerm === "2nd Term"
+            ? "term2midtermsubjects"
+            : "term3midtermsubjects";
+            
+        overallMidtermKey = currentTerm === "1st Term" 
+          ? "overall1midterm" 
+          : currentTerm === "2nd Term" 
+            ? "overall2midterm" 
+            : "overall3midterm";
+
+        selectQuery = `${termKey}, ${midtermKey}, ${overallMidtermKey}`;
+      }
+
       const { data: existingResultData, error: fetchError } = await supabase
         .from("jmis_result")
-        .select(termKey)
+        .select(selectQuery)
         .eq("studentId", studentId)
         .maybeSingle();
 
@@ -424,14 +490,16 @@ const QuizComponent = () => {
       }
 
       let termSubjects = existingResultData ? existingResultData[termKey] || [] : [];
-
-      const subjectIndex = termSubjects.findIndex((item) => item.subjectName === subject);
+      let midtermSubjects = (isMidterm && existingResultData) ? existingResultData[midtermKey] || [] : [];
+      
+      // Calculate score for the subject
+      
+      const subjectIndex = termSubjects.findIndex((item) => item.subjectName.toLowerCase() === subject.toLowerCase());
 
       if (subjectIndex !== -1) {
-        // Update existing subject entry
+        // Update existing subject entry in termSubjects
         const subjectEntry = termSubjects[subjectIndex];
         
-        // Map 'ca1' -> 'test' and 'exam' -> 'examination' based on user requirement
         if (scoreField === 'ca1') {
           subjectEntry.test = score.toString();
         } else if (scoreField === 'exam') {
@@ -450,9 +518,13 @@ const QuizComponent = () => {
         subjectEntry.total = testScore + examScore + projectScore;
         
       } else {
-        // Add new subject entry
+        // Add new subject entry to termSubjects
+        const normalizedClassKey = newClass.toLowerCase().replace(/\s+/g, '');
+        const availableSubjects = schoolSubjects[normalizedClassKey] || [];
+        const canonicalSubject = availableSubjects.find(s => s.toLowerCase() === subject.toLowerCase()) || subject;
+
         termSubjects.push({
-          subjectName: subject,
+          subjectName: canonicalSubject,
           test: scoreField === 'ca1' ? score.toString() : "",
           grade: "",
           total: score,
@@ -460,6 +532,29 @@ const QuizComponent = () => {
           project: "",
           examination: scoreField === 'exam' ? score.toString() : "",
         });
+      }
+
+      // Handle Midterm Specific Updates
+      if (isMidterm) {
+        const normalizedClassKey = newClass.toLowerCase().replace(/\s+/g, '');
+        const availableSubjects = schoolSubjects[normalizedClassKey] || [];
+        const canonicalSubject = availableSubjects.find(s => s.toLowerCase() === subject.toLowerCase()) || subject;
+
+        const midtermIndex = midtermSubjects.findIndex((item) => item.subjectName.toLowerCase() === subject.toLowerCase());
+        
+        const midtermEntry = {
+          subjectName: canonicalSubject,
+          test: score.toString(),
+          grade: calculateMidtermGrade(score),
+          total: score,
+          remark: ""
+        };
+
+        if (midtermIndex !== -1) {
+           midtermSubjects[midtermIndex] = midtermEntry;
+        } else {
+           midtermSubjects.push(midtermEntry);
+        }
       }
 
       const formatClassName = (cls) => {
@@ -472,27 +567,59 @@ const QuizComponent = () => {
 
       const formattedClass = formatClassName(newClass);
 
-      const updatedResultData = {
+      let updatedResultData = {
         studentId,
         studentName: name,
         studentClass: formattedClass,
         [termKey]: termSubjects,
       };
 
+      if (isMidterm) {
+        updatedResultData[midtermKey] = midtermSubjects;
+        
+        // Calculate Overall for Midterm
+        const totalScore = midtermSubjects.reduce((acc, curr) => acc + (parseFloat(curr.total) || 0), 0);
+        const averageScore = midtermSubjects.length > 0 ? totalScore / midtermSubjects.length : 0;
+        
+        const overallData = {
+            overallTotal: totalScore,
+            overallGrade: calculateMidtermGrade(Math.round(averageScore)),
+            overallRemark: "", 
+        };
+        updatedResultData[overallMidtermKey] = overallData;
+      }
+
       const createResultData = {
         studentId,
         studentName: name,
         studentClass: formattedClass,
         [termKey]: schoolSubjects[newClass.toLowerCase().replace(/\s+/g, '')].map((subj) => ({
-          subjectName: subj,
-          test: subj === subject && scoreField === 'ca1' ? score.toString() : "",
-          grade: "", // Will be calculated/filled later
-          total: subj === subject && scoreField === 'ca1' ? score : (subj === subject && scoreField === 'exam' ? score : 0),
-          remark: "", // Will be filled later
-          project: "", // Placeholder for project score
-          examination: subj === subject && scoreField === 'exam' ? score.toString() : "",
-        })),
+              subjectName: subj,
+              test: subj.toLowerCase() === subject.toLowerCase() && scoreField === 'ca1' ? score.toString() : "",
+              grade: "", 
+              total: subj.toLowerCase() === subject.toLowerCase() && scoreField === 'ca1' ? score : (subj.toLowerCase() === subject.toLowerCase() && scoreField === 'exam' ? score : 0),
+              remark: "", 
+              project: "", 
+              examination: subj.toLowerCase() === subject.toLowerCase() && scoreField === 'exam' ? score.toString() : "",
+          })),
       };
+
+      if (isMidterm) {
+         createResultData[midtermKey] = schoolSubjects[newClass.toLowerCase().replace(/\s+/g, '')].map((subj) => ({
+              subjectName: subj,
+              test: subj.toLowerCase() === subject.toLowerCase() ? score.toString() : "",
+              grade: subj.toLowerCase() === subject.toLowerCase() ? calculateMidtermGrade(score) : "",
+              total: subj.toLowerCase() === subject.toLowerCase() ? score : 0,
+              remark: ""
+          }));
+          
+          const overallData = {
+              overallTotal: score,
+              overallGrade: calculateMidtermGrade(score),
+              overallRemark: "",
+          };
+          createResultData[overallMidtermKey] = overallData;
+      }
 
       try {
         if (existingResultData) {
@@ -654,7 +781,7 @@ Score: ${Math.round((score / questions.length) * 100)}%`;
                 </>
               ) : (
                 <div className="no-questions">
-                  No questions available for this subject.
+                  No questions available for Subject: {subject}, Class: {newClass}, Purpose: {purpose || 'Any'}.
                 </div>
               )
             )}
