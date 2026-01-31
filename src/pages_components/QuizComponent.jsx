@@ -444,7 +444,7 @@ const QuizComponent = () => {
       return;
     }
 
-    const isMidterm = purpose === 'midterm';
+    const isMidterm = purpose && (purpose.toLowerCase() === 'midterm' || purpose.toLowerCase() === 'test');
     
     // Always use the standard term subjects columns
     const termKey = currentTerm === "1st Term"
@@ -662,7 +662,7 @@ Score: ${Math.round((score / questions.length) * 100)}%`;
 Student Name: ${name}
 Class: ${newClass}
 Subject: ${subject}
-Type: ${purpose === 'midterm' ? 'Mid-term Test' : 'Exam'}
+Type: ${(purpose === 'midterm' || purpose === 'test') ? 'Mid-term Test' : 'Exam'}
 Score: ${Math.round((score / questions.length) * 100)}%`;
           await sendEmailNotification(supabase, emailSubject, emailMessage);
 

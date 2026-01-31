@@ -537,10 +537,10 @@ export default function Result() {
 
             const termKey = 
               termFilter === "1st term"
-                ? (purpose === "midterm" ? "term1midtermsubjects" : "term1Subjects")
+                ? "term1Subjects"
                 : termFilter === "2nd term"
-                  ? (purpose === "midterm" ? "term2midtermsubjects" : "term2Subjects")
-                  : (purpose === "midterm" ? "term3midtermsubjects" : "term3Subjects");
+                  ? "term2Subjects"
+                  : "term3Subjects";
 
             const termSpecificSubjects = result[termKey] || [];
 
@@ -575,7 +575,7 @@ export default function Result() {
                   test: subject.test || "",
                   project: subject.project || "",
                   examination: subject.examination || "",
-                  midtermScore: subject.midtermScore || "",
+                  midtermScore: subject.midtermScore || subject.test || "",
                   remark: subject.remark || "",
                   useCustomRemark: isCustomRemark,
                   customRemark: isCustomRemark ? subject.remark : "",
