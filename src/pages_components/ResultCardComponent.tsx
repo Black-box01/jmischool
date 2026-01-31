@@ -94,7 +94,7 @@ interface overall {
   debitAmount?: string;
 }
 
-const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passport?: any; selectedTerm?: string; }> = ({ studentData: propStudentData, passport: propPassport, selectedTerm: propSelectedTerm }) => {
+const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passport?: any; selectedTerm?: string; resultType?: string; }> = ({ studentData: propStudentData, passport: propPassport, selectedTerm: propSelectedTerm, resultType: propResultType }) => {
   // Safely initialize router
   
   let router: NextRouter | undefined;
@@ -112,9 +112,39 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
   // const { studentData, passport, selectedTerm } = location.state || {};
   
   // Use props if provided, otherwise try to get from router query
-  const studentData = propStudentData || (isRouterAvailable && router?.query?.studentData ? JSON.parse(decodeURIComponent(router.query.studentData as string)) : undefined);
-  const passport = propPassport || (isRouterAvailable && router?.query?.passport ? JSON.parse(decodeURIComponent(router.query.passport as string)) : undefined);
+  // Added localStorage support to handle large data that causes HTTP 431 errors in URL
+  const [localStudentData, setLocalStudentData] = useState<ExtendedStudentData | undefined>(undefined);
+  const [localPassport, setLocalPassport] = useState<any>(undefined);
+
+  useEffect(() => {
+    // Try to load from localStorage if available
+    if (typeof window !== 'undefined') {
+      try {
+        const storedResultData = localStorage.getItem('studentResultData');
+        if (storedResultData) {
+          setLocalStudentData(JSON.parse(storedResultData));
+        }
+        
+        const storedPassportData = localStorage.getItem('studentPassportData');
+        if (storedPassportData) {
+          setLocalPassport(JSON.parse(storedPassportData));
+        }
+      } catch (e) {
+        console.error('Error loading data from localStorage:', e);
+      }
+    }
+  }, []);
+
+  const studentData = propStudentData || 
+                      (isRouterAvailable && router?.query?.studentData ? JSON.parse(decodeURIComponent(router.query.studentData as string)) : undefined) ||
+                      localStudentData;
+                      
+  const passport = propPassport || 
+                   (isRouterAvailable && router?.query?.passport ? JSON.parse(decodeURIComponent(router.query.passport as string)) : undefined) ||
+                   localPassport;
+  
   const selectedTerm = propSelectedTerm || (isRouterAvailable ? router?.query?.selectedTerm as string | undefined : undefined);
+  const resultType = propResultType || (isRouterAvailable ? router?.query?.resultType as string | undefined : undefined);
   
   // Log the received data for debugging
   console.log('Received data in ResultCardComponent:', {
@@ -125,6 +155,7 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
     studentData,
     passport,
     selectedTerm,
+    resultType,
     isRouterAvailable
   });
   const [settings, setSettings] = useState<Settings[]>(propStudentData?.settings || []);
@@ -142,7 +173,7 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
       }
     };
 
-  const isMidterm = selectedTerm?.toLowerCase().includes("midterm") || selectedTerm?.toLowerCase().includes("mid-term");
+  const isMidterm = resultType === 'midterm' || selectedTerm?.toLowerCase().includes("midterm") || selectedTerm?.toLowerCase().includes("mid-term");
 
   const getOverallScore = () => {
     const term = selectedTerm?.toLowerCase();
@@ -200,7 +231,7 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
   );
 
   const midtermTotal = isMidterm && termResult ? termResult.reduce((sum, result) => {
-    return sum + Number(result.test || result.note || result.ca1 || 0);
+    return sum + Number(result.test || 0);
   }, 0) : 0;
 
 
@@ -312,7 +343,7 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
       fetchSettingsTable();
     }
     
-    if (!propStudentData?.classList || propStudentData.classList.length === 0) {
+    if (studentData?.studentClass && (!propStudentData?.classList || propStudentData.classList.length === 0)) {
       classStudentsList();
     }
     
@@ -320,7 +351,7 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
       classFee();
       classBalance();
     }
-  }, []);
+  }, [studentData?.studentClass]);
   
   // Effect to ensure class fees are loaded when student class changes
   useEffect(() => {
@@ -534,7 +565,12 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
     const studentsWithTotals = studentList.map((student) => {
       const subjects = getSubjects(student);
       // Sum the 'total' field of each subject
-      const totalScore = subjects.reduce((sum, subject) => sum + Number(subject.total || 0), 0);
+      const totalScore = subjects.reduce((sum, subject) => {
+        if (isMidterm) {
+          return sum + Number(subject.test || 0);
+        }
+        return sum + Number(subject.total || 0);
+      }, 0);
       return { ...student, totalScore };
     });
 
@@ -773,11 +809,11 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
                     <td>{abbreviateSubject(result.subjectName)}</td>
                     {isMidterm ? (
                       <>
-                        <td className={getColorForScore(Number(result.test || result.note || result.ca1 || 0))}>
-                          {result.test || result.note || result.ca1 || "-"}
+                        <td className={getColorForScore(Number(result.test || 0))}>
+                          {result.test || "-"}
                         </td>
-                        <td className={getColorForGrade(getMidtermGrade(Number(result.test || result.note || result.ca1 || 0)))}>
-                          {getMidtermGrade(Number(result.test || result.note || result.ca1 || 0))}
+                        <td className={getColorForGrade(getMidtermGrade(Number(result.test || 0)))}>
+                          {getMidtermGrade(Number(result.test || 0))}
                         </td>
                         <td>{result.remark || "-"}</td>
                       </>
@@ -815,114 +851,120 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
         </section>
 
         {/* Affective Traits, Psychomotor Skills, and Key Information */}
-        <section className="traits-skills-section">
-          <div className="row">
-            {/* Affective Traits */}
-            <div className="col-sm-4 traits-card">
-              <h5 className="text-center section-title">Affective Domain</h5>
-              <table className="table table-bordered table-sm redesigned-table">
-                <thead className="table-light">
-                  <tr>
-                    <th>Trait</th>
-                    <th>Rating</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr><td>Punctuality</td><td>{overallScore?.punctuality || '-'}</td></tr>
-                  <tr><td>Neatness</td><td>{overallScore?.neatness || '-'}</td></tr>
-                  <tr><td>Honesty</td><td>{overallScore?.honesty || '-'}</td></tr>
-                  <tr><td>Co-operation</td><td>{overallScore?.coOperation || '-'}</td></tr>
-                  <tr><td>Leadership</td><td>{overallScore?.leadership || '-'}</td></tr>
-                  <tr><td>Helping Others</td><td>{overallScore?.helpingOthers || '-'}</td></tr>
-                  <tr><td>Emotional Stability</td><td>{overallScore?.emotionalStability || '-'}</td></tr>
-                  <tr><td>Health</td><td>{overallScore?.health || '-'}</td></tr>
-                  <tr><td>Attentiveness</td><td>{overallScore?.attentiveness || '-'}</td></tr>
-                  <tr><td>Attitude to School Work</td><td>{overallScore?.attitudeToSchoolWork || '-'}</td></tr>
-                </tbody>
-              </table>
-            </div>
-            <div className="col traits-card">
-              <div className="col-sm-12 ">
-                <h5 className="text-center section-title">Psychomotive Domain</h5>
-                <table className="table table-bordered table-sm redesigned-table">
-                  <thead className="table-light">
-                    <tr>
-                      <th>Trait</th>
-                      <th>Rating</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr><td>Hand Writing</td><td>{overallScore?.handWriting || '-'}</td></tr>
-                    <tr><td>Verbal Frequency</td><td>{overallScore?.verbalFrequency || '-'}</td></tr>
-                    <tr><td>Games</td><td>{overallScore?.games || '-'}</td></tr>
-                    <tr><td>Handling Tools</td><td>{overallScore?.handlingTools || '-'}</td></tr>
-                    <tr><td>Drawing/Painting</td><td>{overallScore?.drawingPainting || '-'}</td></tr>
-                    <tr><td>Musical Skills</td><td>{overallScore?.musicalSkills || '-'}</td></tr>
-                  </tbody>
-                </table>
+        {!isMidterm && (
+          <>
+            <section className="traits-skills-section">
+              <div className="row">
+                {/* Affective Traits */}
+                <div className="col-sm-4 traits-card">
+                  <h5 className="text-center section-title">Affective Domain</h5>
+                  <table className="table table-bordered table-sm redesigned-table">
+                    <thead className="table-light">
+                      <tr>
+                        <th>Trait</th>
+                        <th>Rating</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr><td>Punctuality</td><td>{overallScore?.punctuality || '-'}</td></tr>
+                      <tr><td>Neatness</td><td>{overallScore?.neatness || '-'}</td></tr>
+                      <tr><td>Honesty</td><td>{overallScore?.honesty || '-'}</td></tr>
+                      <tr><td>Co-operation</td><td>{overallScore?.coOperation || '-'}</td></tr>
+                      <tr><td>Leadership</td><td>{overallScore?.leadership || '-'}</td></tr>
+                      <tr><td>Helping Others</td><td>{overallScore?.helpingOthers || '-'}</td></tr>
+                      <tr><td>Emotional Stability</td><td>{overallScore?.emotionalStability || '-'}</td></tr>
+                      <tr><td>Health</td><td>{overallScore?.health || '-'}</td></tr>
+                      <tr><td>Attentiveness</td><td>{overallScore?.attentiveness || '-'}</td></tr>
+                      <tr><td>Attitude to School Work</td><td>{overallScore?.attitudeToSchoolWork || '-'}</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                
+                <div className="col traits-card">
+                  <div className="col-sm-12 ">
+                    <h5 className="text-center section-title">Psychomotive Domain</h5>
+                    <table className="table table-bordered table-sm redesigned-table">
+                      <thead className="table-light">
+                        <tr>
+                          <th>Trait</th>
+                          <th>Rating</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr><td>Hand Writing</td><td>{overallScore?.handWriting || '-'}</td></tr>
+                        <tr><td>Verbal Frequency</td><td>{overallScore?.verbalFrequency || '-'}</td></tr>
+                        <tr><td>Games</td><td>{overallScore?.games || '-'}</td></tr>
+                        <tr><td>Handling Tools</td><td>{overallScore?.handlingTools || '-'}</td></tr>
+                        <tr><td>Drawing/Painting</td><td>{overallScore?.drawingPainting || '-'}</td></tr>
+                        <tr><td>Musical Skills</td><td>{overallScore?.musicalSkills || '-'}</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="col-sm-12">
+                    {/* <h5 className="text-center section-title">Key and Meaning</h5> */}
+                    <table className="table table-bordered table-sm redesigned-table">
+                      <thead className="table-light">
+                        <tr>
+                          <th>KEY</th>
+                          <th>MEANING</th>
+                        </tr>
+                      </thead>
+                      <tbody className="key-meaning">
+                        <tr>
+                          <td>5</td>
+                          <td>Maintains an excellent degree of observation</td>
+                        </tr>
+                        <tr>
+                          <td>4</td>
+                          <td>Maintains high level of observation trait</td>
+                        </tr>
+                        <tr>
+                          <td>3</td>
+                          <td>Acceptable level of observation trait</td>
+                        </tr>
+                        <tr>
+                          <td>2</td>
+                          <td>Shows minimal level of observation trait</td>
+                        </tr>
+                        <tr>
+                          <td>1</td>
+                          <td>Has no regard for observation trait</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Score Range and Grade Meaning in Table Format */}
+                <div className="col-sm-4 traits-card align">
+                  <h5 className="text-center section-title">Score Range and Grade Meaning</h5>
+                  {renderGradingTable()}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={typeof approved === 'string' ? approved : approved.src || '/approved.png'} alt="approved" className="img-fluid" style={{ height: '90px', width: '120px' }} />
+                </div>
               </div>
-              <div className="col-sm-12">
-                {/* <h5 className="text-center section-title">Key and Meaning</h5> */}
-                <table className="table table-bordered table-sm redesigned-table">
-                  <thead className="table-light">
-                    <tr>
-                      <th>KEY</th>
-                      <th>MEANING</th>
-                    </tr>
-                  </thead>
-                  <tbody className="key-meaning">
-                    <tr>
-                      <td>5</td>
-                      <td>Maintains an excellent degree of observation</td>
-                    </tr>
-                    <tr>
-                      <td>4</td>
-                      <td>Maintains high level of observation trait</td>
-                    </tr>
-                    <tr>
-                      <td>3</td>
-                      <td>Acceptable level of observation trait</td>
-                    </tr>
-                    <tr>
-                      <td>2</td>
-                      <td>Shows minimal level of observation trait</td>
-                    </tr>
-                    <tr>
-                      <td>1</td>
-                      <td>Has no regard for observation trait</td>
-                    </tr>
-                  </tbody>
-                </table>
+            </section>
+            <section className='footer'>
+              <div>
+                <p><strong>Teacher's comment: </strong>{overallScore?.overallRemark}</p>
+                <p><strong>Principal's comment: </strong>{overallScore?.overallPrincipalRemark}</p>
               </div>
-            </div>
-            {/* Score Range and Grade Meaning in Table Format */}
-            <div className="col-sm-4 traits-card align">
-              <h5 className="text-center section-title">Score Range and Grade Meaning</h5>
-              {renderGradingTable()}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={typeof approved === 'string' ? approved : approved.src || '/approved.png'} alt="approved" className="img-fluid" style={{ height: '90px', width: '120px' }} />
-            </div>
-          </div>
-        </section>
-        <section className='footer'>
-          <div>
-            <p><strong>Teacher's comment: </strong>{overallScore?.overallRemark}</p>
-            <p><strong>Principal's comment: </strong>{overallScore?.overallPrincipalRemark}</p>
-          </div>
-          <div>
-            
-              {/* <p><strong>Debit Amount: </strong>{debitAmount ? `₦ ${debitAmount}` : '-'}</p> */}
-            <p><strong>Next Term School Fees: </strong>₦{(() => {
-              if (studentData?.studentClass && classFees && classFees.length > 0) {
-                const classFee = classFees.find(fee => 
-                  fee.class_name?.toLowerCase() === studentData.studentClass.toLowerCase()
-                );
-                return classFee?.next_term_fees || setting?.nextTermFees || 0;
-              }
-              return setting?.nextTermFees || 0;
-            })()}</p>
-          </div>
-        </section>
+              <div>
+                
+                  {/* <p><strong>Debit Amount: </strong>{debitAmount ? `₦ ${debitAmount}` : '-'}</p> */}
+                <p><strong>Next Term School Fees: </strong>₦{(() => {
+                  if (studentData?.studentClass && classFees && classFees.length > 0) {
+                    const classFee = classFees.find(fee => 
+                      fee.class_name?.toLowerCase() === studentData.studentClass.toLowerCase()
+                    );
+                    return classFee?.next_term_fees || setting?.nextTermFees || 0;
+                  }
+                  return setting?.nextTermFees || 0;
+                })()}</p>
+              </div>
+            </section>
+          </>
+        )}
         
 
       </div>

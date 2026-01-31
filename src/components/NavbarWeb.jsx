@@ -193,6 +193,14 @@ export const NavbarWeb = () => {
         selectedTerm,
         resultType
       });
+
+      // Store data in localStorage to avoid URL length issues (HTTP 431)
+      try {
+        localStorage.setItem('studentResultData', JSON.stringify(resultData));
+        localStorage.setItem('studentPassportData', JSON.stringify(studentData || {}));
+      } catch (e) {
+        console.error('Error saving to localStorage:', e);
+      }
       
       // If a match is found, navigate to the appropriate result page based on resultType
       let resultPage;
@@ -204,13 +212,12 @@ export const NavbarWeb = () => {
       }
       
       if (isRouterAvailable) {
-        router.push(`${resultPage}?studentData=${encodeURIComponent(JSON.stringify(resultData))}&passport=${encodeURIComponent(JSON.stringify(studentData || {}))}&selectedTerm=${encodeURIComponent(selectedTerm)}`);
+        router.push(`${resultPage}?selectedTerm=${encodeURIComponent(selectedTerm)}&resultType=${encodeURIComponent(resultType)}`);
       } else {
         // Fallback to window.location for cases where router is not available
         const queryParams = new URLSearchParams({
-          studentData: encodeURIComponent(JSON.stringify(resultData)),
-          passport: encodeURIComponent(JSON.stringify(studentData || {})),
-          selectedTerm
+          selectedTerm,
+          resultType
         }).toString();
         window.location.href = `${resultPage}?${queryParams}`;
       } // Passing the matched data as encoded query parameters or fallback to window.location
