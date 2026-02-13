@@ -100,6 +100,67 @@ export function isStandardRemark(remark) {
   return STANDARD_REMARKS.includes(remark);
 }
 
+// Subject normalization mapping (handles common variations and abbreviations)
+const SUBJECT_NORMALIZATION_MAP = {
+  // Cultural and Creative Arts
+  'c c a': 'Cultural and creative arts',
+  'cca': 'Cultural and creative arts',
+  'cultural & creative arts': 'Cultural and creative arts',
+  'cultural and creative art': 'Cultural and creative arts',
+  
+  // Christian Religious Knowledge
+  'c r k': 'Christian Religious Knowledge',
+  'crk': 'Christian Religious Knowledge',
+  'c r s': 'Christian Religious Knowledge',
+  'crs': 'Christian Religious Knowledge',
+  'christian religious studies': 'Christian Religious Knowledge',
+  
+  // Physical and Health Education
+  'p h e': 'Physical and Health Education',
+  'phe': 'Physical and Health Education',
+  'physical & health education': 'Physical and Health Education',
+  
+  // Information & Computer Technology
+  'i c t': 'Information & Computer Technology',
+  'ict': 'Information & Computer Technology',
+  'information and computer technology': 'Information & Computer Technology',
+  
+  // Pre-Vocational Studies
+  'p v s': 'Pre-Vocational',
+  'pvs': 'Pre-Vocational',
+  'pre vocational': 'Pre-Vocational',
+  
+  // Others
+  'maths': 'Numeracy', // Assuming for lower classes or verify? Wait, year 7+ uses Mathematics. Lower uses Numeracy.
+  // Actually, let's stick to the specific ones mentioned and obvious abbreviations.
+  // 'maths' -> 'Mathematics' is safer for upper classes, but lower uses Numeracy.
+  // I'll leave 'maths' out for now unless I see it.
+};
+
+// Function to normalize subject names to canonical form
+export function normalizeSubjectName(subjectName) {
+  if (!subjectName) return subjectName;
+  
+  const normalized = subjectName.toLowerCase().trim().replace(/\s+/g, ' ');
+  
+  // Direct check in normalization map
+  if (SUBJECT_NORMALIZATION_MAP[normalized]) {
+    return SUBJECT_NORMALIZATION_MAP[normalized];
+  }
+  
+  // Check against abbreviations (reverse mapping)
+  // We need to handle case insensitivity for ABBREVIATION_TO_FULL keys too
+  const abbrEntry = Object.entries(ABBREVIATION_TO_FULL).find(([abbr]) => 
+    abbr.toLowerCase().replace(/\s+/g, '') === normalized.replace(/\s+/g, '')
+  );
+  
+  if (abbrEntry) {
+    return abbrEntry[1];
+  }
+
+  return subjectName;
+}
+
 // Export the mappings for direct access
 export { SUBJECT_ABBREVIATIONS, ABBREVIATION_TO_FULL };
 

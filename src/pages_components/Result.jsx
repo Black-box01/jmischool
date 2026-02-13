@@ -3,7 +3,7 @@ import { useRouter } from "next/router";
 import { supabase } from "../supabaseClient.js";
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
-import { abbreviateSubject, getStandardRemarks } from '../utils/subjectUtils';
+import { abbreviateSubject, getStandardRemarks, normalizeSubjectName, schoolSubjects } from '../utils/subjectUtils';
 import Button from "react-bootstrap/Button";
 import Form from "react-bootstrap/Form";
 import Modal from "react-bootstrap/Modal";
@@ -39,209 +39,7 @@ import { sendEmailNotification } from '../api/emailNotificationService';
 // }; // Unused
 
 // Predefined subjects for each class category
-const schoolSubjects = {
-  "creche": [
-    "Literacy",
-    "Numeracy",
-    "General Subjects",
-    "Pre-writing",
-    "Christian Religious Knowledge",
-    "Diction"
-  ],
-  "pre-nursery1": [
-    "Literacy",
-    "Numeracy",
-    "General Subjects",
-    "Pre-writing",
-    "Christian Religious Knowledge",
-    "Diction"
-  ],
-  "pre-nursery2": [
-    "Literacy",
-    "Numeracy",
-    "General Subjects",
-    "Pre-writing",
-    "Christian Religious Knowledge",
-    "Diction"
-  ],
-  "nursery": [
-    "Literacy",
-    "Numeracy",
-    "General Subjects",
-    "Pre-writing",
-    "Christian Religious Knowledge",
-    "Arts and Craft",
-    "Diction"
-  ],
-  "year1": [
-    "Basic Science",
-    "Physical and Health Education",
-    "Information & Computer Technology",
-    "Pre-Vocational",
-    "Numeracy",
-    "P. S. H. E",
-    "Critical Thinking",
-    "Literacy",
-    "Diction",
-    "Cultural and creative arts",
-    "Geography",
-    "Christian Religious Knowledge",
-    "Music",
-    "Handwriting"
-  ],
-  "year2": [
-    "Basic Science",
-    "Physical and Health Education",
-    "Information & Computer Technology",
-    "Pre-Vocational",
-    "Numeracy",
-    "P. S. H. E",
-    "Critical Thinking",
-    "Literacy",
-    "Diction",
-    "Cultural and creative arts",
-    "Geography",
-    "Christian Religious Knowledge",
-    "Music",
-    "Handwriting"
-  ],
-  "year3": [
-    "Basic Science",
-    "Physical and Health Education",
-    "Information & Computer Technology",
-    "Pre-Vocational",
-    "Numeracy",
-    "P. S. H. E",
-    "Critical Thinking",
-    "Literacy",
-    "Diction",
-    "Cultural and creative arts",
-    "Geography",
-    "Christian Religious Knowledge",
-    "Music",
-    "Handwriting"
-  ],
-  "year4": [
-    "Basic Science",
-    "Physical and Health Education",
-    "Information & Computer Technology",
-    "Pre-Vocational",
-    "Numeracy",
-    "P. S. H. E",
-    "Critical Thinking",
-    "Literacy",
-    "Diction",
-    "Cultural and creative arts",
-    "Geography",
-    "Christian Religious Knowledge",
-    "Music",
-    "Handwriting"
-  ],
-  "year5": [
-    "Basic Science",
-    "Physical and Health Education",
-    "Information & Computer Technology",
-    "Pre-Vocational",
-    "Numeracy",
-    "P. S. H. E",
-    "Critical Thinking",
-    "Literacy",
-    "Diction",
-    "Cultural and creative arts",
-    "Geography",
-    "Christian Religious Knowledge",
-    "Music",
-    "Handwriting"
-  ],
-  "year6": [
-    "Basic Science",
-    "Physical and Health Education",
-    "Information & Computer Technology",
-    "Pre-Vocational",
-    "Numeracy",
-    "P. S. H. E",
-    "Critical Thinking",
-    "Literacy",
-    "Diction",
-    "Cultural and creative arts",
-    "Geography",
-    "Christian Religious Knowledge",
-    "Music",
-    "Handwriting"
-  ],
-  "year7": [
-    "Basic Science",
-    "Physical and Health Education",
-    "Information & Computer Technology",
-    "Home Economics",
-    "Numeracy",
-    "Mathematics",
-    "English",
-    "Basic Technology",
-    "History",
-    "Literacy",
-    "Diction",
-    "Cultural and creative arts",
-    "Biology",
-    "Business Studies",
-    "Christian Religious Knowledge",
-    "Music",
-    "Civic Education",
-    "Social Studies",
-    "Agriculture Studies",
-    "Physics",
-    "Chemistry",
-    "Handwriting"
-  ],
-  "year8": [
-    "Basic Science",
-    "Physical and Health Education",
-    "Information & Computer Technology",
-    "Home Economics",
-    "Numeracy",
-    "Mathematics",
-    "English",
-    "Basic Technology",
-    "History",
-    "Literacy",
-    "Diction",
-    "Cultural and creative arts",
-    "Biology",
-    "Business Studies",
-    "Christian Religious Knowledge",
-    "Music",
-    "Civic Education",
-    "Social Studies",
-    "Agriculture Studies",
-    "Physics",
-    "Chemistry",
-    "Handwriting"
-  ],
-  "year9": [
-    "Basic Science",
-    "Physical and Health Education",
-    "Information & Computer Technology",
-    "Home Economics",
-    "Numeracy",
-    "Mathematics",
-    "English",
-    "Basic Technology",
-    "History",
-    "Literacy",
-    "Diction",
-    "Cultural and creative arts",
-    "Biology",
-    "Business Studies",
-    "Christian Religious Knowledge",
-    "Music",
-    "Civic Education",
-    "Social Studies",
-    "Agriculture Studies",
-    "Physics",
-    "Chemistry",
-    "Handwriting"
-  ]
-};
+// schoolSubjects are imported from subjectUtils.js
 
 // Function to determine class level group - now using primary grading for all levels including early years
 const getClassLevelGroup = (classKey) => {
@@ -543,12 +341,38 @@ export default function Result() {
 
             const termKey = 
               termFilter === "1st term"
-                ? "term1Subjects"
+                ? (purpose === "midterm" ? "term1midtermsubjects" : "term1Subjects")
                 : termFilter === "2nd term"
-                  ? "term2Subjects"
-                  : "term3Subjects";
+                  ? (purpose === "midterm" ? "term2midtermsubjects" : "term2Subjects")
+                  : (purpose === "midterm" ? "term3midtermsubjects" : "term3Subjects");
 
-            const termSpecificSubjects = result[termKey] || [];
+            const rawTermSubjects = result[termKey] || [];
+            
+            // Normalize and deduplicate subjects
+            const normalizedSubjectsMap = new Map();
+            
+            rawTermSubjects.forEach(subject => {
+              const normalizedName = normalizeSubjectName(subject.subjectName);
+              const existing = normalizedSubjectsMap.get(normalizedName);
+              
+              const hasScore = (s) => (
+                (s.test && s.test !== "") || 
+                (s.project && s.project !== "") || 
+                (s.examination && s.examination !== "") ||
+                (s.midtermScore && s.midtermScore !== "")
+              );
+              
+              if (!existing) {
+                normalizedSubjectsMap.set(normalizedName, { ...subject, subjectName: normalizedName });
+              } else {
+                // If current has score and existing doesn't, overwrite
+                if (hasScore(subject) && !hasScore(existing)) {
+                   normalizedSubjectsMap.set(normalizedName, { ...subject, subjectName: normalizedName });
+                }
+              }
+            });
+            
+            const termSpecificSubjects = Array.from(normalizedSubjectsMap.values());
 
             // Merge default subjects with result subjects (ensuring no duplicates)
             // We want default subjects first, then any extra subjects from the result
@@ -673,7 +497,33 @@ export default function Result() {
                   ? (purpose === "midterm" ? "term2midtermsubjects" : "term2Subjects")
                   : (purpose === "midterm" ? "term3midtermsubjects" : "term3Subjects");
 
-            const termSpecificSubjects = result[termKey] || [];
+            const rawTermSubjects = result[termKey] || [];
+            
+            // Normalize and deduplicate subjects
+            const normalizedSubjectsMap = new Map();
+            
+            rawTermSubjects.forEach(subject => {
+              const normalizedName = normalizeSubjectName(subject.subjectName);
+              const existing = normalizedSubjectsMap.get(normalizedName);
+              
+              const hasScore = (s) => (
+                (s.test && s.test !== "") || 
+                (s.project && s.project !== "") || 
+                (s.examination && s.examination !== "") ||
+                (s.midtermScore && s.midtermScore !== "")
+              );
+              
+              if (!existing) {
+                normalizedSubjectsMap.set(normalizedName, { ...subject, subjectName: normalizedName });
+              } else {
+                // If current has score and existing doesn't, overwrite
+                if (hasScore(subject) && !hasScore(existing)) {
+                   normalizedSubjectsMap.set(normalizedName, { ...subject, subjectName: normalizedName });
+                }
+              }
+            });
+            
+            const termSpecificSubjects = Array.from(normalizedSubjectsMap.values());
 
             // Merge default subjects with result subjects (ensuring no duplicates)
             // We want default subjects first, then any extra subjects from the result
@@ -1532,13 +1382,11 @@ Number of Subjects: ${termSubjects.length}`;
             ))}
           </datalist>
 
-          <input
+          <select
             id="classAutocomplete"
             className="home-select home-input"
             value={studentClassFilter}
             onChange={(e) => handleClassChange(e.target.value)}
-            list="classOptionsList"
-            placeholder="Insert Students Class"
             style={{
               padding: 10,
               borderRadius: 5,
@@ -1546,23 +1394,21 @@ Number of Subjects: ${termSubjects.length}`;
               width: "60%",
               marginTop: "20px",
             }}
-          />
-          <datalist id="classOptionsList">
+          >
+            <option value="">Select Student Class</option>
             {classOptions.map((classOption, index) => (
               <option key={index} value={classOption}>
                 {classOption}
               </option>
             ))}
-          </datalist>
+          </select>
 
           {/* Custom Term Selector */}
-          <input
+          <select
             id="termAutocomplete"
             className="home-select home-input"
             value={termFilter}
             onChange={(e) => setTermFilter(e.target.value)}
-            list="termOptionsList"
-            placeholder="Select Term"
             style={{
               padding: 10,
               borderRadius: 5,
@@ -1570,14 +1416,14 @@ Number of Subjects: ${termSubjects.length}`;
               width: "60%",
               marginTop: "20px",
             }}
-          />
-          <datalist id="termOptionsList">
+          >
+            <option value="">Select Term</option>
             {termOptions.map((term, index) => (
               <option key={index} value={term}>
                 {term}
               </option>
             ))}
-          </datalist>
+          </select>
 
           {/* Purpose Selector */}
           <select
@@ -1630,7 +1476,7 @@ Number of Subjects: ${termSubjects.length}`;
                         type="number"
                         className="form-control"
                         placeholder="Score (30)"
-                        value={scores[subject]?.midtermScore}
+                        value={scores[subject]?.midtermScore ?? ""}
                         onChange={(e) =>
                           handleInputChange(subject, "midtermScore", e.target.value)
                         }
@@ -1708,7 +1554,7 @@ Number of Subjects: ${termSubjects.length}`;
                         type="number"
                         className="form-control"
                         placeholder="Test (30)"
-                        value={scores[subject]?.test}
+                        value={scores[subject]?.test ?? ""}
                         onChange={(e) =>
                           handleInputChange(subject, "test", e.target.value)
                         }
@@ -1719,7 +1565,7 @@ Number of Subjects: ${termSubjects.length}`;
                         type="number"
                         className="form-control"
                         placeholder="Project (10)"
-                        value={scores[subject]?.project}
+                        value={scores[subject]?.project ?? ""}
                         onChange={(e) =>
                           handleInputChange(subject, "project", e.target.value)
                         }
@@ -1730,7 +1576,7 @@ Number of Subjects: ${termSubjects.length}`;
                         type="number"
                         className="form-control"
                         placeholder="Examination (60)"
-                        value={scores[subject]?.examination}
+                        value={scores[subject]?.examination ?? ""}
                         onChange={(e) =>
                           handleInputChange(subject, "examination", e.target.value)
                         }
@@ -1952,7 +1798,7 @@ Number of Subjects: ${termSubjects.length}`;
           id="daysPresent"
           type="number"
           className="form-control shadow elegant-input"
-          value={scores?.daysPresent?.value}
+          value={scores?.daysPresent?.value ?? ""}
           placeholder="Enter number of days present"
           onChange={(e) => handleInputChange("daysPresent", "value", e.target.value)}
           style={{
@@ -1971,7 +1817,7 @@ Number of Subjects: ${termSubjects.length}`;
           id="daysAbsent"
           type="number"
           className="form-control shadow elegant-input"
-          value={scores?.daysAbsent?.value}
+          value={scores?.daysAbsent?.value ?? ""}
           placeholder="Enter number of days absent"
           onChange={(e) => handleInputChange("daysAbsent", "value", e.target.value)}
           style={{
@@ -2028,7 +1874,7 @@ Number of Subjects: ${termSubjects.length}`;
             id={option}
             type="number"
             className="form-control shadow elegant-input"
-            value={scores?.[option]?.value}
+            value={scores?.[option]?.value ?? ""}
             placeholder={`Rate ${option} from 1 to 5`}
             onChange={(e) => handleInputChange(option, "value", e.target.value)}
             style={{
@@ -2073,7 +1919,7 @@ Number of Subjects: ${termSubjects.length}`;
             id={option}
             type="number"
             className="form-control shadow elegant-input"
-            value={scores?.[option]?.value}
+            value={scores?.[option]?.value ?? ""}
             placeholder={`Rate ${option} from 1 to 5`}
             onChange={(e) => handleInputChange(option, "value", e.target.value)}
             style={{
@@ -2111,7 +1957,7 @@ Number of Subjects: ${termSubjects.length}`;
             id="debitAmount"
             type="number"
             className="form-control shadow elegant-input"
-            value={scores?.debitAmount?.value}
+            value={scores?.debitAmount?.value ?? ""}
             placeholder="Enter debit amount"
             onChange={(e) => handleInputChange("debitAmount", "value", e.target.value)}
             style={{
