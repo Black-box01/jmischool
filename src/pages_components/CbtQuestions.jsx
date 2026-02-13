@@ -7,6 +7,7 @@ import Button from 'react-bootstrap/Button';
 import Form from 'react-bootstrap/Form';
 import Modal from 'react-bootstrap/Modal';
 import { sendEmailNotification } from '../api/emailNotificationService';
+import { schoolSubjects } from '../utils/subjectUtils';
 // import * as mammoth from 'mammoth';
 // Mammoth removed for browser compatibility
 // Reference to the template file in the public directory
@@ -14,6 +15,10 @@ const cbtTemplate = '/CBT_Question.docx';
 // import emailjs from '@emailjs/browser'; // Unused
 // import { sendEmailNotification as sendEmailNotificationClient, getAdminEmail } from '../api/emailClient';
 // EMAIL FUNCTIONALITY COMMENTED OUT FOR VERCEL DEPLOYMENT
+
+const allSubjects = Array.from(new Set(
+  Object.values(schoolSubjects).flat()
+)).sort();
 
 // testing
 
@@ -770,7 +775,13 @@ Number of Questions: ${questionsData.length}`;
                 onChange={(e) => setNewSubject(e.target.value)}
                 className="form-control elegant-input shadow-input"
                 style={{fontSize: '15px'}}
+                list="subjectOptions"
               />
+              <datalist id="subjectOptions">
+                {allSubjects.map((subject, index) => (
+                  <option key={index} value={subject} />
+                ))}
+              </datalist>
             </Form.Group>
             <Form.Group controlId="formClass">
               <Form.Label  className="form-label elegant-label" style={{fontSize: '17px', color: 'rgba(11, 131, 244, 0.84)', marginTop: '13px'}}>Class:</Form.Label>
