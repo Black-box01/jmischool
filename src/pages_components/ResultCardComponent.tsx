@@ -851,7 +851,7 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
         </section>
 
         {/* Affective Traits, Psychomotor Skills, and Key Information */}
-        {!isMidterm && (
+        {/* {!isMidterm && ( */}
           <>
             <section className="traits-skills-section">
               <div className="row">
@@ -946,8 +946,8 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
             </section>
             <section className='footer'>
               <div>
-                <p><strong>Teacher's comment: </strong>{overallScore?.overallRemark}</p>
-                <p><strong>Principal's comment: </strong>{overallScore?.overallPrincipalRemark}</p>
+                <p><strong>Form Teacher's comment: </strong>{overallScore?.overallRemark}</p>
+                <p><strong>Head of School comment: </strong>{overallScore?.overallPrincipalRemark}</p>
               </div>
               <div>
                 
@@ -964,7 +964,7 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
               </div>
             </section>
           </>
-        )}
+       {/* )} */}
         
 
       </div>
