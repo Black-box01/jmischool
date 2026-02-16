@@ -20,7 +20,7 @@ const SUBJECT_ABBREVIATIONS = {
   'Commerce': 'Commerce',
   'Economics': 'Economics',
   'Geography': 'Geography',
-  'History': 'History',
+  'History': 'H I S',
   'Accounting': 'Accounting',
   'Further Mathematics': 'Further Math',
   'Chemistry': 'Chemistry',
@@ -129,6 +129,17 @@ const SUBJECT_NORMALIZATION_MAP = {
   'p v s': 'Pre-Vocational',
   'pvs': 'Pre-Vocational',
   'pre vocational': 'Pre-Vocational',
+  
+  // P. S. H. E variations
+  'p. s. h. e': 'P. S. H. E',
+  'p s h e': 'P. S. H. E',
+  'pshe': 'P. S. H. E',
+  'p.s.h.e': 'P. S. H. E',
+  
+  // History variations
+  'h i s': 'History',
+  'his': 'History',
+  'h.i.s': 'History',
   
   // Others
   'maths': 'Numeracy', // Assuming for lower classes or verify? Wait, year 7+ uses Mathematics. Lower uses Numeracy.

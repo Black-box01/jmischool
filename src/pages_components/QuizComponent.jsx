@@ -297,9 +297,10 @@ const QuizComponent = () => {
       let termSubjects = existingResultData ? existingResultData[termKey] || [] : [];
       let midtermSubjects = (isMidterm && existingResultData) ? existingResultData[midtermKey] || [] : [];
       
+      const normalizeSubjectKey = (name) => name.toLowerCase().replace(/[\s.]/g, '');
       // Calculate score for the subject
       
-      const subjectIndex = termSubjects.findIndex((item) => item.subjectName.toLowerCase() === subject.toLowerCase());
+      const subjectIndex = termSubjects.findIndex((item) => normalizeSubjectKey(item.subjectName) === normalizeSubjectKey(subject));
 
       if (subjectIndex !== -1) {
         // Update existing subject entry in termSubjects
@@ -326,7 +327,7 @@ const QuizComponent = () => {
         // Add new subject entry to termSubjects
         const normalizedClassKey = newClass.toLowerCase().replace(/\s+/g, '');
         const availableSubjects = schoolSubjects[normalizedClassKey] || [];
-        const canonicalSubject = availableSubjects.find(s => s.toLowerCase() === subject.toLowerCase()) || subject;
+        const canonicalSubject = availableSubjects.find(s => normalizeSubjectKey(s) === normalizeSubjectKey(subject)) || subject;
 
         termSubjects.push({
           subjectName: canonicalSubject,
@@ -343,9 +344,9 @@ const QuizComponent = () => {
       if (isMidterm) {
         const normalizedClassKey = newClass.toLowerCase().replace(/\s+/g, '');
         const availableSubjects = schoolSubjects[normalizedClassKey] || [];
-        const canonicalSubject = availableSubjects.find(s => s.toLowerCase() === subject.toLowerCase()) || subject;
+        const canonicalSubject = availableSubjects.find(s => normalizeSubjectKey(s) === normalizeSubjectKey(subject)) || subject;
 
-        const midtermIndex = midtermSubjects.findIndex((item) => item.subjectName.toLowerCase() === subject.toLowerCase());
+        const midtermIndex = midtermSubjects.findIndex((item) => normalizeSubjectKey(item.subjectName) === normalizeSubjectKey(subject));
         
         const midtermEntry = {
           subjectName: canonicalSubject,
@@ -400,21 +401,23 @@ const QuizComponent = () => {
         studentClass: formattedClass,
         [termKey]: schoolSubjects[newClass.toLowerCase().replace(/\s+/g, '')].map((subj) => ({
               subjectName: subj,
-              test: subj.toLowerCase() === subject.toLowerCase() && scoreField === 'ca1' ? score.toString() : "",
+              test: normalizeSubjectKey(subj) === normalizeSubjectKey(subject) && scoreField === 'ca1' ? score.toString() : "",
               grade: "", 
-              total: subj.toLowerCase() === subject.toLowerCase() && scoreField === 'ca1' ? score : (subj.toLowerCase() === subject.toLowerCase() && scoreField === 'exam' ? score : 0),
+              total: normalizeSubjectKey(subj) === normalizeSubjectKey(subject) && scoreField === 'ca1'
+                ? score
+                : (normalizeSubjectKey(subj) === normalizeSubjectKey(subject) && scoreField === 'exam' ? score : 0),
               remark: "", 
               project: "", 
-              examination: subj.toLowerCase() === subject.toLowerCase() && scoreField === 'exam' ? score.toString() : "",
+              examination: normalizeSubjectKey(subj) === normalizeSubjectKey(subject) && scoreField === 'exam' ? score.toString() : "",
           })),
       };
 
       if (isMidterm) {
          createResultData[midtermKey] = schoolSubjects[newClass.toLowerCase().replace(/\s+/g, '')].map((subj) => ({
               subjectName: subj,
-              test: subj.toLowerCase() === subject.toLowerCase() ? score.toString() : "",
-              grade: subj.toLowerCase() === subject.toLowerCase() ? calculateMidtermGrade(score) : "",
-              total: subj.toLowerCase() === subject.toLowerCase() ? score : 0,
+              test: normalizeSubjectKey(subj) === normalizeSubjectKey(subject) ? score.toString() : "",
+              grade: normalizeSubjectKey(subj) === normalizeSubjectKey(subject) ? calculateMidtermGrade(score) : "",
+              total: normalizeSubjectKey(subj) === normalizeSubjectKey(subject) ? score : 0,
               remark: ""
           }));
           
