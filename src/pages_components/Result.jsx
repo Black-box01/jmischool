@@ -494,9 +494,12 @@ export default function Result() {
                 "handlingTools", "drawingPainting", "musicalSkills"].forEach((key) => {
                   newScores[key] = { value: overallResult[key] || "" };
               });
+
+              newScores.overallTotalFromDb = overallResult.overallTotal;
+              newScores.overallGradeFromDb = overallResult.overallGrade;
+              newScores.overallRemarkFromDb = overallResult.overallRemark;
+              newScores.overallPrincipalRemarkFromDb = overallResult.overallPrincipalRemark;
               
-              // Add overall remark fields
-              // Determine if the overall remark is custom or auto
               const currentSubjects = termSpecificSubjects.map((sub) => sub.subjectName);
               const overallGrade = determineGrade(
                 currentSubjects.reduce((sum, subjectName) => {
@@ -511,10 +514,8 @@ export default function Result() {
                 getClassLevelGroup(studentClassFilter.toLowerCase())
               );
               
-              // Get the predefined overall remark for this grade
               const predefinedOverallRemark = overallGrade && gradeRemarks[overallGrade] ? gradeRemarks[overallGrade][2] : "";
               
-              // Check if the stored overall remark matches the predefined one
               const isCustomOverallRemark = overallResult.overallRemark && overallResult.overallRemark !== predefinedOverallRemark;
               
               newScores.useCustomOverallRemark = isCustomOverallRemark;
@@ -659,9 +660,12 @@ export default function Result() {
                 "handlingTools", "drawingPainting", "musicalSkills"].forEach((key) => {
                   newScores[key] = { value: overallResult[key] || "" };
               });
+
+              newScores.overallTotalFromDb = overallResult.overallTotal;
+              newScores.overallGradeFromDb = overallResult.overallGrade;
+              newScores.overallRemarkFromDb = overallResult.overallRemark;
+              newScores.overallPrincipalRemarkFromDb = overallResult.overallPrincipalRemark;
               
-              // Add overall remark fields
-              // Determine if the overall remark is custom or auto
               const currentSubjects = termSpecificSubjects.map((sub) => sub.subjectName);
               const overallGrade = determineGrade(
                 currentSubjects.reduce((sum, subjectName) => {
@@ -676,10 +680,8 @@ export default function Result() {
                 getClassLevelGroup(studentClassFilter.toLowerCase())
               );
               
-              // Get the predefined overall remark for this grade
               const predefinedOverallRemark = overallGrade && gradeRemarks[overallGrade] ? gradeRemarks[overallGrade][2] : "";
               
-              // Check if the stored overall remark matches the predefined one
               const isCustomOverallRemark = overallResult.overallRemark && overallResult.overallRemark !== predefinedOverallRemark;
               
               newScores.useCustomOverallRemark = isCustomOverallRemark;
@@ -1722,8 +1724,8 @@ Number of Subjects: ${termSubjects.length}`;
           </tbody>
         </table>
         <div className="overall-summary mt-5">
-  <h3>Overall Total: {calculateOverallTotal(studentClassFilter)}</h3>
-  <h3>Overall Grade: {calculateOverallGrade(studentClassFilter)}</h3>
+  <h3>Overall Total: {scores?.overallTotalFromDb || calculateOverallTotal(studentClassFilter)}</h3>
+  <h3>Overall Grade: {scores?.overallGradeFromDb || calculateOverallGrade(studentClassFilter)}</h3>
   <div className="d-flex flex-column gap-2">
     <h3>Teacher's Remark:</h3>
     {/* Radio buttons to choose between auto-generated and custom overall remark */}
@@ -1758,7 +1760,7 @@ Number of Subjects: ${termSubjects.length}`;
     
     {/* Show auto-generated overall remark when auto is selected */}
     {!scores?.useCustomOverallRemark && (
-      <h4>Auto Teacher's Remark: {overallRemark(studentClassFilter)}</h4>
+      <h4>Auto Teacher's Remark: {scores?.overallRemarkFromDb || overallRemark(studentClassFilter)}</h4>
     )}
     
     {/* Show custom overall remark input when custom is selected */}
@@ -1810,7 +1812,7 @@ Number of Subjects: ${termSubjects.length}`;
     
     {/* Show auto-generated principal remark when auto is selected */}
     {!scores?.useCustomPrincipalRemark && (
-      <h4>Auto Principal's Remark: {overallPrincipalRemark(studentClassFilter)}</h4>
+      <h4>Auto Principal's Remark: {scores?.overallPrincipalRemarkFromDb || overallPrincipalRemark(studentClassFilter)}</h4>
     )}
     
     {/* Show custom principal remark input when custom is selected */}
