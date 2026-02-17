@@ -190,7 +190,8 @@ export const schoolSubjects = {
     "General Subjects",
     "Pre-writing",
     "Christian Religious Knowledge",
-    "Diction"
+    "Arts and Craft",
+    "Diction",
   ],
   "pre-nursery2": [
     "Literacy",
@@ -198,6 +199,7 @@ export const schoolSubjects = {
     "General Subjects",
     "Pre-writing",
     "Christian Religious Knowledge",
+    "Arts and Craft",
     "Diction"
   ],
   nursery: [

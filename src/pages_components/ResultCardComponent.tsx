@@ -9,7 +9,7 @@ import approved from '../assets/approved.png';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { useRouter } from 'next/router';
-import { abbreviateSubject } from '../utils/subjectUtils';
+import { normalizeSubjectName } from '../utils/subjectUtils';
 
 interface Settings {
   id: number;
@@ -176,35 +176,77 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
   const isMidterm = resultType === 'midterm' || selectedTerm?.toLowerCase().includes("midterm") || selectedTerm?.toLowerCase().includes("mid-term");
 
   const getOverallScore = () => {
-    const term = selectedTerm?.toLowerCase();
+    const term = selectedTerm?.toLowerCase() || "";
+    const isFirstTerm = term.includes("1st term");
+    const isSecondTerm = term.includes("2nd term");
+    const isThirdTerm = term.includes("3rd term");
+
+    const midtermOverall = isFirstTerm
+      ? studentData?.overall1midterm
+      : isSecondTerm
+        ? studentData?.overall2midterm
+        : isThirdTerm
+          ? studentData?.overall3midterm
+          : undefined;
+
+    const fulltermOverall = isFirstTerm
+      ? studentData?.overall1st
+      : isSecondTerm
+        ? studentData?.overall2nd
+        : isThirdTerm
+          ? studentData?.overall3rd
+          : undefined;
+
+    const hasMidterm = !!midtermOverall && typeof midtermOverall.overallTotal !== "undefined";
+    const hasFullterm = !!fulltermOverall && typeof fulltermOverall.overallTotal !== "undefined";
 
     if (isMidterm) {
-      if (term?.includes("1st term")) return studentData?.overall1midterm;
-      if (term?.includes("2nd term")) return studentData?.overall2midterm;
-      if (term?.includes("3rd term")) return studentData?.overall3midterm;
+      if (hasMidterm) return midtermOverall;
+      if (hasFullterm) return fulltermOverall;
+      return null;
     }
 
-    if (term?.includes("1st term")) return studentData?.overall1st;
-    if (term?.includes("2nd term")) return studentData?.overall2nd;
-    if (term?.includes("3rd term")) return studentData?.overall3rd;
-    return null; // Default if no valid term is found
+    if (hasFullterm) return fulltermOverall;
+    if (hasMidterm) return midtermOverall;
+    return null;
   };
 
   const overallScore = getOverallScore(); // Get the relevant overall score
 
   const resultScore = (): SubjectResult[] | null => {
-    const term = selectedTerm?.toLowerCase();
+    const term = selectedTerm?.toLowerCase() || "";
+    const isFirstTerm = term.includes("1st term");
+    const isSecondTerm = term.includes("2nd term");
+    const isThirdTerm = term.includes("3rd term");
+
+    const midtermSubjects = isFirstTerm
+      ? studentData?.term1midtermsubjects ?? null
+      : isSecondTerm
+        ? studentData?.term2midtermsubjects ?? null
+        : isThirdTerm
+          ? studentData?.term3midtermsubjects ?? null
+          : null;
+
+    const fulltermSubjects = isFirstTerm
+      ? studentData?.term1Subjects ?? null
+      : isSecondTerm
+        ? studentData?.term2Subjects ?? null
+        : isThirdTerm
+          ? studentData?.term3Subjects ?? null
+          : null;
+
+    const hasMidterm = !!midtermSubjects && midtermSubjects.length > 0;
+    const hasFullterm = !!fulltermSubjects && fulltermSubjects.length > 0;
 
     if (isMidterm) {
-      if (term?.includes("1st term")) return studentData?.term1midtermsubjects ?? null;
-      if (term?.includes("2nd term")) return studentData?.term2midtermsubjects ?? null;
-      if (term?.includes("3rd term")) return studentData?.term3midtermsubjects ?? null;
+      if (hasMidterm) return midtermSubjects;
+      if (hasFullterm) return fulltermSubjects;
+      return null;
     }
 
-    if (term?.includes("1st term")) return studentData?.term1Subjects ?? null;
-    if (term?.includes("2nd term")) return studentData?.term2Subjects ?? null;
-    if (term?.includes("3rd term")) return studentData?.term3Subjects ?? null;
-    return null; // Default if no valid term is found
+    if (hasFullterm) return fulltermSubjects;
+    if (hasMidterm) return midtermSubjects;
+    return null;
   };
 
   const termResult = resultScore()?.filter(
@@ -230,9 +272,25 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
     }
   );
 
-  const midtermTotal = isMidterm && termResult ? termResult.reduce((sum, result) => {
-    return sum + Number(result.test || 0);
-  }, 0) : 0;
+  const normalizedTermResult: SubjectResult[] = termResult
+    ? (() => {
+        const subjectMap = new Map<string, SubjectResult>();
+        termResult.forEach((result) => {
+          const canonicalName = normalizeSubjectName(result.subjectName) || result.subjectName;
+          if (!subjectMap.has(canonicalName)) {
+            subjectMap.set(canonicalName, { ...result, subjectName: canonicalName });
+          }
+        });
+        return Array.from(subjectMap.values());
+      })()
+    : [];
+
+  const midtermTotal = isMidterm
+    && normalizedTermResult.length > 0
+    ? normalizedTermResult.reduce((sum, result) => {
+        return sum + Number(result.test || 0);
+      }, 0)
+    : 0;
 
 
   const uploadResult = studentData?.uploadResult;
@@ -746,9 +804,9 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
                   <strong>Days Absent: </strong>{overallScore?.daysAbsent}
                 </td>
                 <td style={{ color: 'green', fontWeight: 700 }}>
-                  <strong style={{ color: 'green', fontWeight: 700 }}>Total Score:</strong> {isMidterm ? midtermTotal : overallScore?.overallTotal},
-                  <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Average: </strong>{termResult && termResult.length > 0 ? ((isMidterm ? midtermTotal : overallScore?.overallTotal) / termResult.length).toFixed(2) : '0.00'},
-                  <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Grade: </strong>{isMidterm ? getMidtermGrade(midtermTotal / (termResult?.length || 1)) : overallScore?.overallGrade}
+                  <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Total Score:</strong> {isMidterm ? midtermTotal : overallScore?.overallTotal},
+                  <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Average: </strong>{normalizedTermResult && normalizedTermResult.length > 0 ? ((isMidterm ? midtermTotal : overallScore?.overallTotal) / normalizedTermResult.length).toFixed(2) : '0.00'},
+                  <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Grade: </strong>{isMidterm ? getMidtermGrade(midtermTotal / (normalizedTermResult.length || 1)) : overallScore?.overallGrade}
                 </td>
               </tr>
             </tbody>
@@ -803,10 +861,10 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
               </tr>
             </thead>
             <tbody>
-              {termResult && termResult.length > 0 ? (
-                termResult.map((result) => (
+              {normalizedTermResult && normalizedTermResult.length > 0 ? (
+                normalizedTermResult.map((result) => (
                   <tr key={result.subjectName}>
-                    <td>{abbreviateSubject(result.subjectName)}</td>
+                    <td>{result.subjectName}</td>
                     {isMidterm ? (
                       <>
                         <td className={getColorForScore(Number(result.test || 0))}>

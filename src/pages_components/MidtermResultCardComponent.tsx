@@ -136,19 +136,21 @@ const MidtermResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; 
     };
 
   const getOverallScore = () => {
-    if (selectedTerm === "1st term") return studentData?.overall1midterm;
-    if (selectedTerm === "2nd term") return studentData?.overall2midterm;
-    if (selectedTerm === "3rd term") return studentData?.overall3midterm;
-    return null; // Default if no valid term is found
+    const term = selectedTerm?.toLowerCase() || "";
+    if (term.includes("1st term")) return studentData?.overall1midterm;
+    if (term.includes("2nd term")) return studentData?.overall2midterm;
+    if (term.includes("3rd term")) return studentData?.overall3midterm;
+    return null;
   };
 
   const overallScore = getOverallScore(); // Get the relevant overall score
 
   const resultScore = (): SubjectResult[] | null => {
-    if (selectedTerm === "1st term") return studentData?.term1midtermsubjects ?? null;
-    if (selectedTerm === "2nd term") return studentData?.term2midtermsubjects ?? null;
-    if (selectedTerm === "3rd term") return studentData?.term3midtermsubjects ?? null;
-    return null; // Default if no valid term is found
+    const term = selectedTerm?.toLowerCase() || "";
+    if (term.includes("1st term")) return studentData?.term1midtermsubjects ?? null;
+    if (term.includes("2nd term")) return studentData?.term2midtermsubjects ?? null;
+    if (term.includes("3rd term")) return studentData?.term3midtermsubjects ?? null;
+    return null;
   };
 
   const termResult = resultScore()?.filter(

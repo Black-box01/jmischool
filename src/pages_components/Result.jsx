@@ -217,6 +217,17 @@ export default function Result() {
     console.log("Term subjects updated:", termSubjects);
   }, [termSubjects]);
 
+  const getStudentInfo = (name) => {
+    if (!name || !studentIdMap) return null;
+    const direct = studentIdMap[name];
+    if (direct) return direct;
+    const trimmed = name.trim().toLowerCase();
+    const matchedKey = Object.keys(studentIdMap).find(
+      (key) => key.trim().toLowerCase() === trimmed
+    );
+    return matchedKey ? studentIdMap[matchedKey] : null;
+  };
+
   const classOptions = [
     ...Array.from({ length: 1 }, (_, i) => `Creche`),
     ...Array.from({ length: 2 }, (_, i) => `PreNursery${i + 1}`),
@@ -295,14 +306,28 @@ export default function Result() {
       }
       
       if (selectedStudent && studentClassFilter && termFilter) {
-        const studentInfo = studentIdMap[selectedStudent];
+        const studentInfo = getStudentInfo(selectedStudent);
         if (!studentInfo) {
           return;
         }
 
         const studentId = studentInfo.id;
-        // Use the class from studentIdMap for consistency with database
-        const studentClass = studentInfo.class || studentClassFilter;
+        const studentClassFromDb = studentInfo.class;
+
+        const normalizeClassLabel = (value) =>
+          (value || "").toLowerCase().replace(/[^a-z0-9]/g, '');
+
+        const selectedClassNormalized = normalizeClassLabel(studentClassFilter);
+        const dbClassNormalized = normalizeClassLabel(studentClassFromDb);
+
+        if (studentClassFilter && selectedClassNormalized && dbClassNormalized && selectedClassNormalized !== dbClassNormalized) {
+          toast.warn("Selected class does not match the student's class. Please choose the correct class.");
+          setFetchedResultId(null);
+          handleClassChange("");
+          return;
+        }
+
+        const studentClass = studentClassFromDb || studentClassFilter;
 
         // Normalize class name for subject lookup
         let classKey = studentClass.toLowerCase().replace(/\s+/g, '');
@@ -324,11 +349,14 @@ export default function Result() {
         const defaultSubjects = schoolSubjects[classKey] || [];
 
         try {
+          const normalizedClassNoSpace = studentClass.replace(/\s+/g, '');
+          const classCandidates = Array.from(new Set([studentClass, normalizedClassNoSpace]));
+
           const { data: existingResult, error } = await supabase
             .from("jmis_result")
             .select("*")
             .eq("studentId", studentId)
-            .eq("studentClass", studentClass); // Use the correct class name
+            .in("studentClass", classCandidates);
 
           if (error) {
             throw error;
@@ -339,14 +367,26 @@ export default function Result() {
             const result = existingResult[0];
             setFetchedResultId(result.id);
 
-            const termKey = 
-              termFilter === "1st term"
-                ? (purpose === "midterm" ? "term1midtermsubjects" : "term1Subjects")
-                : termFilter === "2nd term"
-                  ? (purpose === "midterm" ? "term2midtermsubjects" : "term2Subjects")
-                  : (purpose === "midterm" ? "term3midtermsubjects" : "term3Subjects");
+            const isFirstTerm = termFilter === "1st term";
+            const isSecondTerm = termFilter === "2nd term";
+            const midtermKey = isFirstTerm
+              ? "term1midtermsubjects"
+              : isSecondTerm
+                ? "term2midtermsubjects"
+                : "term3midtermsubjects";
+            const fulltermKey = isFirstTerm
+              ? "term1Subjects"
+              : isSecondTerm
+                ? "term2Subjects"
+                : "term3Subjects";
 
-            const rawTermSubjects = result[termKey] || [];
+            const primaryKey = purpose === "midterm" ? midtermKey : fulltermKey;
+            const fallbackKey = purpose === "midterm" ? fulltermKey : midtermKey;
+
+            let rawTermSubjects = result[primaryKey] || [];
+            if ((!rawTermSubjects || rawTermSubjects.length === 0) && result[fallbackKey]) {
+              rawTermSubjects = result[fallbackKey] || [];
+            }
             
             // Normalize and deduplicate subjects
             const normalizedSubjectsMap = new Map();
@@ -426,14 +466,26 @@ export default function Result() {
             }, {});
 
             // Fix: Ensure additional evaluation data is also populated
-            const overallKey =
+            const midtermOverallKey =
               termFilter === "1st term"
-                ? (purpose === "midterm" ? "overall1midterm" : "overall1st")
+                ? "overall1midterm"
                 : termFilter === "2nd term"
-                  ? (purpose === "midterm" ? "overall2midterm" : "overall2nd")
-                  : (purpose === "midterm" ? "overall3midterm" : "overall3rd");
+                  ? "overall2midterm"
+                  : "overall3midterm";
+            const fulltermOverallKey =
+              termFilter === "1st term"
+                ? "overall1st"
+                : termFilter === "2nd term"
+                  ? "overall2nd"
+                  : "overall3rd";
 
-            const overallResult = result[overallKey];
+            const primaryOverallKey = purpose === "midterm" ? midtermOverallKey : fulltermOverallKey;
+            const fallbackOverallKey = purpose === "midterm" ? fulltermOverallKey : midtermOverallKey;
+
+            let overallResult = result[primaryOverallKey];
+            if (!overallResult) {
+              overallResult = result[fallbackOverallKey];
+            }
 
             if (overallResult) {
               ["daysPresent", "daysAbsent", "punctuality", "neatness", "honesty", "coOperation",
@@ -490,14 +542,26 @@ export default function Result() {
             const result = existingResult[0];
             setFetchedResultId(result.id);
 
-            const termKey = 
-              termFilter === "1st term"
-                ? (purpose === "midterm" ? "term1midtermsubjects" : "term1Subjects")
-                : termFilter === "2nd term"
-                  ? (purpose === "midterm" ? "term2midtermsubjects" : "term2Subjects")
-                  : (purpose === "midterm" ? "term3midtermsubjects" : "term3Subjects");
+            const isFirstTerm = termFilter === "1st term";
+            const isSecondTerm = termFilter === "2nd term";
+            const midtermKey = isFirstTerm
+              ? "term1midtermsubjects"
+              : isSecondTerm
+                ? "term2midtermsubjects"
+                : "term3midtermsubjects";
+            const fulltermKey = isFirstTerm
+              ? "term1Subjects"
+              : isSecondTerm
+                ? "term2Subjects"
+                : "term3Subjects";
 
-            const rawTermSubjects = result[termKey] || [];
+            const primaryKey = purpose === "midterm" ? midtermKey : fulltermKey;
+            const fallbackKey = purpose === "midterm" ? fulltermKey : midtermKey;
+
+            let rawTermSubjects = result[primaryKey] || [];
+            if ((!rawTermSubjects || rawTermSubjects.length === 0) && result[fallbackKey]) {
+              rawTermSubjects = result[fallbackKey] || [];
+            }
             
             // Normalize and deduplicate subjects
             const normalizedSubjectsMap = new Map();
@@ -800,7 +864,7 @@ export default function Result() {
     // Don't add spaces to class names - they should match the database format
     try {
       // First try with the class from studentIdMap if available
-      const studentInfo = studentIdMap[studentName];
+      const studentInfo = getStudentInfo(studentName);
       if (studentInfo && studentInfo.class) {
         const { data: data1, error: error1 } = await supabase
           .from("jmis_student")
@@ -879,7 +943,7 @@ export default function Result() {
       return;
     }
 
-    const studentInfo = studentIdMap[selectedStudent];
+    const studentInfo = getStudentInfo(selectedStudent);
     if (!studentInfo) {
       toast.error("Please select a valid student.");
       return;
@@ -2041,7 +2105,7 @@ const PreviewResultComponent = ({ studentName, studentClass, term, subjects, sco
     if (score >= 26) return "A";
     if (score >= 24) return "B+";
     if (score >= 21) return "B";
-    if (score === 20) return "C+";
+    if (score >= 20) return "C+";
     if (score >= 17) return "C";
     if (score >= 14) return "D";
     return "E";
