@@ -968,10 +968,10 @@ export default function Result() {
 
     const termKey =
       termFilter === "1st term"
-        ? (purpose === "midterm" ? "term1midtermsubjects" : "term1Subjects")
+        ? "term1Subjects"
         : termFilter === "2nd term"
-          ? (purpose === "midterm" ? "term2midtermsubjects" : "term2Subjects")
-          : (purpose === "midterm" ? "term3midtermsubjects" : "term3Subjects");
+          ? "term2Subjects"
+          : "term3Subjects";
 
     const termSubjectsToUpload = subjects.map((subject) => {
       const subjectScores = scores[subject] || {};
@@ -1020,10 +1020,10 @@ export default function Result() {
 
     const overallKey =
       termFilter === "1st term"
-        ? (purpose === "midterm" ? "overall1midterm" : "overall1st")
+        ? "overall1st"
         : termFilter === "2nd term"
-          ? (purpose === "midterm" ? "overall2midterm" : "overall2nd")
-          : (purpose === "midterm" ? "overall3midterm" : "overall3rd");
+          ? "overall2nd"
+          : "overall3rd";
 
     // Determine which overall remark to save based on user selection
     let overallRemarkToSave = "";
@@ -1073,21 +1073,12 @@ export default function Result() {
       studentClass: studentClass, // Use the correct class name from studentIdMap
       // Preserve data for other terms when updating
       ...(fetchedResultId && {
-        // Fullterm Preservation/Update
-        term1Subjects: (termFilter === "1st term" && purpose === "fullterm") ? termSubjectsToUpload : (termSubjects.term1Subjects || []),
-        term2Subjects: (termFilter === "2nd term" && purpose === "fullterm") ? termSubjectsToUpload : (termSubjects.term2Subjects || []),
-        term3Subjects: (termFilter === "3rd term" && purpose === "fullterm") ? termSubjectsToUpload : (termSubjects.term3Subjects || []),
-        overall1st: (termFilter === "1st term" && purpose === "fullterm") ? termOverallToUpload : (termSubjects.overall1st || {}),
-        overall2nd: (termFilter === "2nd term" && purpose === "fullterm") ? termOverallToUpload : (termSubjects.overall2nd || {}),
-        overall3rd: (termFilter === "3rd term" && purpose === "fullterm") ? termOverallToUpload : (termSubjects.overall3rd || {}),
-
-        // Midterm Preservation/Update
-        term1midtermsubjects: (termFilter === "1st term" && purpose === "midterm") ? termSubjectsToUpload : (termSubjects.term1midtermsubjects || []),
-        term2midtermsubjects: (termFilter === "2nd term" && purpose === "midterm") ? termSubjectsToUpload : (termSubjects.term2midtermsubjects || []),
-        term3midtermsubjects: (termFilter === "3rd term" && purpose === "midterm") ? termSubjectsToUpload : (termSubjects.term3midtermsubjects || []),
-        overall1midterm: (termFilter === "1st term" && purpose === "midterm") ? termOverallToUpload : (termSubjects.overall1midterm || {}),
-        overall2midterm: (termFilter === "2nd term" && purpose === "midterm") ? termOverallToUpload : (termSubjects.overall2midterm || {}),
-        overall3midterm: (termFilter === "3rd term" && purpose === "midterm") ? termOverallToUpload : (termSubjects.overall3midterm || {}),
+        term1Subjects: (termFilter === "1st term") ? termSubjectsToUpload : (termSubjects.term1Subjects || []),
+        term2Subjects: (termFilter === "2nd term") ? termSubjectsToUpload : (termSubjects.term2Subjects || []),
+        term3Subjects: (termFilter === "3rd term") ? termSubjectsToUpload : (termSubjects.term3Subjects || []),
+        overall1st: (termFilter === "1st term") ? termOverallToUpload : (termSubjects.overall1st || {}),
+        overall2nd: (termFilter === "2nd term") ? termOverallToUpload : (termSubjects.overall2nd || {}),
+        overall3rd: (termFilter === "3rd term") ? termOverallToUpload : (termSubjects.overall3rd || {}),
       }),
       // If creating new record, only set data for current term
       ...(!fetchedResultId && {

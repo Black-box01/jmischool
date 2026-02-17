@@ -263,30 +263,9 @@ const QuizComponent = () => {
     const scoreField = (purpose === 'midterm' || purpose === 'test') ? 'ca1' : 'exam';
 
     try {
-      // Define select query based on whether we need to update midterm columns too
-      let selectQuery = termKey;
-      let midtermKey = null;
-      let overallMidtermKey = null;
-
-      if (isMidterm) {
-        midtermKey = currentTerm === "1st Term"
-          ? "term1midtermsubjects"
-          : currentTerm === "2nd Term"
-            ? "term2midtermsubjects"
-            : "term3midtermsubjects";
-            
-        overallMidtermKey = currentTerm === "1st Term" 
-          ? "overall1midterm" 
-          : currentTerm === "2nd Term" 
-            ? "overall2midterm" 
-            : "overall3midterm";
-
-        selectQuery = `${termKey}, ${midtermKey}, ${overallMidtermKey}`;
-      }
-
       const { data: existingResultData, error: fetchError } = await supabase
         .from("jmis_result")
-        .select(selectQuery)
+        .select(termKey)
         .eq("studentId", studentId)
         .maybeSingle();
 
@@ -295,7 +274,6 @@ const QuizComponent = () => {
       }
 
       let termSubjects = existingResultData ? existingResultData[termKey] || [] : [];
-      let midtermSubjects = (isMidterm && existingResultData) ? existingResultData[midtermKey] || [] : [];
       
       const normalizeSubjectKey = (name) => name.toLowerCase().replace(/[\s.]/g, '');
       // Calculate score for the subject
@@ -340,29 +318,6 @@ const QuizComponent = () => {
         });
       }
 
-      // Handle Midterm Specific Updates
-      if (isMidterm) {
-        const normalizedClassKey = newClass.toLowerCase().replace(/\s+/g, '');
-        const availableSubjects = schoolSubjects[normalizedClassKey] || [];
-        const canonicalSubject = availableSubjects.find(s => normalizeSubjectKey(s) === normalizeSubjectKey(subject)) || subject;
-
-        const midtermIndex = midtermSubjects.findIndex((item) => normalizeSubjectKey(item.subjectName) === normalizeSubjectKey(subject));
-        
-        const midtermEntry = {
-          subjectName: canonicalSubject,
-          test: score.toString(),
-          grade: calculateMidtermGrade(score),
-          total: score,
-          remark: ""
-        };
-
-        if (midtermIndex !== -1) {
-           midtermSubjects[midtermIndex] = midtermEntry;
-        } else {
-           midtermSubjects.push(midtermEntry);
-        }
-      }
-
       const formatClassName = (cls) => {
         // Assuming cls format is like "Year 1", "JSS 1", etc.
         // If it comes as "Year1" or "year 1", we standardize it.
@@ -380,21 +335,6 @@ const QuizComponent = () => {
         [termKey]: termSubjects,
       };
 
-      if (isMidterm) {
-        updatedResultData[midtermKey] = midtermSubjects;
-        
-        // Calculate Overall for Midterm
-        const totalScore = midtermSubjects.reduce((acc, curr) => acc + (parseFloat(curr.total) || 0), 0);
-        const averageScore = midtermSubjects.length > 0 ? totalScore / midtermSubjects.length : 0;
-        
-        const overallData = {
-            overallTotal: totalScore,
-            overallGrade: calculateMidtermGrade(Math.round(averageScore)),
-            overallRemark: "", 
-        };
-        updatedResultData[overallMidtermKey] = overallData;
-      }
-
       const createResultData = {
         studentId,
         studentName: name,
@@ -411,23 +351,6 @@ const QuizComponent = () => {
               examination: normalizeSubjectKey(subj) === normalizeSubjectKey(subject) && scoreField === 'exam' ? score.toString() : "",
           })),
       };
-
-      if (isMidterm) {
-         createResultData[midtermKey] = schoolSubjects[newClass.toLowerCase().replace(/\s+/g, '')].map((subj) => ({
-              subjectName: subj,
-              test: normalizeSubjectKey(subj) === normalizeSubjectKey(subject) ? score.toString() : "",
-              grade: normalizeSubjectKey(subj) === normalizeSubjectKey(subject) ? calculateMidtermGrade(score) : "",
-              total: normalizeSubjectKey(subj) === normalizeSubjectKey(subject) ? score : 0,
-              remark: ""
-          }));
-          
-          const overallData = {
-              overallTotal: score,
-              overallGrade: calculateMidtermGrade(score),
-              overallRemark: "",
-          };
-          createResultData[overallMidtermKey] = overallData;
-      }
 
       try {
         if (existingResultData) {
