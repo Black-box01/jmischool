@@ -97,12 +97,6 @@ export default function Result() {
     overall1st: {},
     overall2nd: {},
     overall3rd: {},
-    term1midtermsubjects: [],
-    term2midtermsubjects: [],
-    term3midtermsubjects: [],
-    overall1midterm: {},
-    overall2midterm: {},
-    overall3midterm: {},
   });
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [classStats, setClassStats] = useState([]);
@@ -369,24 +363,13 @@ export default function Result() {
 
             const isFirstTerm = termFilter === "1st term";
             const isSecondTerm = termFilter === "2nd term";
-            const midtermKey = isFirstTerm
-              ? "term1midtermsubjects"
-              : isSecondTerm
-                ? "term2midtermsubjects"
-                : "term3midtermsubjects";
-            const fulltermKey = isFirstTerm
+            const termKey = isFirstTerm
               ? "term1Subjects"
               : isSecondTerm
                 ? "term2Subjects"
                 : "term3Subjects";
 
-            const primaryKey = purpose === "midterm" ? midtermKey : fulltermKey;
-            const fallbackKey = purpose === "midterm" ? fulltermKey : midtermKey;
-
-            let rawTermSubjects = result[primaryKey] || [];
-            if ((!rawTermSubjects || rawTermSubjects.length === 0) && result[fallbackKey]) {
-              rawTermSubjects = result[fallbackKey] || [];
-            }
+            let rawTermSubjects = result[termKey] || [];
             
             // Normalize and deduplicate subjects
             const normalizedSubjectsMap = new Map();
@@ -465,27 +448,14 @@ export default function Result() {
               return acc;
             }, {});
 
-            // Fix: Ensure additional evaluation data is also populated
-            const midtermOverallKey =
-              termFilter === "1st term"
-                ? "overall1midterm"
-                : termFilter === "2nd term"
-                  ? "overall2midterm"
-                  : "overall3midterm";
-            const fulltermOverallKey =
+            const overallKey =
               termFilter === "1st term"
                 ? "overall1st"
                 : termFilter === "2nd term"
                   ? "overall2nd"
                   : "overall3rd";
 
-            const primaryOverallKey = purpose === "midterm" ? midtermOverallKey : fulltermOverallKey;
-            const fallbackOverallKey = purpose === "midterm" ? fulltermOverallKey : midtermOverallKey;
-
-            let overallResult = result[primaryOverallKey];
-            if (!overallResult) {
-              overallResult = result[fallbackOverallKey];
-            }
+            const overallResult = result[overallKey];
 
             if (overallResult) {
               ["daysPresent", "daysAbsent", "punctuality", "neatness", "honesty", "coOperation",
@@ -530,12 +500,6 @@ export default function Result() {
               overall1st: result.overall1st || {},
               overall2nd: result.overall2nd || {},
               overall3rd: result.overall3rd || {},
-              term1midtermsubjects: result.term1midtermsubjects || [],
-              term2midtermsubjects: result.term2midtermsubjects || [],
-              term3midtermsubjects: result.term3midtermsubjects || [],
-              overall1midterm: result.overall1midterm || {},
-              overall2midterm: result.overall2midterm || {},
-              overall3midterm: result.overall3midterm || {},
             });
           } else if (existingResult && existingResult.length > 1) {
             // Handle multiple results case
@@ -545,24 +509,13 @@ export default function Result() {
 
             const isFirstTerm = termFilter === "1st term";
             const isSecondTerm = termFilter === "2nd term";
-            const midtermKey = isFirstTerm
-              ? "term1midtermsubjects"
-              : isSecondTerm
-                ? "term2midtermsubjects"
-                : "term3midtermsubjects";
-            const fulltermKey = isFirstTerm
+            const termKey = isFirstTerm
               ? "term1Subjects"
               : isSecondTerm
                 ? "term2Subjects"
                 : "term3Subjects";
 
-            const primaryKey = purpose === "midterm" ? midtermKey : fulltermKey;
-            const fallbackKey = purpose === "midterm" ? fulltermKey : midtermKey;
-
-            let rawTermSubjects = result[primaryKey] || [];
-            if ((!rawTermSubjects || rawTermSubjects.length === 0) && result[fallbackKey]) {
-              rawTermSubjects = result[fallbackKey] || [];
-            }
+            let rawTermSubjects = result[termKey] || [];
             
             // Normalize and deduplicate subjects
             const normalizedSubjectsMap = new Map();
@@ -643,13 +596,12 @@ export default function Result() {
               return acc;
             }, {});
 
-            // Fix: Ensure additional evaluation data is also populated
             const overallKey =
               termFilter === "1st term"
-                ? (purpose === "midterm" ? "overall1midterm" : "overall1st")
+                ? "overall1st"
                 : termFilter === "2nd term"
-                  ? (purpose === "midterm" ? "overall2midterm" : "overall2nd")
-                  : (purpose === "midterm" ? "overall3midterm" : "overall3rd");
+                  ? "overall2nd"
+                  : "overall3rd";
 
             const overallResult = result[overallKey];
 
@@ -696,12 +648,6 @@ export default function Result() {
               overall1st: result.overall1st || {},
               overall2nd: result.overall2nd || {},
               overall3rd: result.overall3rd || {},
-              term1midtermsubjects: result.term1midtermsubjects || [],
-              term2midtermsubjects: result.term2midtermsubjects || [],
-              term3midtermsubjects: result.term3midtermsubjects || [],
-              overall1midterm: result.overall1midterm || {},
-              overall2midterm: result.overall2midterm || {},
-              overall3midterm: result.overall3midterm || {},
             });
           } else {
             setFetchedResultId(null);

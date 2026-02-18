@@ -33,12 +33,6 @@ interface classList {
   term1Subjects: SubjectResult[];
   term2Subjects: SubjectResult[];
   term3Subjects: SubjectResult[];
-  term1midtermsubjects?: SubjectResult[];
-  term2midtermsubjects?: SubjectResult[];
-  term3midtermsubjects?: SubjectResult[];
-  overall1midterm?: overall;
-  overall2midterm?: overall;
-  overall3midterm?: overall;
   token: string;
   uploadResult: boolean;
 }
@@ -181,14 +175,6 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
     const isSecondTerm = term.includes("2nd term");
     const isThirdTerm = term.includes("3rd term");
 
-    const midtermOverall = isFirstTerm
-      ? studentData?.overall1midterm
-      : isSecondTerm
-        ? studentData?.overall2midterm
-        : isThirdTerm
-          ? studentData?.overall3midterm
-          : undefined;
-
     const fulltermOverall = isFirstTerm
       ? studentData?.overall1st
       : isSecondTerm
@@ -197,17 +183,14 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
           ? studentData?.overall3rd
           : undefined;
 
-    const hasMidterm = !!midtermOverall && typeof midtermOverall.overallTotal !== "undefined";
     const hasFullterm = !!fulltermOverall && typeof fulltermOverall.overallTotal !== "undefined";
 
     if (isMidterm) {
-      if (hasMidterm) return midtermOverall;
       if (hasFullterm) return fulltermOverall;
       return null;
     }
 
     if (hasFullterm) return fulltermOverall;
-    if (hasMidterm) return midtermOverall;
     return null;
   };
 
@@ -219,14 +202,6 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
     const isSecondTerm = term.includes("2nd term");
     const isThirdTerm = term.includes("3rd term");
 
-    const midtermSubjects = isFirstTerm
-      ? studentData?.term1midtermsubjects ?? null
-      : isSecondTerm
-        ? studentData?.term2midtermsubjects ?? null
-        : isThirdTerm
-          ? studentData?.term3midtermsubjects ?? null
-          : null;
-
     const fulltermSubjects = isFirstTerm
       ? studentData?.term1Subjects ?? null
       : isSecondTerm
@@ -235,17 +210,14 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
           ? studentData?.term3Subjects ?? null
           : null;
 
-    const hasMidterm = !!midtermSubjects && midtermSubjects.length > 0;
     const hasFullterm = !!fulltermSubjects && fulltermSubjects.length > 0;
 
     if (isMidterm) {
-      if (hasMidterm) return midtermSubjects;
       if (hasFullterm) return fulltermSubjects;
       return null;
     }
 
     if (hasFullterm) return fulltermSubjects;
-    if (hasMidterm) return midtermSubjects;
     return null;
   };
 
@@ -571,20 +543,14 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
       const term = selectedTerm?.toLowerCase() || "";
       
       const getScore = (student: classList) => {
-         if (isMidterm) {
-            if (term.includes("1st term")) return student.overall1midterm?.overallTotal || 0;
-            if (term.includes("2nd term")) return student.overall2midterm?.overallTotal || 0;
-            if (term.includes("3rd term")) return student.overall3midterm?.overallTotal || 0;
-         } else {
-            if (term.includes("1st term")) return student.overall1st?.overallTotal || 0;
-            if (term.includes("2nd term")) {
-                const ov = student.overall2nd;
-                return (Array.isArray(ov) ? ov[0]?.overallTotal : (ov as any)?.overallTotal) || 0;
-            }
-            if (term.includes("3rd term")) {
-                const ov = student.overall3rd;
-                return (Array.isArray(ov) ? ov[0]?.overallTotal : (ov as any)?.overallTotal) || 0;
-            }
+         if (term.includes("1st term")) return student.overall1st?.overallTotal || 0;
+         if (term.includes("2nd term")) {
+             const ov = student.overall2nd;
+             return (Array.isArray(ov) ? ov[0]?.overallTotal : (ov as any)?.overallTotal) || 0;
+         }
+         if (term.includes("3rd term")) {
+             const ov = student.overall3rd;
+             return (Array.isArray(ov) ? ov[0]?.overallTotal : (ov as any)?.overallTotal) || 0;
          }
          return 0;
       };
@@ -606,12 +572,6 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
     // Determine which term's subjects to use based on the current term
     const getSubjects = (student: classList): SubjectResult[] => {
       const term = selectedTerm?.toLowerCase() || setting.term?.toLowerCase();
-      
-      if (isMidterm) {
-        if (term?.includes("1st term")) return student.term1midtermsubjects || [];
-        if (term?.includes("2nd term")) return student.term2midtermsubjects || [];
-        if (term?.includes("3rd term")) return student.term3midtermsubjects || [];
-      }
       
       if (term?.includes("1st term")) return student.term1Subjects || [];
       if (term?.includes("2nd term")) return student.term2Subjects || [];

@@ -26,12 +26,12 @@ interface classList {
   studentName: string;
   studentClass: string;
   studentId: number;
-  overall1midterm: overall;
-  overall2midterm: overall[];
-  overall3midterm: overall[];
-  term1midtermsubjects: SubjectResult[];
-  term2midtermsubjects: SubjectResult[];
-  term3midtermsubjects: SubjectResult[];
+  overall1st: overall;
+  overall2nd: overall[];
+  overall3rd: overall[];
+  term1Subjects: SubjectResult[];
+  term2Subjects: SubjectResult[];
+  term3Subjects: SubjectResult[];
   token: string;
   uploadmidtermresult: boolean;
 }
@@ -137,9 +137,9 @@ const MidtermResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; 
 
   const getOverallScore = () => {
     const term = selectedTerm?.toLowerCase() || "";
-    if (term.includes("1st term")) return studentData?.overall1midterm;
-    if (term.includes("2nd term")) return studentData?.overall2midterm;
-    if (term.includes("3rd term")) return studentData?.overall3midterm;
+    if (term.includes("1st term")) return studentData?.overall1st;
+    if (term.includes("2nd term")) return studentData?.overall2nd;
+    if (term.includes("3rd term")) return studentData?.overall3rd;
     return null;
   };
 
@@ -147,9 +147,9 @@ const MidtermResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; 
 
   const resultScore = (): SubjectResult[] | null => {
     const term = selectedTerm?.toLowerCase() || "";
-    if (term.includes("1st term")) return studentData?.term1midtermsubjects ?? null;
-    if (term.includes("2nd term")) return studentData?.term2midtermsubjects ?? null;
-    if (term.includes("3rd term")) return studentData?.term3midtermsubjects ?? null;
+    if (term.includes("1st term")) return studentData?.term1Subjects ?? null;
+    if (term.includes("2nd term")) return studentData?.term2Subjects ?? null;
+    if (term.includes("3rd term")) return studentData?.term3Subjects ?? null;
     return null;
   };
 
@@ -179,19 +179,19 @@ const MidtermResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; 
   
   // Check if there's actual result data to show regardless of uploadResult status
   const hasResultData = studentData && (
-    (studentData.term1midtermsubjects && studentData.term1midtermsubjects.length > 0) ||
-    (studentData.term2midtermsubjects && studentData.term2midtermsubjects.length > 0) ||
-    (studentData.term3midtermsubjects && studentData.term3midtermsubjects.length > 0)
+    (studentData.term1Subjects && studentData.term1Subjects.length > 0) ||
+    (studentData.term2Subjects && studentData.term2Subjects.length > 0) ||
+    (studentData.term3Subjects && studentData.term3Subjects.length > 0)
   );
   
   // More permissive check: if student data exists and has token, allow viewing if results exist
   const hasStudentDataWithResults = studentData && studentData.token && (
-    studentData.term1midtermsubjects || 
-    studentData.term2midtermsubjects || 
-    studentData.term3midtermsubjects ||
-    studentData.overall1midterm ||
-    studentData.overall2midterm ||
-    studentData.overall3midterm
+    studentData.term1Subjects || 
+    studentData.term2Subjects || 
+    studentData.term3Subjects ||
+    studentData.overall1st ||
+    studentData.overall2nd ||
+    studentData.overall3rd
   );
 
   // Function to fetch the settings table
@@ -329,11 +329,11 @@ const MidtermResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; 
       let studentResults: SubjectResult[] | null = null;
       
       if (selectedTerm === "1st term") {
-        studentResults = classmate.term1midtermsubjects ?? null;
+        studentResults = classmate.term1Subjects ?? null;
       } else if (selectedTerm === "2nd term") {
-        studentResults = classmate.term2midtermsubjects ?? null;
+        studentResults = classmate.term2Subjects ?? null;
       } else if (selectedTerm === "3rd term") {
-        studentResults = classmate.term3midtermsubjects ?? null;
+        studentResults = classmate.term3Subjects ?? null;
       }
       
       if (studentResults && studentResults.length > 0) {
