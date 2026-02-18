@@ -43,6 +43,9 @@ const CbtQuestions = () => {
   const [showCustomAlert, setShowCustomAlert] = useState(false); // State for custom alert modal
   const [loading, setLoading] = useState(true); // Add loading state
   const [templateFormat, setTemplateFormat] = useState('docx'); // State for template format selection
+  const [purposeFilter, setPurposeFilter] = useState('');
+  const [classFilter, setClassFilter] = useState('');
+  const [subjectFilter, setSubjectFilter] = useState('');
   // const [adminEmail, setAdminEmail] = useState(''); // State for admin email - Unused
 
   // Get current user's email for audit trail
@@ -681,18 +684,79 @@ Number of Questions: ${questionsData.length}`;
         </Button>
       </div>
     </div>
-                <div onClick={handleAddQuestion} style={{ cursor: 'pointer', marginBottom: '40px', padding: '10px', position: 'relative', zIndex: 1 }}>
+                <div onClick={handleAddQuestion} style={{ cursor: 'pointer', marginBottom: '20px', padding: '10px', position: 'relative', zIndex: 1 }}>
                   <div className="card-body d-flex justify-content-center align-items-center itemInput py-0" style={{borderRadius: '20px', minHeight: '100px'}}>
                     <h1 className="text-primary" style={{fontSize: '80px', fontWeight: '700'}} >+</h1>
                   </div>
                 </div>
-                {cbtQuestions?.map((question, index) => (
+                <div className="col-12 mb-4">
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+                    <Form.Select
+                      value={purposeFilter}
+                      onChange={(e) => setPurposeFilter(e.target.value)}
+                      style={{ width: '180px', fontWeight: '600' }}
+                    >
+                      <option value="">All Purposes</option>
+                      <option value="test">Test</option>
+                      <option value="midterm">Midterm</option>
+                      <option value="exam">Exam</option>
+                      <option value="practice">Practice</option>
+                    </Form.Select>
+                    <Form.Select
+                      value={classFilter}
+                      onChange={(e) => setClassFilter(e.target.value)}
+                      style={{ width: '180px', fontWeight: '600' }}
+                    >
+                      <option value="">All Classes</option>
+                      <option value="Creche">Creche</option>
+                      <option value="PreNursery1">Pre-Nursery 1</option>
+                      <option value="PreNursery2">Pre-Nursery 2</option>
+                      <option value="Nursery1">Nursery 1</option>
+                      <option value="Nursery2">Nursery 2</option>
+                      <option value="Year 1">Year 1</option>
+                      <option value="Year 2">Year 2</option>
+                      <option value="Year 3">Year 3</option>
+                      <option value="Year 4">Year 4</option>
+                      <option value="Year 5">Year 5</option>
+                      <option value="Year 6">Year 6</option>
+                      <option value="Year 7">Year 7</option>
+                      <option value="Year 8">Year 8</option>
+                      <option value="Year 9">Year 9</option>
+                    </Form.Select>
+                    <Form.Control
+                      type="text"
+                      placeholder="Filter by subject"
+                      value={subjectFilter}
+                      onChange={(e) => setSubjectFilter(e.target.value)}
+                      style={{ width: '220px', fontWeight: '600' }}
+                    />
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        setPurposeFilter('');
+                        setClassFilter('');
+                        setSubjectFilter('');
+                      }}
+                    >
+                      Clear Filters
+                    </Button>
+                  </div>
+                </div>
+                {cbtQuestions
+                  ?.filter((q) => {
+                    if (purposeFilter && q.purpose !== purposeFilter) return false;
+                    if (classFilter && q.class !== classFilter) return false;
+                    if (subjectFilter && !q.subject?.toLowerCase().includes(subjectFilter.toLowerCase())) return false;
+                    return true;
+                  })
+                  .map((question, index) => (
                   <div className="col-md-4 mb-4" key={index}>
                     <div className="card itemInput">
                       <img src={`${subjectImage}${question.image}`} className="card-img-top" alt={question.name} />
                       <div className="card-body">
                         <h5 className="card-title">{question.subject}</h5>
                         <p className="card-text"><span className='text-primary' style={{ fontWeight: '600' }}>Class: </span>{question.class}</p>
+                        <p className="card-text"><span className='text-primary' style={{ fontWeight: '600' }}>Purpose: </span>{question.purpose || 'practice'}</p>
                         <p className="card-text"><span className='text-primary' style={{ fontWeight: '600' }}>Duration: </span>{formatDuration(question.duration)}</p>
                         <p className="card-text"><span className='text-primary' style={{ fontWeight: '600' }}>Questions: </span>{question.questions.length} question (s)</p>
                         <Button variant="primary" onClick={() => handleEditQuestion(question)}>Edit</Button>
