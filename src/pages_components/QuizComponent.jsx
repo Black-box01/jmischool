@@ -250,7 +250,11 @@ const QuizComponent = () => {
     }
 
     const isMidterm = purpose && (purpose.toLowerCase() === 'midterm' || purpose.toLowerCase() === 'test');
-    
+    const isExamPurpose = purpose && purpose.toLowerCase() === 'exam';
+    const rawScore = score;
+    const midtermStoredScore = isMidterm ? Math.min(rawScore, 30) : rawScore;
+    const examStoredScore = isExamPurpose ? Math.min(rawScore, 40) : rawScore;
+
     // Always use the standard term subjects columns
     const termKey = currentTerm === "1st Term"
         ? "term1Subjects"
@@ -285,9 +289,9 @@ const QuizComponent = () => {
         const subjectEntry = termSubjects[subjectIndex];
         
         if (scoreField === 'ca1') {
-          subjectEntry.test = score.toString();
+          subjectEntry.test = midtermStoredScore.toString();
         } else if (scoreField === 'exam') {
-          subjectEntry.examination = score.toString();
+          subjectEntry.examination = examStoredScore.toString();
         }
         
         // Ensure other fields exist if they don't
@@ -309,12 +313,12 @@ const QuizComponent = () => {
 
         termSubjects.push({
           subjectName: canonicalSubject,
-          test: scoreField === 'ca1' ? score.toString() : "",
+          test: scoreField === 'ca1' ? midtermStoredScore.toString() : "",
           grade: "",
-          total: score,
+          total: scoreField === 'exam' ? examStoredScore : midtermStoredScore,
           remark: "",
           project: "",
-          examination: scoreField === 'exam' ? score.toString() : "",
+          examination: scoreField === 'exam' ? examStoredScore.toString() : "",
         });
       }
 
@@ -341,14 +345,14 @@ const QuizComponent = () => {
         studentClass: formattedClass,
         [termKey]: schoolSubjects[newClass.toLowerCase().replace(/\s+/g, '')].map((subj) => ({
               subjectName: subj,
-              test: normalizeSubjectKey(subj) === normalizeSubjectKey(subject) && scoreField === 'ca1' ? score.toString() : "",
+              test: normalizeSubjectKey(subj) === normalizeSubjectKey(subject) && scoreField === 'ca1' ? midtermStoredScore.toString() : "",
               grade: "", 
               total: normalizeSubjectKey(subj) === normalizeSubjectKey(subject) && scoreField === 'ca1'
-                ? score
-                : (normalizeSubjectKey(subj) === normalizeSubjectKey(subject) && scoreField === 'exam' ? score : 0),
+                ? midtermStoredScore
+                : (normalizeSubjectKey(subj) === normalizeSubjectKey(subject) && scoreField === 'exam' ? examStoredScore : 0),
               remark: "", 
               project: "", 
-              examination: normalizeSubjectKey(subj) === normalizeSubjectKey(subject) && scoreField === 'exam' ? score.toString() : "",
+              examination: normalizeSubjectKey(subj) === normalizeSubjectKey(subject) && scoreField === 'exam' ? examStoredScore.toString() : "",
           })),
       };
 

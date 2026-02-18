@@ -161,6 +161,44 @@ const CbtQuestions = () => {
     }
   };
 
+  const handleExportDoc = (questionSet) => {
+    try {
+      const lines = [];
+      questionSet.questions.forEach((q, index) => {
+        lines.push(`${index + 1}. ${q.questionText}`);
+        const options = q.answerOptions || [];
+        const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+        let correctLetter = null;
+        options.forEach((opt, optIndex) => {
+          const letter = letters[optIndex] || String.fromCharCode(65 + optIndex);
+          lines.push(`${letter}. ${opt.answerText}`);
+          if (opt.isCorrect && !correctLetter) {
+            correctLetter = letter.toLowerCase();
+          }
+        });
+        if (correctLetter) {
+          lines.push(`Answer: ${correctLetter}`);
+        }
+        lines.push('');
+      });
+      const content = lines.join('\n');
+      const blob = new Blob([content], { type: 'application/msword' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const safeSubject = questionSet.subject || 'CBT_Questions';
+      const safeClass = questionSet.class || 'All';
+      link.href = url;
+      link.download = `${safeSubject}_${safeClass}.doc`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      toast.success('CBT questions exported as MS Word document');
+    } catch (error) {
+      toast.error('Failed to export questions as MS Word document');
+    }
+  };
+
   // const parseWordDocument = (content) => {
   //   const lines = content.split("\n").filter((line) => line.trim() !== ""); // Split content into lines and remove empty lines
   //   const questions = [];
@@ -697,7 +735,6 @@ Number of Questions: ${questionsData.length}`;
                       style={{ width: '180px', fontWeight: '600' }}
                     >
                       <option value="">All Purposes</option>
-                      <option value="test">Test</option>
                       <option value="midterm">Midterm</option>
                       <option value="exam">Exam</option>
                       <option value="practice">Practice</option>
@@ -742,6 +779,38 @@ Number of Questions: ${questionsData.length}`;
                     </Button>
                   </div>
                 </div>
+                {devAuth && devAuth.some && devAuth.some(auth => auth.email === user?.user_metadata?.email) && (
+                  <div className="col-12 mb-3">
+                    <Button
+                      variant="danger"
+                      onClick={async () => {
+                        const confirmed = window.confirm('This will delete all CBT questions in the system. Continue?');
+                        if (!confirmed) {
+                          return;
+                        }
+                        try {
+                          const { error } = await supabase
+                            .from('jmis_cbtQuestions')
+                            .delete()
+                            .not('id', 'is', null);
+                          if (error) {
+                            throw error;
+                          }
+                          setCbtQuestions([]);
+                          const emailSubject = 'All CBT Questions Deleted';
+                          const currentUserEmail = getCurrentUserEmail();
+                          const emailMessage = `All CBT questions have been deleted by ${currentUserEmail}.`;
+                          await sendEmailNotification(supabase, emailSubject, emailMessage);
+                          toast.success('All CBT questions deleted successfully');
+                        } catch (error) {
+                          toast.error('Failed to delete all CBT questions');
+                        }
+                      }}
+                    >
+                      Delete All CBT Questions
+                    </Button>
+                  </div>
+                )}
                 {cbtQuestions
                   ?.filter((q) => {
                     if (purposeFilter && q.purpose !== purposeFilter) return false;
@@ -760,6 +829,7 @@ Number of Questions: ${questionsData.length}`;
                         <p className="card-text"><span className='text-primary' style={{ fontWeight: '600' }}>Duration: </span>{formatDuration(question.duration)}</p>
                         <p className="card-text"><span className='text-primary' style={{ fontWeight: '600' }}>Questions: </span>{question.questions.length} question (s)</p>
                         <Button variant="primary" onClick={() => handleEditQuestion(question)}>Edit</Button>
+                        <Button variant="secondary" onClick={() => handleExportDoc(question)} style={{ marginLeft: '10px' }}>Export as DOC</Button>
                         <Button variant="danger" onClick={() => handleDeleteQuestion(question.id)} style={{ marginLeft: '10px' }}>Delete</Button>
                       </div>
                     </div>
@@ -892,7 +962,6 @@ Number of Questions: ${questionsData.length}`;
                 style={{fontSize: '15px'}}
               >
                 <option value="practice">Practice</option>
-                <option value="test">Test</option>
                 <option value="midterm">Midterm</option>
                 <option value="exam">Exam</option>
               </Form.Select>
