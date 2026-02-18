@@ -214,7 +214,7 @@ export const schoolSubjects = {
   year1: [
     "Basic Science",
     "Physical and Health Education",
-    "Information & Computer Technology",
+    "Information & Communication Technology",
     "Pre-Vocational",
     "Numeracy",
     "P. S. H. E",
@@ -230,7 +230,7 @@ export const schoolSubjects = {
   year2: [
     "Basic Science",
     "Physical and Health Education",
-    "Information & Computer Technology",
+    "Information & Communication Technology",
     "Pre-Vocational",
     "Numeracy",
     "P. S. H. E",
@@ -246,7 +246,7 @@ export const schoolSubjects = {
   year3: [
     "Basic Science",
     "Physical and Health Education",
-    "Information & Computer Technology",
+    "Information & Communication Technology",
     "Pre-Vocational",
     "Numeracy",
     "P. S. H. E",
@@ -262,7 +262,7 @@ export const schoolSubjects = {
   year4: [
     "Basic Science",
     "Physical and Health Education",
-    "Information & Computer Technology",
+    "Information & Communication Technology",
     "Pre-Vocational",
     "Numeracy",
     "P. S. H. E",
@@ -278,7 +278,7 @@ export const schoolSubjects = {
   year5: [
     "Basic Science",
     "Physical and Health Education",
-    "Information & Computer Technology",
+    "Information & Communication Technology",
     "Pre-Vocational",
     "Numeracy",
     "P. S. H. E",
@@ -294,7 +294,7 @@ export const schoolSubjects = {
   year6: [
     "Basic Science",
     "Physical and Health Education",
-    "Information & Computer Technology",
+    "Information & Communication Technology",
     "Pre-Vocational",
     "Numeracy",
     "P. S. H. E",
@@ -310,12 +310,11 @@ export const schoolSubjects = {
   year7: [
     "Basic Science",
     "Physical and Health Education",
-    "Information & Computer Technology",
+    "Information & Communication Technology",
     "Home Economics",
-    "Numeracy",
     "Basic Technology",
     "History",
-    "Literacy / Literature",
+    "Literature",
     "Diction",
     "Cultural and creative arts",
     "Biology",
@@ -327,17 +326,17 @@ export const schoolSubjects = {
     "Agriculture Studies",
     "Physics",
     "Chemistry",
-    "Handwriting"
+    "Handwriting",
+    "Mathematics"
   ],
   year8: [
     "Basic Science",
     "Physical and Health Education",
-    "Information & Computer Technology",
+    "Information & Communication Technology",
     "Home Economics",
-    "Numeracy",
     "Basic Technology",
     "History",
-    "Literacy / Literature",
+    "Literature",
     "Diction",
     "Cultural and creative arts",
     "Biology",
@@ -349,17 +348,17 @@ export const schoolSubjects = {
     "Agriculture Studies",
     "Physics",
     "Chemistry",
-    "Handwriting"
+    "Handwriting",
+    "Mathematics"
   ],
   year9: [
     "Basic Science",
     "Physical and Health Education",
-    "Information & Computer Technology",
+    "Information & Communication Technology",
     "Home Economics",
-    "Numeracy",
     "Basic Technology",
     "History",
-    "Literacy / Literature",
+    "Literature",
     "Diction",
     "Cultural and creative arts",
     "Biology",
@@ -371,6 +370,7 @@ export const schoolSubjects = {
     "Agriculture Studies",
     "Physics",
     "Chemistry",
-    "Handwriting"
+    "Handwriting",
+    "Mathematics"
   ]
 };
