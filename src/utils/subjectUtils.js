@@ -3,7 +3,7 @@
 // Subject abbreviation mapping
 const SUBJECT_ABBREVIATIONS = {
   'Physical and Health Education': 'P H E',
-  'Information & Communication Technology': 'I C T', 
+  'Information & Communication Technology': 'ICT', 
   'Cultural and creative arts': 'C C A',
   'Christian Religious Knowledge': 'C R S',
   'Basic Science': 'Basic Science',

@@ -9,7 +9,7 @@ import approved from '../assets/approved.png';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { useRouter } from 'next/router';
-import { normalizeSubjectName } from '../utils/subjectUtils';
+import { normalizeSubjectName, abbreviateSubject } from '../utils/subjectUtils';
 
 interface Settings {
   id: number;
@@ -824,7 +824,7 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
               {normalizedTermResult && normalizedTermResult.length > 0 ? (
                 normalizedTermResult.map((result) => (
                   <tr key={result.subjectName}>
-                    <td>{result.subjectName}</td>
+                    <td>{abbreviateSubject(result.subjectName)}</td>
                     {isMidterm ? (
                       <>
                         <td className={getColorForScore(Number(result.test || 0))}>
