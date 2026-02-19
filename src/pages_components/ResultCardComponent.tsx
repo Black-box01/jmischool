@@ -9,7 +9,7 @@ import approved from '../assets/approved.png';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { useRouter } from 'next/router';
-import { normalizeSubjectName, abbreviateSubject } from '../utils/subjectUtils';
+import { normalizeSubjectName } from '../utils/subjectUtils';
 
 interface Settings {
   id: number;
@@ -263,6 +263,17 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
         return sum + Number(result.test || 0);
       }, 0)
     : 0;
+
+  const formatSubjectName = (name: string) => {
+    const canonical = normalizeSubjectName(name) || name;
+    if (canonical === 'Information & Communication Technology') {
+      return 'ICT';
+    }
+    if (canonical === 'Christian Religious Knowledge') {
+      return 'C R S';
+    }
+    return canonical;
+  };
 
 
   const uploadResult = studentData?.uploadResult;
@@ -824,7 +835,7 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
               {normalizedTermResult && normalizedTermResult.length > 0 ? (
                 normalizedTermResult.map((result) => (
                   <tr key={result.subjectName}>
-                    <td>{abbreviateSubject(result.subjectName)}</td>
+                    <td>{formatSubjectName(result.subjectName)}</td>
                     {isMidterm ? (
                       <>
                         <td className={getColorForScore(Number(result.test || 0))}>
