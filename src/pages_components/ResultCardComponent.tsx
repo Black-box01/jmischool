@@ -978,19 +978,20 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
                 <p><strong>Form Teacher's comment: </strong>{overallScore?.overallRemark}</p>
                 <p><strong>Head of School comment: </strong>{overallScore?.overallPrincipalRemark}</p>
               </div>
-              <div>
-                
+              {!isMidterm && (
+                <div>
                   {/* <p><strong>Debit Amount: </strong>{debitAmount ? `₦ ${debitAmount}` : '-'}</p> */}
-                <p><strong>Next Term School Fees: </strong>₦{(() => {
-                  if (studentData?.studentClass && classFees && classFees.length > 0) {
-                    const classFee = classFees.find(fee => 
-                      fee.class_name?.toLowerCase() === studentData.studentClass.toLowerCase()
-                    );
-                    return classFee?.next_term_fees || setting?.nextTermFees || 0;
-                  }
-                  return setting?.nextTermFees || 0;
-                })()}</p>
-              </div>
+                  <p><strong>Next Term School Fees: </strong>₦{(() => {
+                    if (studentData?.studentClass && classFees && classFees.length > 0) {
+                      const classFee = classFees.find(fee => 
+                        fee.class_name?.toLowerCase() === studentData.studentClass.toLowerCase()
+                      );
+                      return classFee?.next_term_fees || setting?.nextTermFees || 0;
+                    }
+                    return setting?.nextTermFees || 0;
+                  })()}</p>
+                </div>
+              )}
             </section>
           </>
        {/* )} */}
