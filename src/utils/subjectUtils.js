@@ -3,7 +3,7 @@
 // Subject abbreviation mapping
 const SUBJECT_ABBREVIATIONS = {
   'Physical and Health Education': 'P H E',
-  'Information & Computer Technology': 'I C T', 
+  'Information & Communication Technology': 'I C T', 
   'Cultural and creative arts': 'C C A',
   'Christian Religious Knowledge': 'C R S',
   'Basic Science': 'Basic Science',
@@ -114,16 +114,22 @@ const SUBJECT_NORMALIZATION_MAP = {
   'c r s': 'Christian Religious Knowledge',
   'crs': 'Christian Religious Knowledge',
   'christian religious studies': 'Christian Religious Knowledge',
+  'christain religious studies': 'Christian Religious Knowledge',
   
   // Physical and Health Education
   'p h e': 'Physical and Health Education',
   'phe': 'Physical and Health Education',
   'physical & health education': 'Physical and Health Education',
   
-  // Information & Computer Technology
-  'i c t': 'Information & Computer Technology',
-  'ict': 'Information & Computer Technology',
-  'information and computer technology': 'Information & Computer Technology',
+  // Information & Communication Technology
+  'i c t': 'Information & Communication Technology',
+  'ict': 'Information & Communication Technology',
+  'information and computer technology': 'Information & Communication Technology',
+  'information & computer technology': 'Information & Communication Technology',
+  'information and communication technology': 'Information & Communication Technology',
+  'information & communication technology': 'Information & Communication Technology',
+  'unformation & computer technology': 'Information & Communication Technology',
+  'unformation and computer technology': 'Information & Communication Technology',
   
   // Pre-Vocational Studies
   'p v s': 'Pre-Vocational',
