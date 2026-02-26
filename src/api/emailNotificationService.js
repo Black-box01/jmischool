@@ -41,14 +41,17 @@ const getAdminEmail = async (supabase) => {
 };
 
 // Function to send email notification
-const sendEmailNotification = async (supabase, subject, message) => {
+const sendEmailNotification = async (supabase, subject, message, recipients = null) => {
   try {
-    // Get admin email
-    const adminEmail = await getAdminEmail(supabase);
-    
-    if (!adminEmail) {
-      console.warn('Admin email not configured in jmis_settings');
-      return { success: false, error: 'Admin email not configured' };
+    // If no recipients provided, ensure admin email is configured
+    let adminEmail = null;
+    if (!recipients) {
+        adminEmail = await getAdminEmail(supabase);
+        
+        if (!adminEmail) {
+          console.warn('Admin email not configured in jmis_settings');
+          return { success: false, error: 'Admin email not configured' };
+        }
     }
 
     // Send email via API
@@ -59,14 +62,15 @@ const sendEmailNotification = async (supabase, subject, message) => {
       },
       body: JSON.stringify({
         subject: subject,
-        message: message
+        message: message,
+        recipients: recipients
       })
     });
 
     const result = await response.json();
     
     if (response.ok) {
-      console.log('Email sent successfully to:', adminEmail);
+      console.log('Email sent successfully to:', recipients ? (Array.isArray(recipients) ? recipients.join(', ') : recipients) : adminEmail);
       console.log('Message ID:', result.messageId);
       return { success: true, messageId: result.messageId };
     } else {

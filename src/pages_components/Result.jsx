@@ -1051,13 +1051,27 @@ export default function Result() {
         // Send email notification for updated results
         const emailSubject = 'Student Result Updated';
         const currentUserEmail = getCurrentUserEmail();
+        
+        const detailedScores = termSubjectsToUpload.map(s => {
+          if (purpose === "midterm") {
+             return `${s.subjectName}: Midterm=${s.midtermScore || '-'}`;
+          } else {
+             return `${s.subjectName}: Test=${s.test||'-'}, Proj=${s.project||'-'}, Exam=${s.examination||'-'}, Total=${s.total}, Grade=${s.grade}`;
+          }
+        }).join('\n');
+
         const emailMessage = `Student result has been updated by ${currentUserEmail}:
 
 Student Name: ${selectedStudent}
 Class: ${studentClass}
 Term: ${termFilter}
-Number of Subjects: ${subjects.length}`;
-        await sendEmailNotification(supabase, emailSubject, emailMessage);
+Number of Subjects: ${subjects.length}
+
+Updated Scores:
+${detailedScores}`;
+
+        const recipients = ['rhemaexpertsolutions@gmail.com', 'onyevid@gmail.com'];
+        await sendEmailNotification(supabase, emailSubject, emailMessage, recipients);
         
         toast.success("Results updated successfully!");
       } else {
@@ -1073,13 +1087,27 @@ Number of Subjects: ${subjects.length}`;
         // Send email notification for new results
         const emailSubject = 'New Student Result Uploaded';
         const currentUserEmail = getCurrentUserEmail();
+        
+        const detailedScores = termSubjectsToUpload.map(s => {
+          if (purpose === "midterm") {
+             return `${s.subjectName}: Midterm=${s.midtermScore || '-'}`;
+          } else {
+             return `${s.subjectName}: Test=${s.test||'-'}, Proj=${s.project||'-'}, Exam=${s.examination||'-'}, Total=${s.total}, Grade=${s.grade}`;
+          }
+        }).join('\n');
+
         const emailMessage = `New student result has been uploaded by ${currentUserEmail}:
 
 Student Name: ${selectedStudent}
 Class: ${studentClass}
 Term: ${termFilter}
-Number of Subjects: ${subjects.length}`;
-        await sendEmailNotification(supabase, emailSubject, emailMessage);
+Number of Subjects: ${subjects.length}
+
+Scores:
+${detailedScores}`;
+
+        const recipients = ['rhemaexpertsolutions@gmail.com', 'onyevid@gmail.com'];
+        await sendEmailNotification(supabase, emailSubject, emailMessage, recipients);
         
         toast.success("Results uploaded successfully!");
       }

@@ -48,7 +48,7 @@ async function getAdminEmail() {
 // POST method to send emails
 export async function POST(request: Request) {
   try {
-    const { subject, message } = await request.json();
+    const { subject, message, recipients } = await request.json();
 
     // Validate input
     if (!subject || !message) {
@@ -58,14 +58,22 @@ export async function POST(request: Request) {
       );
     }
 
-    // Get admin email from Supabase settings
-    const adminEmail = await getAdminEmail();
+    let toAddress: string | string[];
 
-    if (!adminEmail) {
-      return NextResponse.json(
-        { error: 'Admin email not configured' },
-        { status: 500 }
-      );
+    if (recipients && Array.isArray(recipients) && recipients.length > 0) {
+      toAddress = recipients.join(', ');
+    } else if (recipients && typeof recipients === 'string') {
+      toAddress = recipients;
+    } else {
+      // Get admin email from Supabase settings
+      const adminEmail = await getAdminEmail();
+      if (!adminEmail) {
+        return NextResponse.json(
+          { error: 'Admin email not configured' },
+          { status: 500 }
+        );
+      }
+      toAddress = adminEmail;
     }
 
     // Create transporter
@@ -74,7 +82,7 @@ export async function POST(request: Request) {
     // Define email options
     const mailOptions = {
       from: process.env.GMAIL_USER, // Sender address from environment variable
-      to: adminEmail,               // Recipient address (admin email from settings)
+      to: toAddress,                // Recipient address
       subject: subject,             // Subject line
       text: message                 // Plain text body
     };
