@@ -35,8 +35,23 @@ export const NavbarWeb = () => {
   }
   const [settings, setSettings] = useState([]);
   const [lock, setLock] = useState(false);
+  const [students, setStudents] = useState([]); // State for storing all students
 
   useEffect(() => {
+    const fetchStudents = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('jmis_student')
+          .select('name')
+          .order('name', { ascending: true });
+
+        if (error) throw error;
+        setStudents(data || []);
+      } catch (err) {
+        console.error('Error fetching students:', err.message);
+      }
+    };
+
     const fetchLockStatus = async () => {
       try {
         const { data, error } = await supabase
@@ -54,6 +69,7 @@ export const NavbarWeb = () => {
       }
     };
 
+    fetchStudents();
     fetchLockStatus();
   }, []);
 
@@ -345,14 +361,21 @@ export const NavbarWeb = () => {
             <Modal.Body>
               <Form onSubmit={handlePinSubmit}>
                 <Form.Group className="mb-3">
-                  <Form.Label>Student Name (Case Sensitive, names must be capitalize)</Form.Label>
+                  <Form.Label>Student Name</Form.Label>
                   <Form.Control
                     type="text"
-                    placeholder="Enter Student Name"
+                    list="student-names"
+                    placeholder="Enter or Select Student Name"
                     value={studentName}
-                    onChange={(e) => setStudentName(e.target.value)} // Update studentName state
+                    onChange={(e) => setStudentName(e.target.value)}
                     required
+                    autoComplete="off"
                   />
+                  <datalist id="student-names">
+                    {students.map((student, index) => (
+                      <option key={index} value={student.name} />
+                    ))}
+                  </datalist>
                 </Form.Group>
                 <Form.Group className="mb-3">
                   <Form.Label>Access PIN</Form.Label>
