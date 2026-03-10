@@ -15,6 +15,8 @@ import ProgressBar from "react-bootstrap/ProgressBar";
 import Spinner from "react-bootstrap/Spinner";
 import emailjs from '@emailjs/browser';
 import { sendEmailNotification } from '../api/emailNotificationService';
+import * as XLSX from 'xlsx';
+import { FaFileExcel } from 'react-icons/fa';
 // import { sendEmailNotification as sendEmailNotificationClient, getAdminEmail } from '../api/emailClient';
 // EMAIL FUNCTIONALITY COMMENTED OUT FOR VERCEL DEPLOYMENT
 
@@ -106,6 +108,14 @@ export default function Result() {
   const [isUploading, setIsUploading] = useState(false); // State to track upload process
   const [purpose, setPurpose] = useState('fullterm'); // State to manage result purpose (fullterm/midterm)
 
+  // Export State
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [exportTerm, setExportTerm] = useState('1st Term');
+  const [exportType, setExportType] = useState('general');
+  const [exportScope, setExportScope] = useState('all');
+  const [exportStudentName, setExportStudentName] = useState('');
+  const [devAuth, setDevAuth] = useState([]);
+
   // const router = useRouter(); // Unused
 
   useEffect(() => {
@@ -140,18 +150,106 @@ export default function Result() {
         // Handle error if needed
       }
     };
+
+    const fetchDevAuth = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('devauth')
+          .select('email');
+        if (error) throw error;
+        setDevAuth(data);
+      } catch (error) {
+        // Handle error if needed
+      }
+    };
     
     getUserData();
     fetchUserAuth();
     fetchTeacherAuth();
+    fetchDevAuth();
   }, []);
 
   // Check if the current user is a teacher
   const isTeacher = user && teacherAuth && teacherAuth.some && teacherAuth.some(auth => auth.email === user?.user_metadata?.email);
+  const isDev = user && devAuth && devAuth.some && devAuth.some(auth => auth.email === user?.user_metadata?.email);
 
   // Get current user's email for audit trail
   const getCurrentUserEmail = () => {
     return user?.user_metadata?.email || 'Unknown User';
+  };
+
+  const handleExport = async () => {
+    toast.info("Exporting data...");
+    try {
+      let query = supabase.from('jmis_result').select('*');
+      
+      if (exportScope === 'individual') {
+        if (!exportStudentName) {
+          toast.error("Please enter student name");
+          return;
+        }
+        query = query.ilike('studentName', `%${exportStudentName}%`);
+      }
+
+      const { data, error } = await query;
+      if (error) throw error;
+
+      if (!data || data.length === 0) {
+        toast.info("No data found to export");
+        return;
+      }
+
+      const processedData = data.map(record => {
+         let termKey = 'term1Subjects';
+         let overall = record.overall1st || {};
+
+         if (exportTerm === '2nd Term') {
+           termKey = 'term2Subjects';
+           overall = Array.isArray(record.overall2nd) ? (record.overall2nd[0] || {}) : (record.overall2nd || {});
+         } else if (exportTerm === '3rd Term') {
+           termKey = 'term3Subjects';
+           overall = Array.isArray(record.overall3rd) ? (record.overall3rd[0] || {}) : (record.overall3rd || {});
+         }
+
+         const subjects = record[termKey] || [];
+         const subjectData = {};
+
+         subjects.forEach(sub => {
+           if (exportType === 'midterm') {
+              subjectData[`${sub.subjectName} (Midterm)`] = sub.test || sub.ca1 || '-';
+           } else {
+              subjectData[`${sub.subjectName} (Test)`] = sub.test || '-';
+              subjectData[`${sub.subjectName} (Project)`] = sub.project || '-';
+              subjectData[`${sub.subjectName} (Exam)`] = sub.examination || sub.exam || '-';
+              subjectData[`${sub.subjectName} (Total)`] = sub.total || '-';
+              subjectData[`${sub.subjectName} (Grade)`] = sub.grade || '-';
+           }
+         });
+
+         return {
+           'Student Name': record.studentName,
+           'Class': record.studentClass,
+           'Term': exportTerm,
+           'Type': exportType,
+           ...subjectData,
+           'Total Score': overall.overallTotal || '-',
+           'Average/Grade': overall.overallGrade || '-',
+           'Teacher Remark': overall.overallRemark || '-',
+           'Principal Remark': overall.overallPrincipalRemark || '-'
+         };
+      });
+
+      const ws = XLSX.utils.json_to_sheet(processedData);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Results");
+      XLSX.writeFile(wb, `Results_${exportTerm}_${exportType}.xlsx`);
+      
+      toast.success("Export successful!");
+      setShowExportModal(false);
+    } catch (error) {
+      console.error(error);
+      toast.error("Export failed: " + error.message);
+    }
   };
 
   // Button activity state for 'Upload Results'
@@ -1225,6 +1323,14 @@ Number of Subjects: ${termSubjects.length}`;
                   ))}
               </div>
             )}
+            {(isTeacher || isDev) && (
+              <button
+                className="btn btn-success my-3"
+                onClick={() => setShowExportModal(true)}
+              >
+                <FaFileExcel className="me-2" /> Export Results
+              </button>
+            )}
           </div>
         ) : (userAuth && userAuth.some && userAuth.some(auth => auth.email === user?.user_metadata?.email)) ? (
           // Admin users see all buttons
@@ -1272,6 +1378,12 @@ Number of Subjects: ${termSubjects.length}`;
                   ))}
               </div>
             )}
+            <button
+              className="btn btn-success my-3"
+              onClick={() => setShowExportModal(true)}
+            >
+              <FaFileExcel className="me-2" /> Export Results
+            </button>
           </div>
         ) : (
           // Unauthorized users see only Upload Results button
@@ -1472,9 +1584,71 @@ Number of Subjects: ${termSubjects.length}`;
             <option value="fullterm">Full Term Result</option>
             <option value="midterm">Midterm Result</option>
           </select>
+
         </div>
         <br />
         <br />
+        
+        <Modal show={showExportModal} onHide={() => setShowExportModal(false)} centered>
+            <Modal.Header closeButton>
+              <Modal.Title>Export Results to Excel</Modal.Title>
+            </Modal.Header>
+            <Modal.Body>
+              <Form>
+                <Form.Group className="mb-3">
+                  <Form.Label>Select Term</Form.Label>
+                  <Form.Select value={exportTerm} onChange={(e) => setExportTerm(e.target.value)}>
+                    <option value="1st Term">1st Term</option>
+                    <option value="2nd Term">2nd Term</option>
+                    <option value="3rd Term">3rd Term</option>
+                  </Form.Select>
+                </Form.Group>
+                
+                <Form.Group className="mb-3">
+                  <Form.Label>Result Type</Form.Label>
+                  <Form.Select value={exportType} onChange={(e) => setExportType(e.target.value)}>
+                    <option value="midterm">Midterm</option>
+                    <option value="general">General Exam</option>
+                  </Form.Select>
+                </Form.Group>
+
+                <Form.Group className="mb-3">
+                  <Form.Label>Scope</Form.Label>
+                  <Form.Select value={exportScope} onChange={(e) => setExportScope(e.target.value)}>
+                    <option value="all">All Students</option>
+                    <option value="individual">Individual Student</option>
+                  </Form.Select>
+                </Form.Group>
+
+                {exportScope === 'individual' && (
+                  <Form.Group className="mb-3">
+                    <Form.Label>Student Name</Form.Label>
+                    <Form.Control
+                      type="text"
+                      list="export-students-list"
+                      placeholder="Enter or Select Student Name"
+                      value={exportStudentName}
+                      onChange={(e) => setExportStudentName(e.target.value)}
+                    />
+                    <datalist id="export-students-list">
+                      {studentsOptions.map((studentName, index) => (
+                        <option key={index} value={studentName} />
+                      ))}
+                    </datalist>
+                  </Form.Group>
+                )}
+              </Form>
+            </Modal.Body>
+            <Modal.Footer>
+              <Button variant="secondary" onClick={() => setShowExportModal(false)}>
+                Close
+              </Button>
+              <Button variant="primary" onClick={handleExport}>
+                Export
+              </Button>
+            </Modal.Footer>
+          </Modal>
+
         <table className="table">
           <thead>
             <tr>

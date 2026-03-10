@@ -471,9 +471,9 @@ Score: ${Math.round((score / questions.length) * 100)}%`;
                   <FaTrophy className="score-icon" />
                   <h2>Congratulations!</h2>
                   <p>Your {purpose === 'midterm' ? 'mid-term test' : purpose === 'exam' ? 'exam' : 'practice test'} has been submitted successfully.</p>
-                  {/* <p>{getCongratulationMessage(percentageScore)}</p> */}
-                  {/* <p><strong>Subject:</strong> {subject}</p> */}
-                  {/* <p><strong>Score:</strong> {score} out of {questions.length} ({percentageScore.toFixed(2)}%)</p> */}
+                  <p>{getCongratulationMessage(percentageScore)}</p>
+                  <p><strong>Subject:</strong> {subject}</p>
+                  <p><strong>Score:</strong> {score} out of {questions.length} ({percentageScore.toFixed(2)}%)</p>
                   <button onClick={handleSubmitExam} className="btn btn-primary mt-3">
                     {isSubmitted ? "Exam Submitted Successfully" : "Submit Exam"}
                   </button>

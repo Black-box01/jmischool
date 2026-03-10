@@ -333,7 +333,8 @@ export const schoolSubjects = {
     "Physics",
     "Chemistry",
     "Handwriting",
-    "Mathematics"
+    "Mathematics",
+    "English"
   ],
   year8: [
     "Basic Science",
@@ -355,7 +356,8 @@ export const schoolSubjects = {
     "Physics",
     "Chemistry",
     "Handwriting",
-    "Mathematics"
+    "Mathematics",
+    "English"
   ],
   year9: [
     "Basic Science",
@@ -377,6 +379,7 @@ export const schoolSubjects = {
     "Physics",
     "Chemistry",
     "Handwriting",
-    "Mathematics"
+    "Mathematics",
+    "English"
   ]
 };

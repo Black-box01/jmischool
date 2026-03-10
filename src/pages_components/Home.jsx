@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from "react";
-import { FaUserGraduate, FaChalkboardTeacher, FaReceipt, FaBookDead } from "react-icons/fa";
+import { FaUserGraduate, FaChalkboardTeacher, FaReceipt, FaBookDead, FaFileExcel } from "react-icons/fa";
 import CardComponent from "../components/Card";
-import { Col, Row } from "react-bootstrap";
+import { Col, Row, Modal, Form, Button } from "react-bootstrap";
 import { useRouter } from "next/router";
 import { supabase } from "../supabaseClient";
 import GraphComponent from '../components/GraphComponent';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import '../styles/Home.css';
+import * as XLSX from 'xlsx';
 
 const cardStyles = {
   boxShadow: "0 6px 24px rgba(44,62,80,0.13)",
@@ -162,6 +163,7 @@ export const Home = () => {
   }, []);
 
   const [paymentList, setPaymentList] = useState([]);
+  
   useEffect(() => {
     getProducts();
   }, []);
