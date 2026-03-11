@@ -203,7 +203,10 @@ const QuizComponent = () => {
     }
   };
 
-  const percentageScore = (score / questions.length) * 100;
+  const normalizedPurpose = (purpose || "").toLowerCase();
+  const displayedScore = normalizedPurpose === "exam" ? Math.min(score, 40) : score;
+  const displayedTotal = normalizedPurpose === "exam" ? 40 : questions.length;
+  const percentageScore = displayedTotal > 0 ? (displayedScore / displayedTotal) * 100 : 0;
 
   const fetchStudentId = async (studentName, studentClass) => {
     try {
@@ -299,7 +302,6 @@ const QuizComponent = () => {
         if (!subjectEntry.remark) subjectEntry.remark = "";
         if (!subjectEntry.project) subjectEntry.project = "";
         
-        // Clamp exam score to a maximum of 40 for main exam
         if (scoreField === 'exam') {
           const currentExam = parseFloat(subjectEntry.examination || 0);
           if (currentExam > 40) {
@@ -481,7 +483,7 @@ Score: ${Math.round((score / questions.length) * 100)}%`;
                   <p>Your {purpose === 'midterm' ? 'mid-term test' : purpose === 'exam' ? 'exam' : 'practice test'} has been submitted successfully.</p>
                   <p>{getCongratulationMessage(percentageScore)}</p>
                   <p><strong>Subject:</strong> {subject}</p>
-                  <p><strong>Score:</strong> {score} out of {questions.length} ({percentageScore.toFixed(2)}%)</p>
+                  <p><strong>Score:</strong> {displayedScore} out of {displayedTotal} ({percentageScore.toFixed(2)}%)</p>
                   <button onClick={handleSubmitExam} className="btn btn-primary mt-3">
                     {isSubmitted ? "Exam Submitted Successfully" : "Submit Exam"}
                   </button>
