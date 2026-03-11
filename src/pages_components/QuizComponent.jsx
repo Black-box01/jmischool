@@ -299,9 +299,17 @@ const QuizComponent = () => {
         if (!subjectEntry.remark) subjectEntry.remark = "";
         if (!subjectEntry.project) subjectEntry.project = "";
         
+        // Clamp exam score to a maximum of 40 for main exam
+        if (scoreField === 'exam') {
+          const currentExam = parseFloat(subjectEntry.examination || 0);
+          if (currentExam > 40) {
+            subjectEntry.examination = '40';
+          }
+        }
+        
         // Update total
         const testScore = parseFloat(subjectEntry.test || 0);
-        const examScore = parseFloat(subjectEntry.examination || 0);
+        const examScore = Math.min(parseFloat(subjectEntry.examination || 0), 40);
         const projectScore = parseFloat(subjectEntry.project || 0);
         subjectEntry.total = testScore + examScore + projectScore;
         
