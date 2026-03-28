@@ -20,20 +20,46 @@
 //   }
 // };
 
-// Function to get admin email from Supabase settings
-const getAdminEmail = async (supabase) => {
+// Function to get all email recipients from Supabase settings
+const getEmailRecipients = async (supabase) => {
   try {
     const { data: settings, error } = await supabase
       .from('jmis_settings')
-      .select('adminEmail')
+      .select('adminEmail, additionalEmails')
       .limit(1);
 
     if (error) {
-      console.error('Error fetching admin email from settings:', error);
+      console.error('Error fetching email recipients from settings:', error);
       return null;
     }
 
-    return settings && settings.length > 0 ? settings[0].adminEmail : null;
+    const recipients = [];
+    
+    if (settings && settings.length > 0) {
+      // Add admin email
+      if (settings[0].adminEmail) {
+        recipients.push(settings[0].adminEmail);
+      }
+      
+      // Add additional emails if they exist (comma-separated)
+      if (settings[0].additionalEmails) {
+        const additionalEmails = settings[0].additionalEmails.split(',').map(email => email.trim());
+        recipients.push(...additionalEmails);
+      }
+    }
+    
+    return recipients.length > 0 ? recipients : null;
+  } catch (error) {
+    console.error('Error getting email recipients:', error);
+    return null;
+  }
+};
+
+// Function to get admin email from Supabase settings
+const getAdminEmail = async (supabase) => {
+  try {
+    const recipients = await getEmailRecipients(supabase);
+    return recipients && recipients.length > 0 ? recipients[0] : null;
   } catch (error) {
     console.error('Error getting admin email:', error);
     return null;
@@ -43,18 +69,24 @@ const getAdminEmail = async (supabase) => {
 // Function to send email notification
 const sendEmailNotification = async (supabase, subject, message, recipients = null) => {
   try {
-    // If no recipients provided, ensure admin email is configured
-    let adminEmail = null;
-    if (!recipients) {
-        adminEmail = await getAdminEmail(supabase);
-        
-        if (!adminEmail) {
-          console.warn('Admin email not configured in jmis_settings');
-          return { success: false, error: 'Admin email not configured' };
-        }
+    let emailRecipients = recipients;
+    
+    // If no recipients provided, get all configured recipients from database
+    if (!emailRecipients) {
+      emailRecipients = await getEmailRecipients(supabase);
+      
+      if (!emailRecipients || emailRecipients.length === 0) {
+        console.warn('⚠️ No email recipients configured in jmis_settings');
+        return { success: false, error: 'No email recipients configured' };
+      }
     }
 
-    // Send email via API
+    // Ensure it's always an array
+    const recipientArray = Array.isArray(emailRecipients) ? emailRecipients : [emailRecipients];
+
+    console.log('📧 Sending email to:', recipientArray.join(', '));
+
+    // Send email via API - this works in both development and production
     const response = await fetch('/api/send-email', {
       method: 'POST',
       headers: {
@@ -63,27 +95,28 @@ const sendEmailNotification = async (supabase, subject, message, recipients = nu
       body: JSON.stringify({
         subject: subject,
         message: message,
-        recipients: recipients
+        recipients: recipientArray
       })
     });
 
     const result = await response.json();
     
     if (response.ok) {
-      console.log('Email sent successfully to:', recipients ? (Array.isArray(recipients) ? recipients.join(', ') : recipients) : adminEmail);
-      console.log('Message ID:', result.messageId);
+      console.log('✅ Email sent successfully to:', recipientArray.join(', '));
+      console.log('📨 Message ID:', result.messageId);
       return { success: true, messageId: result.messageId };
     } else {
-      console.error('Error sending email:', result.error);
+      console.error('❌ Error sending email:', result.error);
       return { success: false, error: result.error };
     }
   } catch (error) {
-    console.error('Error sending email:', error);
+    console.error('❌ Error sending email:', error);
     return { success: false, error: error.message };
   }
 };
 
 module.exports = {
   sendEmailNotification,
+  getEmailRecipients,
   getAdminEmail
 };

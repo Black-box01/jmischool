@@ -8,6 +8,7 @@ import 'react-toastify/dist/ReactToastify.css';
 import { supabase } from "../supabaseClient.js";
 import { sendEmailNotification } from '../api/emailNotificationService';
 import '../styles/QuizComponent.css';
+import '../styles/DetailedResults.css';
 import { FaCheck, FaTrophy, FaEye, FaEyeSlash } from 'react-icons/fa';
 import { schoolSubjects } from '../utils/subjectUtils';
 
@@ -39,6 +40,16 @@ const QuizComponent = () => {
   const [passwordInput, setPasswordInput] = useState(""); // State to manage password input visibility
   const [showPassword, setShowPassword] = useState(false); // State to manage password visibility
   const [isSubmitted, setIsSubmitted] = useState(false); // State to manage submission status
+  
+  // Network reliability features
+  const [networkStatus, setNetworkStatus] = useState({ isOnline: true, quality: 'good' });
+  const [saveAttempts, setSaveAttempts] = useState(0);
+  const [pendingResult, setPendingResult] = useState(null);
+  const [isSaving, setIsSaving] = useState(false);
+  
+  // Result review features
+  const [showDetailedResults, setShowDetailedResults] = useState(false);
+  const [selectedQuestionIndex, setSelectedQuestionIndex] = useState(null);
 
   useEffect(() => {
     const fetchQuestions = async () => {
@@ -97,6 +108,38 @@ const QuizComponent = () => {
       }
     };
     fetchAdminPassword();
+  }, []);
+
+  // Network quality monitoring - check every 5 seconds
+  useEffect(() => {
+    const checkNetworkQuality = async () => {
+      const startTime = Date.now();
+      try {
+        // Test connectivity with a quick Supabase query
+        const { error } = await supabase
+          .from('jmis_cbtQuestions')
+          .select('id')
+          .limit(1)
+          .maybeSingle();
+        
+        const latency = Date.now() - startTime;
+        
+        if (error) {
+          setNetworkStatus({ isOnline: false, quality: 'offline' });
+        } else {
+          setNetworkStatus({
+            isOnline: true,
+            quality: latency < 1000 ? 'good' : latency < 3000 ? 'poor' : 'offline'
+          });
+        }
+      } catch {
+        setNetworkStatus({ isOnline: false, quality: 'offline' });
+      }
+    };
+
+    checkNetworkQuality();
+    const interval = setInterval(checkNetworkQuality, 5000);
+    return () => clearInterval(interval);
   }, []);
 
   useEffect(() => {
@@ -208,6 +251,413 @@ const QuizComponent = () => {
   const displayedTotal = normalizedPurpose === "exam" ? 40 : questions.length;
   const percentageScore = displayedTotal > 0 ? (displayedScore / displayedTotal) * 100 : 0;
 
+  // Categorize questions for detailed review
+  const getQuestionCategories = () => {
+    const correct = [];
+    const incorrect = [];
+    const unattempted = [];
+
+    questions.forEach((question, index) => {
+      const userAnswer = answers[index];
+      
+      if (userAnswer === undefined) {
+        unattempted.push({
+          questionNumber: index + 1,
+          questionText: question.questionText,
+          options: question.answerOptions
+        });
+      } else {
+        const isCorrect = question.answerOptions[userAnswer]?.isCorrect;
+        if (isCorrect) {
+          correct.push({
+            questionNumber: index + 1,
+            questionText: question.questionText,
+            selectedOption: userAnswer,
+            selectedText: question.answerOptions[userAnswer].answerText,
+            options: question.answerOptions
+          });
+        } else {
+          incorrect.push({
+            questionNumber: index + 1,
+            questionText: question.questionText,
+            selectedOption: userAnswer,
+            selectedText: question.answerOptions[userAnswer].answerText,
+            correctOption: question.answerOptions.findIndex(opt => opt.isCorrect),
+            correctText: question.answerOptions.find(opt => opt.isCorrect)?.answerText,
+            options: question.answerOptions
+          });
+        }
+      }
+    });
+
+    return { correct, incorrect, unattempted };
+  };
+
+  const handleDownloadResultsReview = () => {
+    const categories = getQuestionCategories();
+    
+    // Determine school name based on class/year
+    const schoolName = (newClass.toLowerCase().includes('year') && 
+                       (parseInt(newClass.split(' ')[1]) >= 7 || 
+                        ['jss1', 'jss2', 'jss3', 'ss1', 'ss2', 'ss3'].includes(newClass.toLowerCase()))) 
+      ? 'Jeshurun Montessori International High School'
+      : 'Jeshurun Montessori International School';
+    
+    // Create a new window for printing
+    const printWindow = window.open('', '_blank');
+    
+    // Generate HTML content with exact styling
+    const htmlContent = `
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Detailed CBT Results - ${name}</title>
+  <style>
+    @page {
+      margin: 1.5cm;
+      size: A4;
+    }
+    
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+      color-adjust: exact !important;
+    }
+    
+    body {
+      font-family: Arial, sans-serif;
+      line-height: 1.6;
+      color: #000;
+      font-size: 11pt;
+    }
+    
+    .header {
+      border-bottom: 3px solid #007bff;
+      padding-bottom: 20px;
+      margin-bottom: 20px;
+    }
+    
+    .school-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 15px;
+    }
+    
+    .school-logo {
+      width: 80px;
+      height: 80px;
+      object-fit: contain;
+    }
+    
+    .school-info {
+      flex: 1;
+      text-align: center;
+    }
+    
+    h1 {
+      color: #2c3e50;
+      font-size: 24pt;
+      margin-bottom: 5px;
+    }
+    
+    .subtitle {
+      color: #7f8c8d;
+      font-size: 14pt;
+      font-weight: normal;
+    }
+    
+    h2 {
+      color: #34495e;
+      font-size: 18pt;
+      margin-top: 20px;
+      margin-bottom: 15px;
+      border-bottom: 2px solid #3498db;
+      padding-bottom: 5px;
+    }
+    
+    h3 {
+      color: #2c3e50;
+      font-size: 14pt;
+      margin-top: 15px;
+      margin-bottom: 10px;
+    }
+    
+    .student-info {
+      background: #f8f9fa;
+      padding: 15px;
+      border-radius: 8px;
+      margin-top: 10px;
+    }
+    
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    
+    .info-item {
+      margin-bottom: 8px;
+    }
+    
+    .info-label {
+      font-weight: bold;
+      color: #495057;
+    }
+    
+    .summary-stats {
+      background: #f8f9fa;
+      padding: 20px;
+      border-radius: 8px;
+      margin: 20px 0;
+    }
+    
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 15px;
+      margin-top: 15px;
+    }
+    
+    .stat-card {
+      padding: 15px;
+      border-radius: 5px;
+      text-align: center;
+    }
+    
+    .stat-correct {
+      background: #d4edda;
+      color: #155724;
+    }
+    
+    .stat-incorrect {
+      background: #f8d7da;
+      color: #721c24;
+    }
+    
+    .stat-unattempted {
+      background: #fff3cd;
+      color: #856404;
+    }
+    
+    .stat-total {
+      background: #d1ecf1;
+      color: #0c5460;
+    }
+    
+    .stat-number {
+      font-size: 2rem;
+      font-weight: bold;
+      margin-bottom: 5px;
+    }
+    
+    .stat-label {
+      font-size: 0.9rem;
+    }
+    
+    .question-card {
+      border: 2px solid;
+      border-radius: 8px;
+      padding: 15px;
+      margin-bottom: 15px;
+      page-break-inside: avoid;
+    }
+    
+    .question-correct {
+      border-color: #28a745;
+      background: #d4edda;
+    }
+    
+    .question-incorrect {
+      border-color: #dc3545;
+      background: #f8d7da;
+    }
+    
+    .question-unattempted {
+      border-color: #ffc107;
+      background: #fff3cd;
+    }
+    
+    .question-title {
+      font-weight: bold;
+      font-size: 12pt;
+      margin-bottom: 10px;
+    }
+    
+    .option {
+      padding: 8px;
+      margin: 5px 0;
+      border-radius: 4px;
+      border: 1px solid #ddd;
+    }
+    
+    .option-correct {
+      background: #28a745;
+      color: white;
+      border-color: #28a745;
+    }
+    
+    .option-user-wrong {
+      background: #ffc107;
+      color: black;
+      border-color: #007bff;
+      border-width: 2px;
+    }
+    
+    .footer {
+      margin-top: 30px;
+      padding-top: 20px;
+      border-top: 2px solid #007bff;
+      text-align: center;
+      color: #6c757d;
+    }
+    
+    @media print {
+      body {
+        font-size: 11pt;
+      }
+      
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="school-header">
+      <img src="${window.location.origin}/logo.jpg" alt="School Logo" class="school-logo" />
+      <div class="school-info">
+        <h1>${schoolName}</h1>
+        <div class="subtitle">Detailed CBT Exam Results - Review</div>
+      </div>
+    </div>
+    <div class="student-info">
+      <div class="info-grid">
+        <div class="info-item">
+          <div class="info-label">Student Name:</div>
+          <div>${name}</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">Class:</div>
+          <div>${newClass}</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">Subject:</div>
+          <div>${subject}</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">Exam Type:</div>
+          <div>${purpose === 'midterm' || purpose === 'test' ? 'Mid-term Exam' : purpose === 'exam' ? 'Final Exam' : 'Practice Test'}</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">Term:</div>
+          <div>${currentTerm || 'N/A'}</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">Date:</div>
+          <div>${new Date().toLocaleDateString()}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="summary-stats">
+    <h2>Exam Summary</h2>
+    <div class="stats-grid">
+      <div class="stat-card stat-correct">
+        <div class="stat-number">${categories.correct.length}</div>
+        <div class="stat-label">Correct</div>
+      </div>
+      <div class="stat-card stat-incorrect">
+        <div class="stat-number">${categories.incorrect.length}</div>
+        <div class="stat-label">Incorrect</div>
+      </div>
+      <div class="stat-card stat-unattempted">
+        <div class="stat-number">${categories.unattempted.length}</div>
+        <div class="stat-label">Unattempted</div>
+      </div>
+      <div class="stat-card stat-total">
+        <div class="stat-number">${questions.length}</div>
+        <div class="stat-label">Total</div>
+      </div>
+    </div>
+  </div>
+
+  ${categories.correct.length > 0 ? `
+  <h2>✅ Correct Answers (${categories.correct.length})</h2>
+  ${categories.correct.map(item => `
+    <div class="question-card question-correct">
+      <div class="question-title">Question ${item.questionNumber}: ${item.questionText}</div>
+      <div style="margin-top: 10px;">
+        ${item.options.map((opt, idx) => `
+          <div class="option ${opt.isCorrect ? 'option-correct' : ''}" style="${answers[item.questionNumber - 1] === idx ? 'border: 2px solid #007bff;' : ''}">
+            ${String.fromCharCode(65 + idx)}. ${opt.answerText}${opt.isCorrect ? ' ✓' : ''}${answers[item.questionNumber - 1] === idx ? ' (Your Answer)' : ''}
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `).join('')}
+  ` : ''}
+
+  ${categories.incorrect.length > 0 ? `
+  <h2>❌ Incorrect Answers (${categories.incorrect.length})</h2>
+  ${categories.incorrect.map(item => `
+    <div class="question-card question-incorrect">
+      <div class="question-title">Question ${item.questionNumber}: ${item.questionText}</div>
+      <div style="margin-top: 10px;">
+        ${item.options.map((opt, idx) => `
+          <div class="option ${opt.isCorrect ? 'option-correct' : ''}" style="${answers[item.questionNumber - 1] === idx ? 'border: 2px solid #007bff; background: #ffc107; color: black;' : ''}">
+            ${String.fromCharCode(65 + idx)}. ${opt.answerText}${opt.isCorrect ? ' ✓ Correct Answer' : ''}${answers[item.questionNumber - 1] === idx ? ' (Your Answer)' : ''}
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `).join('')}
+  ` : ''}
+
+  ${categories.unattempted.length > 0 ? `
+  <h2>⏭️ Unattempted Questions (${categories.unattempted.length})</h2>
+  ${categories.unattempted.map(item => `
+    <div class="question-card question-unattempted">
+      <div class="question-title">Question ${item.questionNumber}: ${item.questionText}</div>
+      <div style="margin-top: 10px;">
+        ${item.options.map((opt, idx) => `
+          <div class="option ${opt.isCorrect ? 'option-correct' : ''}">
+            ${String.fromCharCode(65 + idx)}. ${opt.answerText}${opt.isCorrect ? ' ✓ Correct Answer' : ''}
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `).join('')}
+  ` : ''}
+
+  <div class="footer">
+    <div><strong>Generated:</strong> ${new Date().toLocaleString()}</div>
+    <div>JMIC CBT Examination System</div>
+  </div>
+
+  <script>
+    window.onload = function() {
+      window.print();
+      window.onafterprint = function() {
+        window.close();
+      };
+    };
+  </script>
+</body>
+</html>
+    `;
+
+    printWindow.document.write(htmlContent);
+    printWindow.document.close();
+    
+    toast.success('PDF generation started - select "Save as PDF" in print dialog!');
+  };
+
   const fetchStudentId = async (studentName, studentClass) => {
     try {
       const { data, error } = await supabase
@@ -239,18 +689,9 @@ const QuizComponent = () => {
     return "E";
   };
 
-  const uploadResults = async () => {
-    // Don't save practice scores
-    if (purpose === 'practice') {
-      toast.success("Practice test completed! Results not saved.");
-      return;
-    }
-
+  const prepareResultData = async () => {
     const studentId = await fetchStudentId(name, newClass);
-    if (!studentId) {
-      toast.error("Error: Unable to fetch student ID.");
-      return;
-    }
+    if (!studentId) return null;
 
     const isMidterm = purpose && (purpose.toLowerCase() === 'midterm' || purpose.toLowerCase() === 'test');
     const isExamPurpose = purpose && purpose.toLowerCase() === 'exam';
@@ -258,172 +699,292 @@ const QuizComponent = () => {
     const midtermStoredScore = isMidterm ? Math.min(rawScore, 30) : rawScore;
     const examStoredScore = isExamPurpose ? Math.min(rawScore, 40) : rawScore;
 
-    // Always use the standard term subjects columns
-    const termKey = currentTerm === "1st Term"
-        ? "term1Subjects"
-        : currentTerm === "2nd Term"
-          ? "term2Subjects"
-          : "term3Subjects";
+    const termKey = currentTerm === "1st Term" ? "term1Subjects"
+      : currentTerm === "2nd Term" ? "term2Subjects"
+      : "term3Subjects";
     
-    // Determine the field to update based on purpose
-    // midterm/test -> ca1 (test), exam -> exam
     const scoreField = (purpose === 'midterm' || purpose === 'test') ? 'ca1' : 'exam';
+    const normalizeSubjectKey = (name) => name.toLowerCase().replace(/[\s.]/g, '');
 
-    try {
-      const { data: existingResultData, error: fetchError } = await supabase
-        .from("jmis_result")
-        .select(termKey)
-        .eq("studentId", studentId)
-        .maybeSingle();
+    const { data: existingResultData } = await supabase
+      .from("jmis_result")
+      .select(termKey)
+      .eq("studentId", studentId)
+      .maybeSingle();
 
-      if (fetchError) {
-        throw fetchError;
-      }
+    let termSubjects = existingResultData ? existingResultData[termKey] || [] : [];
+    const subjectIndex = termSubjects.findIndex((item) => normalizeSubjectKey(item.subjectName) === normalizeSubjectKey(subject));
 
-      let termSubjects = existingResultData ? existingResultData[termKey] || [] : [];
+    if (subjectIndex !== -1) {
+      const subjectEntry = termSubjects[subjectIndex];
+      if (scoreField === 'ca1') subjectEntry.test = midtermStoredScore.toString();
+      else if (scoreField === 'exam') subjectEntry.examination = examStoredScore.toString();
       
-      const normalizeSubjectKey = (name) => name.toLowerCase().replace(/[\s.]/g, '');
-      // Calculate score for the subject
+      if (!subjectEntry.grade) subjectEntry.grade = "";
+      if (!subjectEntry.remark) subjectEntry.remark = "";
+      if (!subjectEntry.project) subjectEntry.project = "";
       
-      const subjectIndex = termSubjects.findIndex((item) => normalizeSubjectKey(item.subjectName) === normalizeSubjectKey(subject));
-
-      if (subjectIndex !== -1) {
-        // Update existing subject entry in termSubjects
-        const subjectEntry = termSubjects[subjectIndex];
-        
-        if (scoreField === 'ca1') {
-          subjectEntry.test = midtermStoredScore.toString();
-        } else if (scoreField === 'exam') {
-          subjectEntry.examination = examStoredScore.toString();
-        }
-        
-        // Ensure other fields exist if they don't
-        if (!subjectEntry.grade) subjectEntry.grade = "";
-        if (!subjectEntry.remark) subjectEntry.remark = "";
-        if (!subjectEntry.project) subjectEntry.project = "";
-        
-        if (scoreField === 'exam') {
-          const currentExam = parseFloat(subjectEntry.examination || 0);
-          if (currentExam > 40) {
-            subjectEntry.examination = '40';
-          }
-        }
-        
-        // Update total
-        const testScore = parseFloat(subjectEntry.test || 0);
-        const examScore = Math.min(parseFloat(subjectEntry.examination || 0), 40);
-        const projectScore = parseFloat(subjectEntry.project || 0);
-        subjectEntry.total = testScore + examScore + projectScore;
-        
-      } else {
-        // Add new subject entry to termSubjects
-        const normalizedClassKey = newClass.toLowerCase().replace(/\s+/g, '');
-        const availableSubjects = schoolSubjects[normalizedClassKey] || [];
-        const canonicalSubject = availableSubjects.find(s => normalizeSubjectKey(s) === normalizeSubjectKey(subject)) || subject;
-
-        termSubjects.push({
-          subjectName: canonicalSubject,
-          test: scoreField === 'ca1' ? midtermStoredScore.toString() : "",
-          grade: "",
-          total: scoreField === 'exam' ? examStoredScore : midtermStoredScore,
-          remark: "",
-          project: "",
-          examination: scoreField === 'exam' ? examStoredScore.toString() : "",
-        });
+      if (scoreField === 'exam' && parseFloat(subjectEntry.examination || 0) > 40) {
+        subjectEntry.examination = '40';
       }
+      
+      subjectEntry.total = parseFloat(subjectEntry.test || 0) + Math.min(parseFloat(subjectEntry.examination || 0), 40) + parseFloat(subjectEntry.project || 0);
+    } else {
+      const normalizedClassKey = newClass.toLowerCase().replace(/\s+/g, '');
+      const availableSubjects = schoolSubjects[normalizedClassKey] || [];
+      const canonicalSubject = availableSubjects.find(s => normalizeSubjectKey(s) === normalizeSubjectKey(subject)) || subject;
 
-      const formatClassName = (cls) => {
-        // Assuming cls format is like "Year 1", "JSS 1", etc.
-        // If it comes as "Year1" or "year 1", we standardize it.
-        // User requested "YEAR 1" format.
-        if (!cls) return "";
-        return cls.toUpperCase();
-      };
+      termSubjects.push({
+        subjectName: canonicalSubject,
+        test: scoreField === 'ca1' ? midtermStoredScore.toString() : "",
+        grade: "",
+        total: scoreField === 'exam' ? examStoredScore : midtermStoredScore,
+        remark: "",
+        project: "",
+        examination: scoreField === 'exam' ? examStoredScore.toString() : "",
+      });
+    }
 
-      const formattedClass = formatClassName(newClass);
+    const formatClassName = (cls) => cls ? cls.toUpperCase() : "";
+    const formattedClass = formatClassName(newClass);
 
-      let updatedResultData = {
+    return {
+      studentId,
+      updatedData: {
         studentId,
         studentName: name,
         studentClass: formattedClass,
         [termKey]: termSubjects,
-      };
-
-      const createResultData = {
+      },
+      newData: {
         studentId,
         studentName: name,
         studentClass: formattedClass,
         [termKey]: schoolSubjects[newClass.toLowerCase().replace(/\s+/g, '')].map((subj) => ({
-              subjectName: subj,
-              test: normalizeSubjectKey(subj) === normalizeSubjectKey(subject) && scoreField === 'ca1' ? midtermStoredScore.toString() : "",
-              grade: "", 
-              total: normalizeSubjectKey(subj) === normalizeSubjectKey(subject) && scoreField === 'ca1'
-                ? midtermStoredScore
-                : (normalizeSubjectKey(subj) === normalizeSubjectKey(subject) && scoreField === 'exam' ? examStoredScore : 0),
-              remark: "", 
-              project: "", 
-              examination: normalizeSubjectKey(subj) === normalizeSubjectKey(subject) && scoreField === 'exam' ? examStoredScore.toString() : "",
-          })),
-      };
+          subjectName: subj,
+          test: normalizeSubjectKey(subj) === normalizeSubjectKey(subject) && scoreField === 'ca1' ? midtermStoredScore.toString() : "",
+          grade: "", 
+          total: normalizeSubjectKey(subj) === normalizeSubjectKey(subject) && scoreField === 'ca1'
+            ? midtermStoredScore
+            : (normalizeSubjectKey(subj) === normalizeSubjectKey(subject) && scoreField === 'exam' ? examStoredScore : 0),
+          remark: "", 
+          project: "", 
+          examination: normalizeSubjectKey(subj) === normalizeSubjectKey(subject) && scoreField === 'exam' ? examStoredScore.toString() : "",
+        })),
+      },
+      existingResult: !!existingResultData
+    };
+  };
 
-      try {
-        if (existingResultData) {
-          // Update record
-          const { data, error } = await supabase
-            .from("jmis_result")
-            .update(updatedResultData)
-            .eq("studentId", studentId);
-
-          if (error) {
-            throw error;
-          }
-
-          // Send email notification for updated results
-          const emailSubject = `CBT ${(purpose === 'midterm' || purpose === 'test') ? 'Mid-term Test' : 'Exam'} Result Updated`;
-          const emailMessage = `A CBT result has been updated:
-
-Student Name: ${name}
-Class: ${newClass}
-Subject: ${subject}
-Type: ${(purpose === 'midterm' || purpose === 'test') ? 'Mid-term Test' : 'Exam'}
-Score: ${Math.round((score / questions.length) * 100)}%`;
-          await sendEmailNotification(supabase, emailSubject, emailMessage);
-
-          toast.success("Results updated successfully!");
-        } else {
-          // Create new record
-          const { data, error } = await supabase
-            .from("jmis_result")
-            .insert([createResultData]);
-
-          if (error) {
-            throw error;
-          }
-
-          // Send email notification for new results
-          const emailSubject = `New CBT ${(purpose === 'midterm' || purpose === 'test') ? 'Mid-term Test' : 'Exam'} Result Uploaded`;
-          const emailMessage = `A new CBT result has been uploaded:
-
-Student Name: ${name}
-Class: ${newClass}
-Subject: ${subject}
-Type: ${(purpose === 'midterm' || purpose === 'test') ? 'Mid-term Test' : 'Exam'}
-Score: ${Math.round((score / questions.length) * 100)}%`;
-          await sendEmailNotification(supabase, emailSubject, emailMessage);
-
-          toast.success("Results uploaded successfully!");
-        }
-      } catch (err) {
-        toast.error("Error uploading results: " + err.message);
+  const saveResultToDatabase = async (resultData) => {
+    try {
+      if (resultData.existingResult) {
+        const { error } = await supabase
+          .from("jmis_result")
+          .update(resultData.updatedData)
+          .eq("studentId", resultData.studentId);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from("jmis_result")
+          .insert([resultData.newData]);
+        if (error) throw error;
       }
-    } catch (err) {
-      toast.error("Error uploading results: " + err.message);
+      return true;
+    } catch (error) {
+      console.error('Error saving result:', error);
+      return false;
     }
+  };
+
+  const sendResultEmail = async () => {
+    console.log('📧 [SendResultEmail] Starting email process...');
+    
+    const isMidterm = purpose && (purpose.toLowerCase() === 'midterm' || purpose.toLowerCase() === 'test');
+    const examType = isMidterm ? 'Mid-term Test' : 'Exam';
+    const action = pendingResult ? 'Updated' : 'Submitted';
+    
+    console.log(`📝 [SendResultEmail] Exam Type: ${examType}, Action: ${action}`);
+    
+    // Format detailed scores like in Result.jsx
+    const detailedScores = questions.map((q, idx) => {
+      const userAnswer = answers[idx];
+      const isCorrect = userAnswer !== undefined && q.answerOptions[userAnswer]?.isCorrect;
+      return `Q${idx + 1}: ${isCorrect ? '✓ Correct' : (userAnswer === undefined ? '⏭ Unattempted' : '✗ Wrong')}`;
+    }).join('\n');
+    
+    const emailSubject = `CBT ${examType} Result ${action} - ${name}`;
+    const emailMessage = `Student has ${action.toLowerCase()} a CBT ${examType.toLowerCase()}:
+
+Student Name: ${name}
+Class: ${newClass}
+Term: ${currentTerm || 'N/A'}
+Subject: ${subject}
+Exam Type: ${examType}
+
+Performance Summary:
+Total Questions: ${questions.length}
+Correct Answers: ${score}
+Incorrect Answers: ${getQuestionCategories().incorrect.length}
+Unattempted: ${getQuestionCategories().unattempted.length}
+Score: ${displayedScore}/${displayedTotal}
+Percentage: ${percentageScore.toFixed(2)}%
+Grade: ${calculateMidtermGrade(score)}
+
+Detailed Breakdown:
+${detailedScores}
+
+---
+Automated notification from JMIC CBT System`;
+
+    // Send to specific recipients like in Result.jsx
+    const recipients = ['rhemaexpertsolutions@gmail.com', 'onyevid@gmail.com'];
+    
+    console.log('📨 [SendResultEmail] Recipients:', recipients.join(', '));
+    console.log('📄 [SendResultEmail] Subject:', emailSubject);
+    
+    try {
+      console.log('📤 [SendResultEmail] Calling sendEmailNotification...');
+      const result = await sendEmailNotification(supabase, emailSubject, emailMessage, recipients);
+      if (result && result.success) {
+        console.log('✅ [SendResultEmail] Email sent successfully to:', recipients.join(', '));
+      } else {
+        console.warn('⚠️ [SendResultEmail] Email sending may have failed:', result);
+      }
+    } catch (error) {
+      console.error('❌ [SendResultEmail] Email error:', error.message);
+    }
+  };
+
+  const uploadResults = async () => {
+    console.log('📝 [UploadResults] Starting upload process...');
+    
+    // Don't save practice scores
+    if (purpose === 'practice') {
+      console.log('ℹ️ [UploadResults] Practice test - skipping save');
+      toast.success("Practice test completed! Results not saved.");
+      return;
+    }
+
+    // Check network before attempting save
+    if (networkStatus.quality === 'offline') {
+      console.error('❌ [UploadResults] Network is offline');
+      toast.error('No internet connection. Please check your network and try again.');
+      return;
+    }
+
+    setIsSaving(true);
+    const resultData = await prepareResultData();
+    
+    if (!resultData) {
+      console.error('❌ [UploadResults] Failed to prepare result data');
+      toast.error("Error: Unable to fetch student ID.");
+      setIsSaving(false);
+      return;
+    }
+
+    console.log('📊 [UploadResults] Result data prepared:', resultData);
+    
+    // Attempt to save
+    const success = await saveResultToDatabase(resultData);
+    
+    console.log('💾 [UploadResults] Database save result:', success ? 'SUCCESS' : 'FAILED');
+    
+    if (success) {
+      console.log('📧 [UploadResults] Sending email notification...');
+      await sendResultEmail();
+      console.log('✅ [UploadResults] Upload complete');
+      toast.success(pendingResult ? "Results saved successfully!" : "Results uploaded successfully!");
+      setPendingResult(null);
+      setSaveAttempts(0);
+    } else {
+      console.error('❌ [UploadResults] Save failed, setting pending result');
+      setPendingResult(resultData);
+      setSaveAttempts(prev => prev + 1);
+      toast.error('Failed to save due to network issues. Click "Retry Save" to try again.');
+    }
+    
+    setIsSaving(false);
+  };
+
+  const handleRetrySave = async () => {
+    if (!pendingResult) return;
+    
+    if (networkStatus.quality === 'offline') {
+      toast.error('Still offline. Please check your connection.');
+      return;
+    }
+
+    setIsSaving(true);
+    const success = await saveResultToDatabase(pendingResult);
+    
+    if (success) {
+      await sendResultEmail();
+      setPendingResult(null);
+      setSaveAttempts(0);
+      toast.success("Results saved successfully!");
+    } else {
+      setSaveAttempts(prev => prev + 1);
+      toast.error(`Save failed again (${saveAttempts + 1}/3). Please check your connection.`);
+      
+      if (saveAttempts >= 2) {
+        toast.error('Maximum retry attempts reached. Please contact support.');
+      }
+    }
+    
+    setIsSaving(false);
+  };
+
+  const handleDownloadResult = () => {
+    const resultText = `
+CBT EXAM RESULT
+===============
+
+Student Details:
+- Name: ${name}
+- Class: ${newClass}
+- Term: ${currentTerm}
+- Subject: ${subject}
+
+Score:
+- Obtained: ${score}/${questions.length}
+- Percentage: ${((score / questions.length) * 100).toFixed(2)}%
+- Purpose: ${purpose}
+
+Generated: ${new Date().toLocaleString()}
+    `.trim();
+
+    const blob = new Blob([resultText], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${name}_${subject}_result.txt`;
+    link.click();
+    URL.revokeObjectURL(url);
+    
+    toast.success('Result downloaded!');
   };
 
   return (
     <div className="container m-5 p-5">
       <ToastContainer />
+      
+      {/* Network Status Indicator */}
+      <div style={{
+        position: 'fixed',
+        top: '20px',
+        right: '20px',
+        zIndex: 9999,
+        padding: '8px 16px',
+        borderRadius: '20px',
+        fontWeight: 'bold',
+        boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
+        backgroundColor: networkStatus.quality === 'good' ? '#4CAF50' : networkStatus.quality === 'poor' ? '#FFC107' : '#F44336',
+        color: 'white'
+      }}>
+        {networkStatus.quality === 'good' ? '✓ Good Network' : networkStatus.quality === 'poor' ? '⚠ Poor Network' : '✗ Offline'}
+      </div>
+
       <nav className="navbar navbar-light bg-light cbtNavbar">
         <div className="navbar-brand" style={{display: 'flex', gap: '20px', alignItems: 'center'}}>
           <img src={logo} width="60" height="60" className="d-inline-block align-top" alt="" />
@@ -484,12 +1045,63 @@ Score: ${Math.round((score / questions.length) * 100)}%`;
                   <p>{getCongratulationMessage(percentageScore)}</p>
                   <p><strong>Subject:</strong> {subject}</p>
                   <p><strong>Score:</strong> {displayedScore} out of {displayedTotal} ({percentageScore.toFixed(2)}%)</p>
-                  <button onClick={handleSubmitExam} className="btn btn-primary mt-3">
-                    {isSubmitted ? "Exam Submitted Successfully" : "Submit Exam"}
-                  </button>
-                  <button onClick={() => {
-                    router.push('/quiz');
-                  }} className="btn btn-secondary mt-3">Finish</button>
+                  
+                  {/* Show retry save button if save failed */}
+                  {pendingResult && (
+                    <div style={{ 
+                      marginTop: '20px', 
+                      padding: '15px', 
+                      backgroundColor: '#fff3cd', 
+                      borderLeft: '4px solid #ffc107',
+                      borderRadius: '4px'
+                    }}>
+                      <p style={{ color: '#856404', marginBottom: '10px' }}>
+                        ⚠️ Results not saved to database due to network issues.
+                        {saveAttempts > 0 && ` (Attempted ${saveAttempts} time(s))`}
+                      </p>
+                      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                        <button 
+                          onClick={handleRetrySave} 
+                          disabled={isSaving || networkStatus.quality === 'offline'}
+                          className="btn btn-warning"
+                        >
+                          {isSaving ? 'Saving...' : 'Retry Save'}
+                        </button>
+                        <button onClick={handleDownloadResult} className="btn btn-success">
+                          Download Result
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  
+                  {/* Action Buttons - Single Row */}
+                  <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '20px' }}>
+                    <button 
+                      onClick={handleSubmitExam} 
+                      className="btn btn-primary"
+                      disabled={isSaving}
+                    >
+                      {isSaving ? 'Saving...' : isSubmitted ? "✓ Exam Submitted" : "Submit Exam"}
+                    </button>
+                    {!pendingResult && (
+                      <>
+                        <button onClick={handleDownloadResult} className="btn btn-success">
+                          📥 Download Result
+                        </button>
+                        <button onClick={() => {
+                          router.push('/quiz');
+                        }} className="btn btn-secondary">
+                          Finish
+                        </button>
+                        <button 
+                          onClick={() => setShowDetailedResults(true)} 
+                          className="btn btn-info"
+                        >
+                          📊 View Detailed Results
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
               </div>
             ) : (
@@ -532,6 +1144,292 @@ Score: ${Math.round((score / questions.length) * 100)}%`;
             )}
           </div>
         </>
+      )}
+      
+      {/* Detailed Results Modal */}
+      {showDetailedResults && (
+        <div className="detailed-results-modal" style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0,0,0,0.5)',
+          zIndex: 9999,
+          overflow: 'auto',
+          padding: '20px'
+        }}>
+          <div style={{
+            backgroundColor: 'white',
+            borderRadius: '10px',
+            maxWidth: '1000px',
+            margin: '0 auto',
+            padding: '30px',
+            maxHeight: '90vh',
+            overflowY: 'auto'
+          }}>
+            {/* Header with Student Info */}
+            <div style={{ 
+              borderBottom: '3px solid #007bff', 
+              paddingBottom: '20px', 
+              marginBottom: '20px' 
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
+                <h2 style={{ margin: 0 }}>📊 Detailed Exam Results</h2>
+                <button 
+                  onClick={() => setShowDetailedResults(false)}
+                  className="btn btn-secondary"
+                  style={{ fontSize: '1.2rem' }}
+                >
+                  ✕ Close
+                </button>
+              </div>
+              
+              {/* Student Information */}
+              <div style={{
+                backgroundColor: '#f8f9fa',
+                padding: '15px',
+                borderRadius: '8px',
+                marginTop: '10px'
+              }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '15px' }}>
+                  <div>
+                    <strong>Student Name:</strong>
+                    <p style={{ margin: '5px 0 0 0', color: '#495057' }}>{name}</p>
+                  </div>
+                  <div>
+                    <strong>Class:</strong>
+                    <p style={{ margin: '5px 0 0 0', color: '#495057' }}>{newClass}</p>
+                  </div>
+                  <div>
+                    <strong>Subject:</strong>
+                    <p style={{ margin: '5px 0 0 0', color: '#495057' }}>{subject}</p>
+                  </div>
+                  <div>
+                    <strong>Exam Type:</strong>
+                    <p style={{ margin: '5px 0 0 0', color: '#495057', textTransform: 'capitalize' }}>
+                      {purpose === 'midterm' || purpose === 'test' ? 'Mid-term Exam' : purpose === 'exam' ? 'Final Exam' : purpose || 'Practice Test'}
+                    </p>
+                  </div>
+                  <div>
+                    <strong>Term:</strong>
+                    <p style={{ margin: '5px 0 0 0', color: '#495057' }}>{currentTerm || 'N/A'}</p>
+                  </div>
+                  <div>
+                    <strong>Date:</strong>
+                    <p style={{ margin: '5px 0 0 0', color: '#495057' }}>{new Date().toLocaleDateString()}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Exam Summary Stats */}
+            <div style={{
+              backgroundColor: '#f8f9fa',
+              padding: '20px',
+              borderRadius: '8px',
+              marginBottom: '30px'
+            }}>
+              <h3 style={{ marginTop: 0 }}>Exam Summary</h3>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '15px', marginTop: '15px' }}>
+                <div style={{ padding: '15px', backgroundColor: '#d4edda', borderRadius: '5px', textAlign: 'center' }}>
+                  <h4 style={{ margin: 0, color: '#155724', fontSize: '2rem' }}>{getQuestionCategories().correct.length}</h4>
+                  <p style={{ margin: '5px 0 0 0', color: '#155724', fontSize: '0.9rem' }}>Correct</p>
+                </div>
+                <div style={{ padding: '15px', backgroundColor: '#f8d7da', borderRadius: '5px', textAlign: 'center' }}>
+                  <h4 style={{ margin: 0, color: '#721c24', fontSize: '2rem' }}>{getQuestionCategories().incorrect.length}</h4>
+                  <p style={{ margin: '5px 0 0 0', color: '#721c24', fontSize: '0.9rem' }}>Incorrect</p>
+                </div>
+                <div style={{ padding: '15px', backgroundColor: '#fff3cd', borderRadius: '5px', textAlign: 'center' }}>
+                  <h4 style={{ margin: 0, color: '#856404', fontSize: '2rem' }}>{getQuestionCategories().unattempted.length}</h4>
+                  <p style={{ margin: '5px 0 0 0', color: '#856404', fontSize: '0.9rem' }}>Unattempted</p>
+                </div>
+                <div style={{ padding: '15px', backgroundColor: '#d1ecf1', borderRadius: '5px', textAlign: 'center' }}>
+                  <h4 style={{ margin: 0, color: '#0c5460', fontSize: '2rem' }}>{questions.length}</h4>
+                  <p style={{ margin: '5px 0 0 0', color: '#0c5460', fontSize: '0.9rem' }}>Total</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Download Button */}
+            <div style={{ marginBottom: '20px', textAlign: 'right' }}>
+              <button onClick={handleDownloadResultsReview} className="btn btn-success">
+                📥 Download Detailed Review
+              </button>
+            </div>
+
+            {/* Tabs for categories */}
+            <div style={{ marginBottom: '20px' }}>
+              <ul className="nav nav-tabs" role="tablist">
+                <li className="nav-item">
+                  <a 
+                    className={`nav-link ${!selectedQuestionIndex ? 'active' : ''}`}
+                    onClick={() => setSelectedQuestionIndex(null)}
+                    style={{ cursor: 'pointer' }}
+                  >
+                    📋 All Questions
+                  </a>
+                </li>
+                <li className="nav-item">
+                  <a 
+                    className="nav-link text-success"
+                    onClick={() => setSelectedQuestionIndex('correct')}
+                    style={{ cursor: 'pointer' }}
+                  >
+                    ✅ Correct ({getQuestionCategories().correct.length})
+                  </a>
+                </li>
+                <li className="nav-item">
+                  <a 
+                    className="nav-link text-danger"
+                    onClick={() => setSelectedQuestionIndex('incorrect')}
+                    style={{ cursor: 'pointer' }}
+                  >
+                    ❌ Incorrect ({getQuestionCategories().incorrect.length})
+                  </a>
+                </li>
+                <li className="nav-item">
+                  <a 
+                    className="nav-link text-warning"
+                    onClick={() => setSelectedQuestionIndex('unattempted')}
+                    style={{ cursor: 'pointer' }}
+                  >
+                    ⏭️ Unattempted ({getQuestionCategories().unattempted.length})
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            {/* Questions Review */}
+            <div className="print-content">
+              {(!selectedQuestionIndex || selectedQuestionIndex === 'correct') && (
+                <div style={{ display: !selectedQuestionIndex || selectedQuestionIndex === 'correct' ? 'block' : 'none' }}>
+                  <h3>✅ Correct Answers</h3>
+                  {getQuestionCategories().correct.map((item) => (
+                    <div key={item.questionNumber} className="question-review-card" style={{
+                      border: '2px solid #28a745',
+                      borderRadius: '8px',
+                      padding: '15px',
+                      marginBottom: '15px',
+                      backgroundColor: '#d4edda'
+                    }}>
+                      <h4>Question {item.questionNumber}</h4>
+                      <p><strong>{item.questionText}</strong></p>
+                      <div style={{ marginTop: '10px' }}>
+                        {item.options.map((option, idx) => {
+                          const isUserSelected = answers[item.questionNumber - 1] === idx;
+                          const isCorrect = option.isCorrect;
+                          
+                          return (
+                            <div 
+                              key={idx}
+                              style={{
+                                padding: '8px',
+                                margin: '5px 0',
+                                borderRadius: '4px',
+                                backgroundColor: isCorrect ? '#28a745' : 'white',
+                                color: isCorrect ? 'white' : 'black',
+                                border: isUserSelected ? '2px solid #007bff' : '1px solid #ddd'
+                              }}
+                            >
+                              {String.fromCharCode(65 + idx)}. {option.answerText}
+                              {isUserSelected && ' (Your Answer)'}
+                              {isCorrect && ' ✓'}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {(!selectedQuestionIndex || selectedQuestionIndex === 'incorrect') && (
+                <div style={{ display: !selectedQuestionIndex || selectedQuestionIndex === 'incorrect' ? 'block' : 'none' }}>
+                  <h3>❌ Incorrect Answers</h3>
+                  {getQuestionCategories().incorrect.map((item) => (
+                    <div key={item.questionNumber} className="question-review-card" style={{
+                      border: '2px solid #dc3545',
+                      borderRadius: '8px',
+                      padding: '15px',
+                      marginBottom: '15px',
+                      backgroundColor: '#f8d7da'
+                    }}>
+                      <h4>Question {item.questionNumber}</h4>
+                      <p><strong>{item.questionText}</strong></p>
+                      <div style={{ marginTop: '10px' }}>
+                        {item.options.map((option, idx) => {
+                          const isUserSelected = answers[item.questionNumber - 1] === idx;
+                          const isCorrect = option.isCorrect;
+                          
+                          return (
+                            <div 
+                              key={idx}
+                              style={{
+                                padding: '8px',
+                                margin: '5px 0',
+                                borderRadius: '4px',
+                                backgroundColor: isCorrect ? '#28a745' : (isUserSelected ? '#ffc107' : 'white'),
+                                color: isCorrect ? 'white' : 'black',
+                                border: isUserSelected ? '2px solid #007bff' : '1px solid #ddd'
+                              }}
+                            >
+                              {String.fromCharCode(65 + idx)}. {option.answerText}
+                              {isUserSelected && ' (Your Answer)'}
+                              {isCorrect && ' ✓ Correct Answer'}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {(!selectedQuestionIndex || selectedQuestionIndex === 'unattempted') && (
+                <div style={{ display: !selectedQuestionIndex || selectedQuestionIndex === 'unattempted' ? 'block' : 'none' }}>
+                  <h3>⏭️ Unattempted Questions</h3>
+                  {getQuestionCategories().unattempted.map((item) => (
+                    <div key={item.questionNumber} className="question-review-card" style={{
+                      border: '2px solid #ffc107',
+                      borderRadius: '8px',
+                      padding: '15px',
+                      marginBottom: '15px',
+                      backgroundColor: '#fff3cd'
+                    }}>
+                      <h4>Question {item.questionNumber}</h4>
+                      <p><strong>{item.questionText}</strong></p>
+                      <div style={{ marginTop: '10px' }}>
+                        {item.options.map((option, idx) => {
+                          const isCorrect = option.isCorrect;
+                          
+                          return (
+                            <div 
+                              key={idx}
+                              style={{
+                                padding: '8px',
+                                margin: '5px 0',
+                                borderRadius: '4px',
+                                backgroundColor: isCorrect ? '#28a745' : 'white',
+                                color: isCorrect ? 'white' : 'black',
+                                border: '1px solid #ddd'
+                              }}
+                            >
+                              {String.fromCharCode(65 + idx)}. {option.answerText}
+                              {isCorrect && ' ✓ Correct Answer'}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+
+          </div>
+        </div>
       )}
     </div>
   );
