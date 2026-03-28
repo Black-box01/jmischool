@@ -131,6 +131,12 @@ const SUBJECT_NORMALIZATION_MAP = {
   'unformation & computer technology': 'Information & Communication Technology',
   'unformation and computer technology': 'Information & Communication Technology',
   
+  // English / English Language variations
+  'englishlanguage': 'English',
+  'english language': 'English',
+  'englishstudies': 'English Studies',
+  'english studies': 'English Studies',
+  
   // Pre-Vocational Studies
   'p v s': 'Pre-Vocational',
   'pvs': 'Pre-Vocational',
