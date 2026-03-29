@@ -1,5 +1,4 @@
 {
-  "buildCommand": "npm i --legacy-peer-deps && npx next build",
   "outputDirectory": ".next",
   "github": {
     "silent": true
