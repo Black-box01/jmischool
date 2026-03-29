@@ -812,7 +812,7 @@ const QuizComponent = () => {
       const isCorrect = userAnswer !== undefined && q.answerOptions[userAnswer]?.isCorrect;
       return `Q${idx + 1}: ${isCorrect ? '✓ Correct' : (userAnswer === undefined ? '⏭ Unattempted' : '✗ Wrong')}`;
     }).join('\n');
-    
+
     const emailSubject = `CBT ${examType} Result ${action} - ${name}`;
     const emailMessage = `Student has ${action.toLowerCase()} a CBT ${examType.toLowerCase()}:
 
@@ -848,11 +848,14 @@ Automated notification from JMIC CBT System`;
       const result = await sendEmailNotification(supabase, emailSubject, emailMessage, recipients);
       if (result && result.success) {
         console.log('✅ [SendResultEmail] Email sent successfully to:', recipients.join(', '));
+        toast.info('Email notification sent!');
       } else {
-        console.warn('⚠️ [SendResultEmail] Email sending may have failed:', result);
+        console.warn('⚠️ [SendResultEmail] Email sending failed:', result);
+        toast.warn('Email notification could not be sent. Please check email configuration.');
       }
     } catch (error) {
-      console.error('❌ [SendResultEmail] Email error:', error.message);
+      console.error('❌ [SendResultEmail] Email error:', error);
+      toast.error('Failed to send email notification: ' + (error.message || 'Unknown error'));
     }
   };
 

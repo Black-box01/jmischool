@@ -50,11 +50,23 @@ export async function POST(request: Request) {
   try {
     const { subject, message, recipients } = await request.json();
 
+    console.log('📧 [API] Email request received:', { subject, recipients });
+
     // Validate input
     if (!subject || !message) {
+      console.error('❌ [API] Missing required fields');
       return NextResponse.json(
         { error: 'Missing required fields: subject, message' },
         { status: 400 }
+      );
+    }
+
+    // Check environment variables
+    if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
+      console.error('❌ [API] Gmail credentials not configured');
+      return NextResponse.json(
+        { error: 'Email service not configured. Please set GMAIL_USER and GMAIL_APP_PASSWORD environment variables.' },
+        { status: 500 }
       );
     }
 
@@ -68,13 +80,16 @@ export async function POST(request: Request) {
       // Get admin email from Supabase settings
       const adminEmail = await getAdminEmail();
       if (!adminEmail) {
+        console.error('❌ [API] No recipients configured');
         return NextResponse.json(
-          { error: 'Admin email not configured' },
+          { error: 'No email recipients configured' },
           { status: 500 }
         );
       }
       toAddress = adminEmail;
     }
+
+    console.log('📧 [API] Sending email to:', toAddress);
 
     // Create transporter
     const transporter = createTransporter();
@@ -90,12 +105,14 @@ export async function POST(request: Request) {
     // Send email
     const info = await transporter.sendMail(mailOptions);
     
+    console.log('✅ [API] Email sent successfully:', info.messageId);
+    
     return NextResponse.json({ 
       message: 'Email sent successfully', 
       messageId: info.messageId 
     });
   } catch (error: any) {
-    console.error('Error sending email:', error);
+    console.error('❌ [API] Error sending email:', error);
     return NextResponse.json(
       { error: 'Failed to send email', details: error.message },
       { status: 500 }
