@@ -161,6 +161,25 @@ export default function FullStudent() {
 
       if (resultError) throw resultError;
 
+      // Send email notification for student info update
+      try {
+        const currentUserEmail = user?.user_metadata?.email || 'Unknown User';
+        
+        const subject = 'Student Information Updated';
+        const message = `Student information has been updated by ${currentUserEmail}:
+
+Student Name: ${updatedData.name}
+Class: ${updatedData.class}
+Gender: ${updatedData.sex}
+Parent Contact: ${updatedData.parentcontact}
+Token: ${updatedData.token || 'N/A'}
+Token Count: ${updatedData.tokenCount || 0}`;
+
+        await sendEmailNotification(supabase, subject, message);
+      } catch (error) {
+        console.error('Error sending email notification:', error);
+      }
+
       setEditingStudent(null);
       // Re-fetch data to get updated values
       const [newStudentData, newResultData] = await Promise.all([
