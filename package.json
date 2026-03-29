@@ -6,8 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
-    "vercel-build": "NPM_CONFIG_LEGACY_PEER_DEPS=true npm install && npm run build"
+    "lint": "eslint"
   },
   "resolutions": {
     "react": "19.2.3",
