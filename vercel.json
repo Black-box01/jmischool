@@ -1,5 +1,5 @@
 {
-  "buildCommand": "rm -rf node_modules/.cache && npm install --legacy-peer-deps --no-optional && npm run build",
+  "buildCommand": "npm install --legacy-peer-deps && npm run build",
   "outputDirectory": ".next",
   "github": {
     "silent": true
