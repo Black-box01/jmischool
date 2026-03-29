@@ -85,6 +85,8 @@ const sendEmailNotification = async (supabase, subject, message, recipients = nu
     const recipientArray = Array.isArray(emailRecipients) ? emailRecipients : [emailRecipients];
 
     console.log('📧 Sending email to:', recipientArray.join(', '));
+    console.log('📧 Subject:', subject);
+    console.log('📧 Message length:', message.length);
 
     // Send email via API - this works in both development and production
     const response = await fetch('/api/send-email', {
@@ -101,13 +103,16 @@ const sendEmailNotification = async (supabase, subject, message, recipients = nu
 
     const result = await response.json();
     
+    console.log('📧 API Response status:', response.status);
+    console.log('📧 API Response:', result);
+    
     if (response.ok) {
       console.log('✅ Email sent successfully to:', recipientArray.join(', '));
       console.log('📨 Message ID:', result.messageId);
       return { success: true, messageId: result.messageId };
     } else {
-      console.error('❌ Error sending email:', result.error);
-      return { success: false, error: result.error };
+      console.error('❌ Error sending email:', result.error, result.details);
+      return { success: false, error: result.error, details: result.details };
     }
   } catch (error) {
     console.error('❌ Error sending email:', error);

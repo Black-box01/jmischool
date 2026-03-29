@@ -851,7 +851,8 @@ Automated notification from JMIC CBT System`;
         toast.info('Email notification sent!');
       } else {
         console.warn('⚠️ [SendResultEmail] Email sending failed:', result);
-        toast.warn('Email notification could not be sent. Please check email configuration.');
+        const errorMsg = result?.details || result?.error || 'Unknown error';
+        toast.warn('Email notification failed: ' + errorMsg);
       }
     } catch (error) {
       console.error('❌ [SendResultEmail] Email error:', error);
