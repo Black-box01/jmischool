@@ -10,7 +10,7 @@ export default function TermlyFees() {
     // const [teacherAuth, setTeacherAuth] = useState([]); // Unused variable removed
     const [classFees, setClassFees] = useState([]);
     const [editedFees, setEditedFees] = useState([]);
-    const [newFee, setNewFee] = useState({ creche: '', prenursery: '', nursery1: '', nursery2: '', year1: '', year2: '', year3: '', year4: '', year5: '', year6: '', year7: '', year8: '', year9: '', clubFee: '', prenurseryuniform: '', nurseryuniform: '', yearuniform: '', partyfee: '', prenurserytextbook: '', nursery1textbook: '', nursery2textbook: '', year1textbook: '', year2textbook: '', year3textbook: '', year4textbook: '', year5textbook: '', year6textbook: '', year7textbook: '', year8textbook: '', year9textbook: '', prenurseryexercisebook: '', nurseryexercisebook: '', yearexercisebook: '', year6exercisebook: '', year7exercisebook: '', year8exercisebook: '', year9exercisebook: '', excursionfees: '', admissionForm: '', tuitionFee: '', learningResources: '', lessonFee: '', afterSchoolCare: '', busFee: '' }); // State for new fee entry
+    const [newFee, setNewFee] = useState({ creche: '', prenursery1: '', prenursery2: '', nursery1: '', nursery2: '', year1: '', year2: '', year3: '', year4: '', year5: '', year6: '', year7: '', year8: '', year9: '', clubFee: '', prenursery1uniform: '', prenursery2uniform: '', nurseryuniform: '', yearuniform: '', partyfee: '', prenursery1textbook: '', prenursery2textbook: '', nursery1textbook: '', nursery2textbook: '', year1textbook: '', year2textbook: '', year3textbook: '', year4textbook: '', year5textbook: '', year6textbook: '', year7textbook: '', year8textbook: '', year9textbook: '', prenursery1exercisebook: '', prenursery2exercisebook: '', nurseryexercisebook: '', yearexercisebook: '', year6exercisebook: '', year7exercisebook: '', year8exercisebook: '', year9exercisebook: '', excursionfees: '', admissionForm: '', tuitionFee: '', learningResources: '', lessonFee: '', afterSchoolCare: '', busFee: '' }); // State for new fee entry
     const [loading, setLoading] = useState(true); // Add loading state
     // Safely initialize router
     let router;
@@ -119,7 +119,7 @@ export default function TermlyFees() {
         } else {
             setClassFees([...classFees, newFee]); // Update local state
             
-            setNewFee({ creche: '', prenursery: '', nursery1: '', nursery2: '', year1: '', year2: '', year3: '', year4: '', year5: '', year6: '', year7: '', year8: '', year9: '', clubFee: '', prenurseryuniform: '', nurseryuniform: '', yearuniform: '', partyfee: '', prenurserytextbook: '', nursery1textbook: '', nursery2textbook: '', year1textbook: '', year2textbook: '', year3textbook: '', year4textbook: '', year5textbook: '', year6textbook: '', year7textbook: '', year8textbook: '', year9textbook: '', prenurseryexercisebook: '', nurseryexercisebook: '', yearexercisebook: '', year6exercisebook: '', year7exercisebook: '', year8exercisebook: '', year9exercisebook: '', excursionfees: '', admissionForm: '', tuitionFee: '', learningResources: '', lessonFee: '', afterSchoolCare: '', busFee: '' });
+            setNewFee({ creche: '', prenursery1: '', prenursery2: '', nursery1: '', nursery2: '', year1: '', year2: '', year3: '', year4: '', year5: '', year6: '', year7: '', year8: '', year9: '', clubFee: '', prenursery1uniform: '', prenursery2uniform: '', nurseryuniform: '', yearuniform: '', partyfee: '', prenursery1textbook: '', prenursery2textbook: '', nursery1textbook: '', nursery2textbook: '', year1textbook: '', year2textbook: '', year3textbook: '', year4textbook: '', year5textbook: '', year6textbook: '', year7textbook: '', year8textbook: '', year9textbook: '', prenursery1exercisebook: '', prenursery2exercisebook: '', nurseryexercisebook: '', yearexercisebook: '', year6exercisebook: '', year7exercisebook: '', year8exercisebook: '', year9exercisebook: '', excursionfees: '', admissionForm: '', tuitionFee: '', learningResources: '', lessonFee: '', afterSchoolCare: '', busFee: '' });
             toast.success("Termly fees successfully created!!");
             // router.push('/home');
         }
@@ -175,8 +175,11 @@ export default function TermlyFees() {
                                             <label className="form-label mt-3">CRECHE SCHOOL FEE</label>
                                             <input type="number" className="form-control elegant-input shadow" value={fee.creche} onChange={handleChange(index, 'creche')} />
 
-                                            <label className="form-label mt-3">PRE-NURSERY SCHOOL FEE</label>
-                                            <input type="number" className="form-control elegant-input shadow" value={fee.prenursery} onChange={handleChange(index, 'prenursery')} />
+                                            <label className="form-label mt-3">PRE-NURSERY 1 SCHOOL FEE</label>
+                                            <input type="number" className="form-control elegant-input shadow" value={fee.prenursery1} onChange={handleChange(index, 'prenursery1')} />
+
+                                            <label className="form-label mt-3">PRE-NURSERY 2 SCHOOL FEE</label>
+                                            <input type="number" className="form-control elegant-input shadow" value={fee.prenursery2} onChange={handleChange(index, 'prenursery2')} />
 
                                             <label className="form-label mt-3">NURSERY 1 SCHOOL FEE</label>
                                             <input type="number" className="form-control elegant-input shadow" value={fee.nursery1} onChange={handleChange(index, 'nursery1')} />
@@ -214,8 +217,11 @@ export default function TermlyFees() {
                                             <label className="form-label mt-3">CLUB FEE</label>
                                             <input type="number" className="form-control elegant-input shadow" value={fee.clubFee} onChange={handleChange(index, 'clubFee')} />
 
-                                            <label className="form-label mt-3">Pre-Nursery Uniform:</label>
-                                            <input type="text" className="form-control elegant-input shadow" value={fee.prenurseryuniform} onChange={handleChange(index, 'prenurseryuniform')} />
+                                            <label className="form-label mt-3">Pre-Nursery 1 Uniform:</label>
+                                            <input type="text" className="form-control elegant-input shadow" value={fee.prenursery1uniform} onChange={handleChange(index, 'prenursery1uniform')} />
+
+                                            <label className="form-label mt-3">Pre-Nursery 2 Uniform:</label>
+                                            <input type="text" className="form-control elegant-input shadow" value={fee.prenursery2uniform} onChange={handleChange(index, 'prenursery2uniform')} />
 
                                             <label className="form-label mt-3">Nursery Uniform:</label>
                                             <input type="text" className="form-control elegant-input shadow" value={fee.nurseryuniform} onChange={handleChange(index, 'nurseryuniform')} />
@@ -226,8 +232,11 @@ export default function TermlyFees() {
                                             <label className="form-label mt-3">Party Fee:</label>
                                             <input type="text" className="form-control elegant-input shadow" value={fee.partyfee} onChange={handleChange(index, 'partyfee')} />
 
-                                            <label className="form-label mt-3">Pre-Nursery Textbook:</label>
-                                            <input type="text" className="form-control elegant-input shadow" value={fee.prenurserytextbook} onChange={handleChange(index, 'prenurserytextbook')} />
+                                            <label className="form-label mt-3">Pre-Nursery 1 Textbook:</label>
+                                            <input type="text" className="form-control elegant-input shadow" value={fee.prenursery1textbook} onChange={handleChange(index, 'prenursery1textbook')} />
+
+                                            <label className="form-label mt-3">Pre-Nursery 2 Textbook:</label>
+                                            <input type="text" className="form-control elegant-input shadow" value={fee.prenursery2textbook} onChange={handleChange(index, 'prenursery2textbook')} />
 
                                             <label className="form-label mt-3">Nursery 1 Textbook:</label>
                                             <input type="text" className="form-control elegant-input shadow" value={fee.nursery1textbook} onChange={handleChange(index, 'nursery1textbook')} />
@@ -262,8 +271,11 @@ export default function TermlyFees() {
                                             <label className="form-label mt-3">Year 9 Textbook:</label>
                                             <input type="text" className="form-control elegant-input shadow" value={fee.year9textbook} onChange={handleChange(index, 'year9textbook')} />
 
-                                            <label className="form-label mt-3">Pre-Nursery Exercise Book:</label>
-                                            <input type="text" className="form-control elegant-input shadow" value={fee.prenurseryexercisebook} onChange={handleChange(index, 'prenurseryexercisebook')} />
+                                            <label className="form-label mt-3">Pre-Nursery 1 Exercise Book:</label>
+                                            <input type="text" className="form-control elegant-input shadow" value={fee.prenursery1exercisebook} onChange={handleChange(index, 'prenursery1exercisebook')} />
+
+                                            <label className="form-label mt-3">Pre-Nursery 2 Exercise Book:</label>
+                                            <input type="text" className="form-control elegant-input shadow" value={fee.prenursery2exercisebook} onChange={handleChange(index, 'prenursery2exercisebook')} />
 
                                             <label className="form-label mt-3">Nursery Exercise Book:</label>
                                             <input type="text" className="form-control elegant-input shadow" value={fee.nurseryexercisebook} onChange={handleChange(index, 'nurseryexercisebook')} />
@@ -320,8 +332,11 @@ export default function TermlyFees() {
                                         <label className="form-label mt-3">CRECHE SCHOOL FEE</label>
                                         <input type="number" className="form-control elegant-input shadow" value={newFee.creche} onChange={handleNewFeeChange('creche')} />
 
-                                        <label className="form-label mt-3">PRE-NURSERY SCHOOL FEE</label>
-                                        <input type="number" className="form-control elegant-input shadow" value={newFee.prenursery} onChange={handleNewFeeChange('prenursery')} />
+                                        <label className="form-label mt-3">PRE-NURSERY 1 SCHOOL FEE</label>
+                                        <input type="number" className="form-control elegant-input shadow" value={newFee.prenursery1} onChange={handleNewFeeChange('prenursery1')} />
+
+                                        <label className="form-label mt-3">PRE-NURSERY 2 SCHOOL FEE</label>
+                                        <input type="number" className="form-control elegant-input shadow" value={newFee.prenursery2} onChange={handleNewFeeChange('prenursery2')} />
 
                                         <label className="form-label mt-3">NURSERY 1 SCHOOL FEE</label>
                                         <input type="number" className="form-control elegant-input shadow" value={newFee.nursery1} onChange={handleNewFeeChange('nursery1')} />
@@ -359,8 +374,11 @@ export default function TermlyFees() {
                                         <label className="form-label mt-3">CLUB FEE</label>
                                         <input type="number" className="form-control elegant-input shadow" value={newFee.clubFee} onChange={handleNewFeeChange('clubFee')} />
 
-                                        <label className="form-label mt-3">Pre-Nursery Uniform:</label>
-                                        <input type="text" className="form-control elegant-input shadow" value={newFee.prenurseryuniform} onChange={handleNewFeeChange('prenurseryuniform')} />
+                                        <label className="form-label mt-3">Pre-Nursery 1 Uniform:</label>
+                                        <input type="text" className="form-control elegant-input shadow" value={newFee.prenursery1uniform} onChange={handleNewFeeChange('prenursery1uniform')} />
+
+                                        <label className="form-label mt-3">Pre-Nursery 2 Uniform:</label>
+                                        <input type="text" className="form-control elegant-input shadow" value={newFee.prenursery2uniform} onChange={handleNewFeeChange('prenursery2uniform')} />
 
                                         <label className="form-label mt-3">Nursery Uniform:</label>
                                         <input type="text" className="form-control elegant-input shadow" value={newFee.nurseryuniform} onChange={handleNewFeeChange('nurseryuniform')} />
@@ -371,8 +389,11 @@ export default function TermlyFees() {
                                         <label className="form-label mt-3">Party Fee:</label>
                                         <input type="text" className="form-control elegant-input shadow" value={newFee.partyfee} onChange={handleNewFeeChange('partyfee')} />
 
-                                        <label className="form-label mt-3">Pre-Nursery Textbook:</label>
-                                        <input type="text" className="form-control elegant-input shadow" value={newFee.prenurserytextbook} onChange={handleNewFeeChange('prenurserytextbook')} />
+                                        <label className="form-label mt-3">Pre-Nursery 1 Textbook:</label>
+                                        <input type="text" className="form-control elegant-input shadow" value={newFee.prenursery1textbook} onChange={handleNewFeeChange('prenursery1textbook')} />
+
+                                        <label className="form-label mt-3">Pre-Nursery 2 Textbook:</label>
+                                        <input type="text" className="form-control elegant-input shadow" value={newFee.prenursery2textbook} onChange={handleNewFeeChange('prenursery2textbook')} />
 
                                         <label className="form-label mt-3">Nursery 1 Textbook:</label>
                                         <input type="text" className="form-control elegant-input shadow" value={newFee.nursery1textbook} onChange={handleNewFeeChange('nursery1textbook')} />
@@ -407,8 +428,11 @@ export default function TermlyFees() {
                                         <label className="form-label mt-3">Year 9 Textbook:</label>
                                         <input type="text" className="form-control elegant-input shadow" value={newFee.year9textbook} onChange={handleNewFeeChange('year9textbook')} />
 
-                                        <label className="form-label mt-3">Pre-Nursery Exercise Book:</label>
-                                        <input type="text" className="form-control elegant-input shadow" value={newFee.prenurseryexercisebook} onChange={handleNewFeeChange('prenurseryexercisebook')} />
+                                        <label className="form-label mt-3">Pre-Nursery 1 Exercise Book:</label>
+                                        <input type="text" className="form-control elegant-input shadow" value={newFee.prenursery1exercisebook} onChange={handleNewFeeChange('prenursery1exercisebook')} />
+
+                                        <label className="form-label mt-3">Pre-Nursery 2 Exercise Book:</label>
+                                        <input type="text" className="form-control elegant-input shadow" value={newFee.prenursery2exercisebook} onChange={handleNewFeeChange('prenursery2exercisebook')} />
 
                                         <label className="form-label mt-3">Nursery Exercise Book:</label>
                                         <input type="text" className="form-control elegant-input shadow" value={newFee.nurseryexercisebook} onChange={handleNewFeeChange('nurseryexercisebook')} />
