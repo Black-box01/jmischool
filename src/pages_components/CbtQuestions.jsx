@@ -46,6 +46,8 @@ const CbtQuestions = () => {
   const [purposeFilter, setPurposeFilter] = useState('');
   const [classFilter, setClassFilter] = useState('');
   const [subjectFilter, setSubjectFilter] = useState('');
+  const [termFilter, setTermFilter] = useState('');
+  const [newTerm, setNewTerm] = useState(''); // New state for term
   // const [adminEmail, setAdminEmail] = useState(''); // State for admin email - Unused
 
   // Get current user's email for audit trail
@@ -253,6 +255,7 @@ const CbtQuestions = () => {
     setQuestionsData([{ questionText: '', answerOptions: [{ answerText: '', isCorrect: false }] }]);
     setNewSubject('');
     setNewClass('');
+    setNewTerm(''); // Reset term state
     setNewDuration('');
     setNewPurpose('practice'); // Reset purpose state
     setNewImage(null);
@@ -422,6 +425,7 @@ const CbtQuestions = () => {
     setQuestionsData(question.questions);
     setNewSubject(question.subject);
     setNewClass(question.class); // Set class state
+    setNewTerm(question.term || ''); // Set term state
     setNewDuration(question.duration);
     setNewPurpose(question.purpose || 'practice'); // Set purpose state
     setNewImage(question.image);
@@ -484,6 +488,7 @@ Class: ${questionData.class}`;
         questions: questionsData,
         subject: newSubject,
         class: newClass, // Include class in update data
+        term: newTerm, // Include term in update data
         duration: newDuration,
         purpose: newPurpose, // Include purpose in update data
         image: imageUrl,
@@ -539,6 +544,7 @@ Duration: ${newDuration} minutes`;
       const newQuestionData = {
         subject: newSubject,
         class: newClass,
+        term: newTerm, // Include term in new question data
         duration: newDuration,
         purpose: newPurpose, // Include purpose in new question data
         image: newImage ? await uploadImage(imageFile) : null,
@@ -572,6 +578,7 @@ Duration: ${newDuration} minutes`;
 
 Subject: ${newSubject}
 Class: ${newClass}
+Term: ${newTerm || 'Not specified'}
 Duration: ${newDuration} minutes
 Number of Questions: ${questionsData.length}`;
       await sendEmailNotification(supabase, emailSubject, emailMessage);
@@ -767,12 +774,23 @@ Number of Questions: ${questionsData.length}`;
                       onChange={(e) => setSubjectFilter(e.target.value)}
                       style={{ width: '220px', fontWeight: '600' }}
                     />
+                    <Form.Select
+                      value={termFilter}
+                      onChange={(e) => setTermFilter(e.target.value)}
+                      style={{ width: '180px', fontWeight: '600' }}
+                    >
+                      <option value="">All Terms</option>
+                      <option value="First Term">First Term</option>
+                      <option value="Second Term">Second Term</option>
+                      <option value="Third Term">Third Term</option>
+                    </Form.Select>
                     <Button
                       variant="secondary"
                       onClick={() => {
                         setPurposeFilter('');
                         setClassFilter('');
                         setSubjectFilter('');
+                        setTermFilter('');
                       }}
                     >
                       Clear Filters
@@ -816,6 +834,7 @@ Number of Questions: ${questionsData.length}`;
                     if (purposeFilter && q.purpose !== purposeFilter) return false;
                     if (classFilter && q.class !== classFilter) return false;
                     if (subjectFilter && !q.subject?.toLowerCase().includes(subjectFilter.toLowerCase())) return false;
+                    if (termFilter && q.term !== termFilter) return false;
                     return true;
                   })
                   .map((question, index) => (
@@ -940,6 +959,20 @@ Number of Questions: ${questionsData.length}`;
                 <option value="Year 7">Year 7</option>
                 <option value="Year 8">Year 8</option>
                 <option value="Year 9">Year 9</option>
+              </Form.Select>
+            </Form.Group>
+            <Form.Group controlId="formTerm">
+              <Form.Label  className="form-label elegant-label" style={{fontSize: '17px', color: 'rgba(11, 131, 244, 0.84)', marginTop: '13px'}}>Term:</Form.Label>
+              <Form.Select
+                value={newTerm}
+                    onChange={(e) => setNewTerm(e.target.value)}
+                    className="form-control elegant-input shadow-input"
+                style={{fontSize: '15px'}}
+              >
+                <option value="">Select term</option>
+                <option value="First Term">First Term</option>
+                <option value="Second Term">Second Term</option>
+                <option value="Third Term">Third Term</option>
               </Form.Select>
             </Form.Group>
             <Form.Group controlId="formDuration">

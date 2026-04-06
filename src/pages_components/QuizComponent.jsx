@@ -76,6 +76,10 @@ const QuizComponent = () => {
           }
         }
 
+        if (currentTerm) {
+          query = query.ilike('term', `%${currentTerm.trim()}%`);
+        }
+
         const { data, error } = await query;
         
         if (error) throw error;
@@ -91,7 +95,7 @@ const QuizComponent = () => {
       }
     };
     fetchQuestions();
-  }, [subject, newClass, purpose]);
+  }, [subject, newClass, purpose, currentTerm]);
 
   useEffect(() => {
     const fetchAdminPassword = async () => {
