@@ -1422,7 +1422,7 @@ Number of Subjects: ${termSubjects.length}`;
                 <div
                   className="card-header d-flex justify-content-between align-items-center"
                   style={{
-                    backgroundColor: "#f8f9fa",
+                    backgroundColor: "var(--container-bg, #f8f9fa)",
                     padding: "10px 15px",
                     cursor: "pointer",
                   }}
@@ -1476,9 +1476,9 @@ Number of Subjects: ${termSubjects.length}`;
                 {expandedClass === stat.className && (
                   <div
                     style={{
-                      backgroundColor: "#fff",
+                      backgroundColor: "var(--card-bg, #fff)",
                       padding: "10px 15px",
-                      borderTop: "1px solid #ccc",
+                      borderTop: "1px solid var(--card-border, #ccc)",
                     }}
                   >
                     <h5 style={{ marginBottom: "10px", color: "#2d89ef" }}>
@@ -1487,7 +1487,7 @@ Number of Subjects: ${termSubjects.length}`;
                     {uploadedStudents[stat.className]?.length > 0 ? (
                       <ol style={{ paddingLeft: "20px" }}>
                         {uploadedStudents[stat.className].map((student, idx) => (
-                          <li key={idx} style={{ marginBottom: "5px", color: "#333" }}>
+                          <li key={idx} style={{ marginBottom: "5px", color: "var(--text-primary, #333)" }}>
                             {student}
                           </li>
                         ))}
@@ -2294,7 +2294,7 @@ const PreviewResultComponent = ({ studentName, studentClass, term, subjects, sco
         }}
       >
         <thead>
-          <tr style={{ backgroundColor: "#f8f9fa", textAlign: "left" }}>
+          <tr style={{ backgroundColor: "var(--container-bg, #f8f9fa)", textAlign: "left" }}>
             <th style={{ border: "1px solid #ddd", padding: "8px" }}>Subject</th>
             {purpose === "midterm" ? (
               <>

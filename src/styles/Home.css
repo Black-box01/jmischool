@@ -3,8 +3,8 @@
   max-width: 1200px;
   margin: 0 auto;
   padding: 20px;
-  background-color: #f8f9fa;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+  background-color: var(--container-bg, #f8f9fa);
+  box-shadow: 0 4px 8px var(--shadow-color, rgba(0, 0, 0, 0.1));
   border-radius: 8px;
 }
 
@@ -14,8 +14,8 @@
   align-items: center;
   margin: 20px 40px;
   padding: 20px;
-  background-color: #fff;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+  background-color: var(--card-bg, #fff);
+  box-shadow: 0 4px 8px var(--shadow-color, rgba(0, 0, 0, 0.1));
   border-radius: 8px;
 }
 
@@ -46,8 +46,8 @@
   align-items: center;
   text-align: center;
   height: 100vh;
-  background-color: #f8f9fa;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+  background-color: var(--container-bg, #f8f9fa);
+  box-shadow: 0 4px 8px var(--shadow-color, rgba(0, 0, 0, 0.1));
   border-radius: 8px;
 }
 
@@ -56,7 +56,7 @@
 }
 
 .user-not-found .btn {
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 8px var(--shadow-color, rgba(0, 0, 0, 0.1));
 }
 
 .graph-container {
@@ -70,4 +70,36 @@
   width: 100%;
   max-width: 800px;
   margin: 20px 0;
+}
+
+/* Dashboard card styles */
+.dashboard-card {
+  box-shadow: 0 6px 24px var(--shadow-color, rgba(44,62,80,0.13));
+  border-radius: 18px;
+  width: 15rem;
+  background: linear-gradient(135deg, var(--card-bg, #f8fafc) 0%, var(--container-bg, #e3e9f7) 100%);
+  padding: 22px 18px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 0 auto;
+  transition: box-shadow 0.2s, transform 0.2s;
+  border: 1px solid var(--card-border, #f0f2f5);
+  min-height: 120px;
+}
+
+.dashboard-card .card-value {
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--text-primary, #222);
+}
+
+.dashboard-card .card-label {
+  color: var(--text-secondary, #888);
+  font-size: 13px;
+}
+
+.dashboard-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 32px var(--shadow-color, rgba(44,62,80,0.2));
 }

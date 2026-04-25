@@ -16,10 +16,11 @@ export default function ClassPayment() {
   const [userAuth, setUserAuth] = useState([]); // Add userAuth state
   
   // Safely initialize router
-  const router = useRouter();
+  let router;
   let isRouterAvailable = false;
   
   try {
+    router = useRouter();
     isRouterAvailable = router && router.push;
   } catch (error) {
     console.warn('NextRouter not available in this context');
@@ -259,9 +260,9 @@ export default function ClassPayment() {
               alignItems: 'center',
               width: '60%',
               padding: '40px',
-              backgroundColor: '#fff',
+              backgroundColor: 'var(--card-bg, #fff)',
               borderRadius: '10px',
-              boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)',
+              boxShadow: '0 4px 8px var(--shadow-color, rgba(0, 0, 0, 0.1))',
               textAlign: 'center',
             }}
           >

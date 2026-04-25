@@ -44,7 +44,7 @@ export const Testimonials = () => {
                   src={`${getPublicUrl}${testimonial?.image}`}
                   alt={`Author ${index}`}
                   className="testimonial-avatar"
-                  style={{width: '450px'}}
+                  style={{width: '100px'}}
                 />
               </div>
             </div>

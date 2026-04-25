@@ -3,12 +3,30 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  --container-bg: #f8f9fa;
+  --card-bg: #ffffff;
+  --card-border: #f0f2f5;
+  --text-primary: #222;
+  --text-secondary: #888;
+  --input-bg: #ffffff;
+  --input-border: #42aff8;
+  --shadow-color: rgba(0, 0, 0, 0.1);
+  --warning-bg: #fff3cd;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --background: #0a0a0a;
     --foreground: #ededed;
+    --container-bg: #1a1a1a;
+    --card-bg: #242424;
+    --card-border: #333333;
+    --text-primary: #e0e0e0;
+    --text-secondary: #a0a0a0;
+    --input-bg: #2a2a2a;
+    --input-border: #555555;
+    --shadow-color: rgba(0, 0, 0, 0.3);
+    --warning-bg: #3d3520;
   }
 }
 
@@ -16,6 +34,32 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+/* Common container styles for dark mode support */
+.admin-container {
+  background-color: var(--container-bg);
+  color: var(--foreground);
+}
+
+.admin-card {
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
+  color: var(--foreground);
+}
+
+.admin-input {
+  background-color: var(--input-bg);
+  border-color: var(--input-border);
+  color: var(--foreground);
+}
+
+.admin-text-primary {
+  color: var(--text-primary);
+}
+
+.admin-text-secondary {
+  color: var(--text-secondary);
 }
 
 /* Custom styles for the application */

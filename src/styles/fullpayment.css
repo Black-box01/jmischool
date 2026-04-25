@@ -45,8 +45,8 @@ input:focus {
   max-width: 600px;
   margin: 0 auto;
   padding: 20px;
-  background-color: #fff;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+  background-color: var(--card-bg, #fff);
+  box-shadow: 0 4px 8px var(--shadow-color, rgba(0, 0, 0, 0.1));
   border-radius: 8px;
   font-family: 'Arial, sans-serif';
 }
@@ -54,10 +54,10 @@ input:focus {
 .receipt {
   margin: 20px;
   padding: 20px;
-  border: 1px solid #ccc;
+  border: 1px solid var(--card-border, #ccc);
   border-radius: 5px;
   background-size: cover;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 4px 8px var(--shadow-color, rgba(0, 0, 0, 0.2));
 }
 
 .receipt-title {
@@ -77,16 +77,16 @@ input:focus {
   display: flex;
   justify-content: space-between;
   padding: 10px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--card-border, #f0f0f0);
 }
 
 .receipt-label {
   font-weight: bold;
-  color: #555;
+  color: var(--text-secondary, #555);
 }
 
 .receipt-value {
-  color: #333;
+  color: var(--text-primary, #333);
 }
 
 .receipt-footer {

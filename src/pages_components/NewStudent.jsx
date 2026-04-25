@@ -427,7 +427,7 @@ Token: ${student.token}`;
           <div className="m-5">
             <h1>Add New Student</h1>
             {userAuth && userAuth.some && userAuth.some((auth) => auth.email === user?.user_metadata?.email) ? (
-              <div className="container shadow p-5 mt-4" style={{ borderRadius: "8px", backgroundColor: "#fff" }}>
+              <div className="container shadow p-5 mt-4" style={{ borderRadius: "8px", backgroundColor: "var(--card-bg, #fff)" }}>
                 <form>
                   <div className="row">
                     <div className="col-md-6">
@@ -612,13 +612,13 @@ Token 2
                     alignItems: 'center',
                     width: '60%',
                     padding: '40px',
-                    backgroundColor: '#fff',
+                    backgroundColor: 'var(--card-bg, #fff)',
                     borderRadius: '10px',
-                    boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)',
+                    boxShadow: '0 4px 8px var(--shadow-color, rgba(0, 0, 0, 0.1))',
                     textAlign: 'center',
                   }}
                 >
-                  <h1 style={{ marginBottom: '20px', color: '#333' }}>
+                  <h1 style={{ marginBottom: '20px', color: 'var(--text-primary, #333)' }}>
                     User not authorised
                   </h1>
                   <p style={{ marginBottom: '40px', color: 'red' }}>
@@ -666,13 +666,13 @@ Token 2
               alignItems: 'center',
               width: '60%',
               padding: '40px',
-              backgroundColor: '#fff',
+              backgroundColor: 'var(--card-bg, #fff)',
               borderRadius: '10px',
-              boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)',
+              boxShadow: '0 4px 8px var(--shadow-color, rgba(0, 0, 0, 0.1))',
               textAlign: 'center',
             }}
           >
-            <h1 style={{ marginBottom: '20px', color: '#333' }}>
+            <h1 style={{ marginBottom: '20px', color: 'var(--text-primary, #333)' }}>
               User not authorised
             </h1>
             <p style={{ marginBottom: '40px', color: 'red' }}>

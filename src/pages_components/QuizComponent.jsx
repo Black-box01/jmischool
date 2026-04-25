@@ -1059,7 +1059,7 @@ Generated: ${new Date().toLocaleString()}
                     <div style={{ 
                       marginTop: '20px', 
                       padding: '15px', 
-                      backgroundColor: '#fff3cd', 
+                      backgroundColor: 'var(--warning-bg, #fff3cd)',
                       borderLeft: '4px solid #ffc107',
                       borderRadius: '4px'
                     }}>
@@ -1195,7 +1195,7 @@ Generated: ${new Date().toLocaleString()}
               
               {/* Student Information */}
               <div style={{
-                backgroundColor: '#f8f9fa',
+                backgroundColor: 'var(--container-bg, #f8f9fa)',
                 padding: '15px',
                 borderRadius: '8px',
                 marginTop: '10px'
@@ -1233,7 +1233,7 @@ Generated: ${new Date().toLocaleString()}
 
             {/* Exam Summary Stats */}
             <div style={{
-              backgroundColor: '#f8f9fa',
+              backgroundColor: 'var(--container-bg, #f8f9fa)',
               padding: '20px',
               borderRadius: '8px',
               marginBottom: '30px'
@@ -1248,7 +1248,7 @@ Generated: ${new Date().toLocaleString()}
                   <h4 style={{ margin: 0, color: '#721c24', fontSize: '2rem' }}>{getQuestionCategories().incorrect.length}</h4>
                   <p style={{ margin: '5px 0 0 0', color: '#721c24', fontSize: '0.9rem' }}>Incorrect</p>
                 </div>
-                <div style={{ padding: '15px', backgroundColor: '#fff3cd', borderRadius: '5px', textAlign: 'center' }}>
+                <div style={{ padding: '15px', backgroundColor: 'var(--warning-bg, #fff3cd)', borderRadius: '5px', textAlign: 'center' }}>
                   <h4 style={{ margin: 0, color: '#856404', fontSize: '2rem' }}>{getQuestionCategories().unattempted.length}</h4>
                   <p style={{ margin: '5px 0 0 0', color: '#856404', fontSize: '0.9rem' }}>Unattempted</p>
                 </div>
@@ -1403,7 +1403,7 @@ Generated: ${new Date().toLocaleString()}
                       borderRadius: '8px',
                       padding: '15px',
                       marginBottom: '15px',
-                      backgroundColor: '#fff3cd'
+                      backgroundColor: 'var(--warning-bg, #fff3cd)'
                     }}>
                       <h4>Question {item.questionNumber}</h4>
                       <p><strong>{item.questionText}</strong></p>

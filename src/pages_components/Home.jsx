@@ -10,21 +10,6 @@ import 'react-toastify/dist/ReactToastify.css';
 import '../styles/Home.css';
 import * as XLSX from 'xlsx';
 
-const cardStyles = {
-  boxShadow: "0 6px 24px rgba(44,62,80,0.13)",
-  borderRadius: "18px",
-  width: "15rem",
-  background: "linear-gradient(135deg, #f8fafc 0%, #e3e9f7 100%)",
-  padding: "22px 18px",
-  display: "flex",
-  alignItems: "center",
-  gap: "18px",
-  margin: "0 auto",
-  transition: "box-shadow 0.2s, transform 0.2s",
-  border: "1px solid #f0f2f5",
-  minHeight: 120,
-};
-
 const iconBox = (bg, icon) => (
   <div
     style={{
@@ -54,44 +39,44 @@ const StudentPaymentDashboard = ({ payment, totalStudents, staff, isTeacher }) =
         }}
       >
         <Col xs={12} sm={6} md={3} className="d-flex justify-content-center">
-          <div style={cardStyles} className="dashboard-card hoverable">
+          <div className="dashboard-card hoverable">
             {iconBox("linear-gradient(135deg, #e3e9f7 0%, #cfd9f6 100%)", <FaUserGraduate size={32} color="#4e73df" />)}
             <div>
               <div style={{ fontWeight: 700, color: "#4e73df", fontSize: 15, marginBottom: 2 }}>Students</div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: "#222" }}>{totalStudents}</div>
-              <div style={{ color: "#888", fontSize: 13 }}>Total Students</div>
+              <div className="card-value">{totalStudents}</div>
+              <div className="card-label">Total Students</div>
             </div>
           </div>
         </Col>
         <Col xs={12} sm={6} md={3} className="d-flex justify-content-center">
-          <div style={cardStyles} className="dashboard-card hoverable">
+          <div className="dashboard-card hoverable">
             {iconBox("linear-gradient(135deg, #eafaf1 0%, #d2f4e6 100%)", <FaChalkboardTeacher size={32} color="#1cc88a" />)}
             <div>
               <div style={{ fontWeight: 700, color: "#1cc88a", fontSize: 15, marginBottom: 2 }}>Staff</div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: "#222" }}>{staff.length - 2}</div>
-              <div style={{ color: "#888", fontSize: 13 }}>Staff Accounts</div>
+              <div className="card-value">{staff.length - 2}</div>
+              <div className="card-label">Staff Accounts</div>
             </div>
           </div>
         </Col>
         {!isTeacher && (
           <>
             <Col xs={12} sm={6} md={3} className="d-flex justify-content-center">
-              <div style={cardStyles} className="dashboard-card hoverable">
+              <div className="dashboard-card hoverable">
                 {iconBox("linear-gradient(135deg, #f6eafc 0%, #e9d2f4 100%)", <FaReceipt size={32} color="#a14ee7" />)}
                 <div>
                   <div style={{ fontWeight: 700, color: "#a14ee7", fontSize: 15, marginBottom: 2 }}>Payments</div>
-                  <div style={{ fontSize: 24, fontWeight: 800, color: "#222" }}>{payment.length}</div>
-                  <div style={{ color: "#888", fontSize: 13 }}>Successful</div>
+                  <div className="card-value">{payment.length}</div>
+                  <div className="card-label">Successful</div>
                 </div>
               </div>
             </Col>
             <Col xs={12} sm={6} md={3} className="d-flex justify-content-center">
-              <div style={cardStyles} className="dashboard-card hoverable">
+              <div className="dashboard-card hoverable">
                 {iconBox("linear-gradient(135deg, #fbeaea 0%, #f6d2d2 100%)", <FaBookDead size={32} color="#e74a3b" />)}
                 <div>
                   <div style={{ fontWeight: 700, color: "#e74a3b", fontSize: 15, marginBottom: 2 }}>Debtors</div>
-                  <div style={{ fontSize: 24, fontWeight: 800, color: "#222" }}>Loading...</div>
-                  <div style={{ color: "#888", fontSize: 13 }}>Outstanding</div>
+                  <div className="card-value">Loading...</div>
+                  <div className="card-label">Outstanding</div>
                 </div>
               </div>
             </Col>
@@ -506,9 +491,9 @@ export const Home = () => {
               alignItems: 'center',
               width: '60%',
               padding: '40px',
-              backgroundColor: '#fff',
+              backgroundColor: 'var(--card-bg, #fff)',
               borderRadius: '10px',
-              boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)',
+              boxShadow: '0 4px 8px var(--shadow-color, rgba(0, 0, 0, 0.1))',
               textAlign: 'center',
             }}
           >

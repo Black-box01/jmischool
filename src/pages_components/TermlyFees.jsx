@@ -162,7 +162,7 @@ export default function TermlyFees() {
                     </div>
                 ) : userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email) ? (
                     <div className="my-3 mx-5 w-full">
-                        <div className="container-fluid shadow p-5 mt-4" style={{ borderRadius: "8px", backgroundColor: "#fff" }}>
+                        <div className="container-fluid shadow p-5 mt-4" style={{ borderRadius: "8px", backgroundColor: "var(--card-bg, #fff)" }}>
             {/* <h1 className="text-center mb-4" style={{ fontWeight: "bold", color: "#007bff" }}>Update Termly Payments</h1> */}
               <ToastContainer />
                             {/* <NavbarComponent /> */}
@@ -503,13 +503,13 @@ export default function TermlyFees() {
                                 alignItems: 'center',
                                 width: '60%',
                                 padding: '40px',
-                                backgroundColor: '#fff',
+                                backgroundColor: 'var(--card-bg, #fff)',
                                 borderRadius: '10px',
-                                boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)',
+                                boxShadow: '0 4px 8px var(--shadow-color, rgba(0, 0, 0, 0.1))',
                                 textAlign: 'center',
                             }}
                         >
-                            <h1 style={{ marginBottom: '20px', color: '#333' }}>
+                            <h1 style={{ marginBottom: '20px', color: 'var(--text-primary, #333)' }}>
                                 User not authorised
                             </h1>
                             <p style={{ marginBottom: '40px', color: 'red' }}>

@@ -490,9 +490,9 @@ Student Class: ${studentData.class}`;
               alignItems: 'center',
               width: '60%',
               padding: '40px',
-              backgroundColor: '#fff',
+              backgroundColor: 'var(--card-bg, #fff)',
               borderRadius: '10px',
-              boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)',
+              boxShadow: '0 4px 8px var(--shadow-color, rgba(0, 0, 0, 0.1))',
               textAlign: 'center',
             }}
           >

@@ -187,7 +187,7 @@ Date: ${paymentData.date}`;
   function handlePrintReceipt(payment) {
     // Print receipt for a payment
     const Receipt = () => (
-      <div className="container mt-4" style={{ backgroundColor: "#f8f9fa", padding: "20px", borderRadius: "5px" }}>
+      <div className="container mt-4" style={{ backgroundColor: "var(--container-bg, #f8f9fa)", padding: "20px", borderRadius: "5px" }}>
         <div className="receipt border p-4" style={{ backgroundImage: `url(${backgroundImage})`, backgroundSize: "cover", color: "#333" }}>
           <h2 className="text-center bold" style={{ marginTop: "130px", color: 'green' }}>
             Receipt
@@ -477,13 +477,13 @@ Date: ${paymentData.date}`;
                 alignItems: 'center',
                 width: '60%',
                 padding: '40px',
-                backgroundColor: '#fff',
+                backgroundColor: 'var(--card-bg, #fff)',
                 borderRadius: '10px',
-                boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)',
+                boxShadow: '0 4px 8px var(--shadow-color, rgba(0, 0, 0, 0.1))',
                 textAlign: 'center',
               }}
             >
-              <h1 style={{ marginBottom: '20px', color: '#333' }}>
+              <h1 style={{ marginBottom: '20px', color: 'var(--text-primary, #333)' }}>
                 User not authorised
               </h1>
               <p style={{ marginBottom: '40px', color: 'red' }}>

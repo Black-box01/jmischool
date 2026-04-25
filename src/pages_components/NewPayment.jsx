@@ -596,13 +596,13 @@ Date: ${paymentData.date}`;
                             alignItems: 'center',
                             width: '60%',
                             padding: '40px',
-                            backgroundColor: '#fff',
+                            backgroundColor: 'var(--card-bg, #fff)',
                             borderRadius: '10px',
-                            boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)',
+                            boxShadow: '0 4px 8px var(--shadow-color, rgba(0, 0, 0, 0.1))',
                             textAlign: 'center',
                         }}
                     >
-                        <h1 style={{ marginBottom: '20px', color: '#333' }}>
+                        <h1 style={{ marginBottom: '20px', color: 'var(--text-primary, #333)' }}>
                             User not authorised
                         </h1>
                         <p style={{ marginBottom: '40px', color: 'red' }}>

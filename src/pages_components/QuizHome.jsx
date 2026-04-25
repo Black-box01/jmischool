@@ -252,7 +252,7 @@ const QuizHome = () => {
       </Modal> */}
       {/* {!showModal && ( */}
         <div>
-          <div style={{display: 'flex', justifyContent: 'center', alignItems: 'center', backgroundColor: '#f8f9fa', marginBottom: '40px', padding: '20px', borderRadius: '15px', boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)'}}>
+          <div style={{display: 'flex', justifyContent: 'center', alignItems: 'center', backgroundColor: 'var(--container-bg, #f8f9fa)', marginBottom: '40px', padding: '20px', borderRadius: '15px', boxShadow: '0 4px 8px var(--shadow-color, rgba(0, 0, 0, 0.1))'}}>
             <img src={logo} alt="logo" style={{height: '130px', width: '130px'}} />
             <h1 className="text-center decorated-title">Welcome to Jeshurun Montessori International School CBT Exam Portal</h1>
           </div>
