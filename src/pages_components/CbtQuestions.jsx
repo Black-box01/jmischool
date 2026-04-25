@@ -461,17 +461,32 @@ const CbtQuestions = () => {
     toast.success("Question deleted successfully!");
     
     // Send email notification with subject and class instead of ID
-    const emailSubject = 'CBT Question Deleted';
-    const currentUserEmail = getCurrentUserEmail();
-    const emailMessage = `A CBT question has been deleted by ${currentUserEmail}:
+    try {
+      const emailSubject = 'CBT Question Deleted';
+      const currentUserEmail = getCurrentUserEmail();
+      const emailMessage = `A CBT question has been deleted by ${currentUserEmail}:
 
 Subject: ${questionData.subject}
 Class: ${questionData.class}`;
-    await sendEmailNotification(supabase, emailSubject, emailMessage);
+      
+      console.log('📧 [CBT Delete] Sending email notification...');
+      const emailResult = await sendEmailNotification(supabase, emailSubject, emailMessage);
+      
+      if (emailResult.success) {
+        console.log('✅ [CBT Delete] Email sent successfully');
+      } else {
+        console.error('❌ [CBT Delete] Email failed:', emailResult.error);
+        toast.warn('Question deleted but email notification failed: ' + emailResult.error);
+      }
+    } catch (emailError) {
+      console.error('❌ [CBT Delete] Email error:', emailError);
+      toast.warn('Question deleted but email notification failed');
+    }
     
     // Refresh the list of questions
     await fetchCbtQuestions();
   } catch (error) {
+    console.error('Error deleting question:', error);
     toast.error("Failed to delete question. Please try again.");
   }
 };
@@ -519,14 +534,46 @@ Class: ${questionData.class}`;
       toast.success("Question updated successfully!");
       
       // Send email notification
-      const emailSubject = 'CBT Question Updated';
-      const currentUserEmail = getCurrentUserEmail();
-      const emailMessage = `A CBT question has been updated by ${currentUserEmail}:
+      try {
+        const emailSubject = 'CBT Question Updated';
+        const currentUserEmail = getCurrentUserEmail();
+        
+        // Build detailed questions list
+        const questionsList = questionsData.map((q, index) => {
+          let questionDetail = `\nQuestion ${index + 1}: ${q.questionText || q.question || 'No question text'}\n`;
+          questionDetail += `  A) ${q.optionA || q.a || 'N/A'}\n`;
+          questionDetail += `  B) ${q.optionB || q.b || 'N/A'}\n`;
+          questionDetail += `  C) ${q.optionC || q.c || 'N/A'}\n`;
+          questionDetail += `  D) ${q.optionD || q.d || 'N/A'}\n`;
+          questionDetail += `  ✓ Correct Answer: ${q.correctAnswer || q.answer || 'Not specified'}\n`;
+          return questionDetail;
+        }).join('\n');
+        
+        const emailMessage = `A CBT question has been updated by ${currentUserEmail}:
 
 Subject: ${newSubject}
 Class: ${newClass}
-Duration: ${newDuration} minutes`;
-      await sendEmailNotification(supabase, emailSubject, emailMessage);
+Term: ${newTerm || 'Not specified'}
+Duration: ${newDuration} minutes
+Purpose: ${newPurpose || 'Practice'}
+Number of Questions: ${questionsData.length}
+
+--- QUESTIONS DETAILS ---
+${questionsList}`;
+        
+        console.log('📧 [CBT Update] Sending email notification...');
+        const emailResult = await sendEmailNotification(supabase, emailSubject, emailMessage);
+        
+        if (emailResult.success) {
+          console.log('✅ [CBT Update] Email sent successfully');
+        } else {
+          console.error('❌ [CBT Update] Email failed:', emailResult.error);
+          toast.warn('Question updated but email notification failed: ' + emailResult.error);
+        }
+      } catch (emailError) {
+        console.error('❌ [CBT Update] Email error:', emailError);
+        toast.warn('Question updated but email notification failed');
+      }
       
       // Refresh the list of questions
       await fetchCbtQuestions();
@@ -572,16 +619,46 @@ Duration: ${newDuration} minutes`;
       toast.success("Question added successfully!");
       
       // Send email notification
-      const emailSubject = 'New CBT Question Added';
-      const currentUserEmail = getCurrentUserEmail();
-      const emailMessage = `A new CBT question has been added by ${currentUserEmail}:
+      try {
+        const emailSubject = 'New CBT Question Added';
+        const currentUserEmail = getCurrentUserEmail();
+        
+        // Build detailed questions list
+        const questionsList = questionsData.map((q, index) => {
+          let questionDetail = `\nQuestion ${index + 1}: ${q.questionText || q.question || 'No question text'}\n`;
+          questionDetail += `  A) ${q.optionA || q.a || 'N/A'}\n`;
+          questionDetail += `  B) ${q.optionB || q.b || 'N/A'}\n`;
+          questionDetail += `  C) ${q.optionC || q.c || 'N/A'}\n`;
+          questionDetail += `  D) ${q.optionD || q.d || 'N/A'}\n`;
+          questionDetail += `  ✓ Correct Answer: ${q.correctAnswer || q.answer || 'Not specified'}\n`;
+          return questionDetail;
+        }).join('\n');
+        
+        const emailMessage = `A new CBT question has been added by ${currentUserEmail}:
 
 Subject: ${newSubject}
 Class: ${newClass}
 Term: ${newTerm || 'Not specified'}
 Duration: ${newDuration} minutes
-Number of Questions: ${questionsData.length}`;
-      await sendEmailNotification(supabase, emailSubject, emailMessage);
+Purpose: ${newPurpose || 'Practice'}
+Number of Questions: ${questionsData.length}
+
+--- QUESTIONS DETAILS ---
+${questionsList}`;
+        
+        console.log('📧 [CBT Create] Sending email notification...');
+        const emailResult = await sendEmailNotification(supabase, emailSubject, emailMessage);
+        
+        if (emailResult.success) {
+          console.log('✅ [CBT Create] Email sent successfully');
+        } else {
+          console.error('❌ [CBT Create] Email failed:', emailResult.error);
+          toast.warn('Question added but email notification failed: ' + emailResult.error);
+        }
+      } catch (emailError) {
+        console.error('❌ [CBT Create] Email error:', emailError);
+        toast.warn('Question added but email notification failed');
+      }
       
       setShowModal(false); // Close the modal
       // Refresh the list of questions

@@ -25,7 +25,7 @@ const getEmailRecipients = async (supabase) => {
   try {
     const { data: settings, error } = await supabase
       .from('jmis_settings')
-      .select('adminEmail, additionalEmails')
+      .select('adminEmail, additionalemails')
       .limit(1);
 
     if (error) {
@@ -42,8 +42,8 @@ const getEmailRecipients = async (supabase) => {
       }
       
       // Add additional emails if they exist (comma-separated)
-      if (settings[0].additionalEmails) {
-        const additionalEmails = settings[0].additionalEmails.split(',').map(email => email.trim());
+      if (settings[0].additionalemails) {
+        const additionalEmails = settings[0].additionalemails.split(',').map(email => email.trim()).filter(email => email);
         recipients.push(...additionalEmails);
       }
     }
