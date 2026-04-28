@@ -16,6 +16,9 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Rhema E.S.",
   description: "Rhema Expert Solutions School Management System",
+  other: {
+    'google-adsense-account': 'ca-pub-3606100080552541',
+  },
 };
 
 export default function RootLayout({
@@ -27,6 +30,8 @@ export default function RootLayout({
     <html lang="en">
       <head>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3606100080552541"
+             crossOrigin="anonymous"></script>
       </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
