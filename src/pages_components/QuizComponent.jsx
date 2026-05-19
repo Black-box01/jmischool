@@ -54,22 +54,42 @@ const QuizComponent = () => {
   useEffect(() => {
     const fetchQuestions = async () => {
       try {
+        console.log('🔍 [QuizComponent] Fetching questions with params:', { 
+          subject, 
+          newClass, 
+          purpose, 
+          currentTerm 
+        });
+        
+        // First, let's see what's actually in the database for this subject
+        const { data: allQuestions, error: checkError } = await supabase
+          .from('jmis_cbtQuestions')
+          .select('subject, class, purpose, term')
+          .ilike('subject', `%${subject?.trim() || ''}%`);
+        
+        if (checkError) {
+          console.error('❌ [QuizComponent] Error checking database:', checkError);
+        } else {
+          console.log('📋 [QuizComponent] All matching questions in database:', allQuestions);
+        }
+        
         let query = supabase
           .from('jmis_cbtQuestions')
-          .select('questions');
+          .select('questions, subject, class, purpose, term');
 
         if (subject) {
           query = query.ilike('subject', `%${subject.trim()}%`);
         }
 
         if (newClass) {
+          // Make class matching case-insensitive
           query = query.ilike('class', `%${newClass.trim()}%`);
         }
 
         if (purpose) {
           const trimmedPurpose = purpose.trim().toLowerCase();
           // Allow 'test' to match 'midterm' as well, since they are often used interchangeably in result processing
-          if (trimmedPurpose === 'test') {
+          if (trimmedPurpose === 'test' || trimmedPurpose === 'midterm') {
             query = query.or(`purpose.ilike.%test%,purpose.ilike.%midterm%`);
           } else {
             query = query.ilike('purpose', `%${trimmedPurpose}%`);
@@ -82,15 +102,27 @@ const QuizComponent = () => {
 
         const { data, error } = await query;
         
-        if (error) throw error;
-        // Use the first row if data exists, otherwise default to empty array
-        if (!data || data.length === 0) {
-           console.log("No questions found for:", { subject, newClass, purpose });
-           // Fallback attempt: try looser matching if strict match fails?
-           // For now, just report empty.
+        if (error) {
+          console.error('❌ [QuizComponent] Database error:', error);
+          throw error;
         }
+        
+        console.log('📊 [QuizComponent] Query result:', { 
+          found: data?.length || 0, 
+          data: data,
+          searchedParams: { subject, newClass, purpose, currentTerm }
+        });
+        
+        if (!data || data.length === 0) {
+          console.warn('⚠️ [QuizComponent] No questions found!');
+          console.warn('   Search params:', { subject, newClass, purpose, currentTerm });
+          console.warn('   Available in DB:', allQuestions);
+          toast.error(`No questions available for Subject: ${subject}, Class: ${newClass}, Purpose: ${purpose || 'Any'}.`);
+        }
+        
         setQuestions(data && data.length > 0 ? data[0].questions || [] : []);
       } catch (error) {
+        console.error('❌ [QuizComponent] Error fetching questions:', error);
         toast.error('Error fetching questions: ' + error.message);
       }
     };

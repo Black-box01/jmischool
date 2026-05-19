@@ -19,6 +19,7 @@ const QuizHome = () => {
   const [profilePic, setProfilePic] = useState(null);
   const [filterSubject, setFilterSubject] = useState('');
   const [filterClass, setFilterClass] = useState('');
+  const [filterTerm, setFilterTerm] = useState('');
   const [studentsOptions, setStudentsOptions] = useState([]);
   const [subjects, setSubjects] = useState([]);
   // const [showModal, setShowModal] = useState(true); // Modal removed as per request
@@ -171,7 +172,7 @@ const QuizHome = () => {
 
   const sexOptions = ['Male', 'Female'];
 
-  const currentTermOptions = ['1st Term', '2nd Term', '3rd Term'];
+  const currentTermOptions = ['First Term', 'Second Term', 'Third Term'];
 
   const formItems = [
     { type: 'studentsdropdown', label: 'NAME', placeholder: 'Select Student Name', value: name, setValue: setName, option: studentsOptions.map(student => student.name) },
