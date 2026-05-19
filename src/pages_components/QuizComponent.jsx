@@ -50,6 +50,11 @@ const QuizComponent = () => {
   // Result review features
   const [showDetailedResults, setShowDetailedResults] = useState(false);
   const [selectedQuestionIndex, setSelectedQuestionIndex] = useState(null);
+  
+  // LocalStorage auto-save features
+  const [isSavingToStorage, setIsSavingToStorage] = useState(false);
+  const [lastSaved, setLastSaved] = useState(null);
+  const examId = `cbt_exam_${name}_${subject}_${newClass}_${Date.now()}`;
 
   useEffect(() => {
     const fetchQuestions = async () => {
@@ -120,7 +125,15 @@ const QuizComponent = () => {
           toast.error(`No questions available for Subject: ${subject}, Class: ${newClass}, Purpose: ${purpose || 'Any'}.`);
         }
         
-        setQuestions(data && data.length > 0 ? data[0].questions || [] : []);
+        const fetchedQuestions = data && data.length > 0 ? data[0].questions || [] : [];
+        setQuestions(fetchedQuestions);
+        
+        // Try to load saved progress after questions are loaded
+        if (fetchedQuestions.length > 0) {
+          setTimeout(() => {
+            loadFromLocalStorage();
+          }, 500);
+        }
       } catch (error) {
         console.error('❌ [QuizComponent] Error fetching questions:', error);
         toast.error('Error fetching questions: ' + error.message);
@@ -246,10 +259,83 @@ const QuizComponent = () => {
   };
 
   const handleAnswerOptionClick = (index) => {
-    setAnswers({ ...answers, [currentQuestion]: index });
-    if (questions[currentQuestion].answerOptions[index].isCorrect) {
-      setScore(score + 1);
+    const previousAnswer = answers[currentQuestion];
+    const newAnswers = { ...answers, [currentQuestion]: index };
+    setAnswers(newAnswers);
+    
+    // Recalculate score from scratch to avoid double-counting
+    let newScore = 0;
+    Object.keys(newAnswers).forEach(qIndex => {
+      const qIdx = parseInt(qIndex);
+      const selectedOption = newAnswers[qIdx];
+      if (questions[qIdx] && questions[qIdx].answerOptions[selectedOption]?.isCorrect) {
+        newScore++;
+      }
+    });
+    setScore(newScore);
+    
+    // Auto-save to localStorage
+    saveToLocalStorage(newAnswers, newScore);
+  };
+  
+  // Save exam progress to localStorage
+  const saveToLocalStorage = (currentAnswers, currentScore) => {
+    try {
+      setIsSavingToStorage(true);
+      const examData = {
+        examId,
+        name,
+        newClass,
+        currentTerm,
+        subject,
+        purpose,
+        duration,
+        answers: currentAnswers,
+        score: currentScore,
+        currentQuestion,
+        timeLeft,
+        timestamp: new Date().toISOString(),
+        isComplete: false
+      };
+      
+      localStorage.setItem(examId, JSON.stringify(examData));
+      setLastSaved(new Date());
+      console.log('💾 [AutoSave] Saved to localStorage');
+    } catch (error) {
+      console.error('❌ [AutoSave] Error saving to localStorage:', error);
+    } finally {
+      setIsSavingToStorage(false);
     }
+  };
+  
+  // Load exam progress from localStorage
+  const loadFromLocalStorage = () => {
+    try {
+      // Find the most recent exam for this student/subject
+      const keys = Object.keys(localStorage).filter(key => 
+        key.startsWith('cbt_exam_') && 
+        key.includes(name) && 
+        key.includes(subject)
+      );
+      
+      if (keys.length > 0) {
+        const mostRecentKey = keys[keys.length - 1];
+        const savedData = JSON.parse(localStorage.getItem(mostRecentKey));
+        
+        if (savedData && !savedData.isComplete) {
+          console.log('📂 [AutoLoad] Found saved exam:', savedData.timestamp);
+          setAnswers(savedData.answers || {});
+          setScore(savedData.score || 0);
+          setCurrentQuestion(savedData.currentQuestion || 0);
+          setTimeLeft(savedData.timeLeft || duration * 60);
+          toast.info('Restored your previous exam progress!');
+          return true;
+        }
+      }
+    } catch (error) {
+      console.error('❌ [AutoLoad] Error loading from localStorage:', error);
+    }
+    return false;
   };
 
   const handlePreviousQuestion = () => {
@@ -265,6 +351,15 @@ const QuizComponent = () => {
   };
 
   const handleSubmitExam = async () => {
+    // Mark exam as complete in localStorage
+    try {
+      const examData = JSON.parse(localStorage.getItem(examId) || '{}');
+      examData.isComplete = true;
+      localStorage.setItem(examId, JSON.stringify(examData));
+    } catch (error) {
+      console.error('Error marking exam complete:', error);
+    }
+    
     await uploadResults();
     setShowScore(true);
     setIsSubmitted(true);
@@ -909,12 +1004,13 @@ Automated notification from JMIC CBT System`;
     // Check network before attempting save
     if (networkStatus.quality === 'offline') {
       console.error('❌ [UploadResults] Network is offline');
-      toast.error('No internet connection. Please check your network and try again.');
+      toast.error('⚠️ No internet connection. Your answers are saved locally and will be uploaded when connection is restored.');
+      setPendingResult(await prepareResultData());
       return;
     }
 
     setIsSaving(true);
-    const resultData = await prepareResultData();
+    let resultData = await prepareResultData();
     
     if (!resultData) {
       console.error('❌ [UploadResults] Failed to prepare result data');
@@ -925,23 +1021,60 @@ Automated notification from JMIC CBT System`;
 
     console.log('📊 [UploadResults] Result data prepared:', resultData);
     
-    // Attempt to save
-    const success = await saveResultToDatabase(resultData);
+    // Retry logic - attempt up to 5 times
+    let attempts = 0;
+    const maxAttempts = 5;
+    let success = false;
     
-    console.log('💾 [UploadResults] Database save result:', success ? 'SUCCESS' : 'FAILED');
+    while (attempts < maxAttempts && !success) {
+      attempts++;
+      console.log(`💾 [UploadResults] Attempt ${attempts}/${maxAttempts}...`);
+      
+      if (attempts > 1) {
+        toast.info(`Retrying save... (${attempts}/${maxAttempts})`);
+        // Wait 2 seconds before retry
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        
+        // Re-check network
+        if (networkStatus.quality === 'offline') {
+          console.error('❌ [UploadResults] Still offline');
+          toast.error('⚠️ Still offline. Please check your internet connection.');
+          setPendingResult(resultData);
+          setIsSaving(false);
+          return;
+        }
+      }
+      
+      success = await saveResultToDatabase(resultData);
+      
+      if (success) {
+        console.log('✅ [UploadResults] Save successful on attempt', attempts);
+        break;
+      } else {
+        console.error(`❌ [UploadResults] Attempt ${attempts} failed`);
+      }
+    }
     
     if (success) {
       console.log('📧 [UploadResults] Sending email notification...');
       await sendResultEmail();
       console.log('✅ [UploadResults] Upload complete');
-      toast.success(pendingResult ? "Results saved successfully!" : "Results uploaded successfully!");
+      toast.success("✅ Results saved successfully!");
       setPendingResult(null);
       setSaveAttempts(0);
+      
+      // Clear localStorage after successful save
+      try {
+        localStorage.removeItem(examId);
+        console.log('🗑️ [AutoSave] Cleared localStorage');
+      } catch (error) {
+        console.error('Error clearing localStorage:', error);
+      }
     } else {
-      console.error('❌ [UploadResults] Save failed, setting pending result');
+      console.error('❌ [UploadResults] All attempts failed, setting pending result');
       setPendingResult(resultData);
-      setSaveAttempts(prev => prev + 1);
-      toast.error('Failed to save due to network issues. Click "Retry Save" to try again.');
+      setSaveAttempts(attempts);
+      toast.error(`⚠️ Failed to save after ${maxAttempts} attempts. Your answers are saved locally. Click "Retry Save" when connection is restored.`);
     }
     
     setIsSaving(false);
@@ -1024,6 +1157,24 @@ Generated: ${new Date().toLocaleString()}
       }}>
         {networkStatus.quality === 'good' ? '✓ Good Network' : networkStatus.quality === 'poor' ? '⚠ Poor Network' : '✗ Offline'}
       </div>
+      
+      {/* Auto-Save Status Indicator */}
+      {lastSaved && (
+        <div style={{
+          position: 'fixed',
+          top: '70px',
+          right: '20px',
+          zIndex: 9999,
+          padding: '6px 12px',
+          borderRadius: '15px',
+          fontSize: '0.85rem',
+          boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
+          backgroundColor: isSavingToStorage ? '#FFC107' : '#2196F3',
+          color: 'white'
+        }}>
+          {isSavingToStorage ? '💾 Saving...' : `💾 Saved ${lastSaved.toLocaleTimeString()}`}
+        </div>
+      )}
 
       <nav className="navbar navbar-light bg-light cbtNavbar">
         <div className="navbar-brand" style={{display: 'flex', gap: '20px', alignItems: 'center'}}>

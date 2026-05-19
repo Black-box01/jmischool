@@ -541,11 +541,29 @@ Class: ${questionData.class}`;
         // Build detailed questions list
         const questionsList = questionsData.map((q, index) => {
           let questionDetail = `\nQuestion ${index + 1}: ${q.questionText || q.question || 'No question text'}\n`;
-          questionDetail += `  A) ${q.optionA || q.a || 'N/A'}\n`;
-          questionDetail += `  B) ${q.optionB || q.b || 'N/A'}\n`;
-          questionDetail += `  C) ${q.optionC || q.c || 'N/A'}\n`;
-          questionDetail += `  D) ${q.optionD || q.d || 'N/A'}\n`;
-          questionDetail += `  ✓ Correct Answer: ${q.correctAnswer || q.answer || 'Not specified'}\n`;
+          
+          // Handle both formats: answerOptions array OR individual option fields
+          if (q.answerOptions && Array.isArray(q.answerOptions)) {
+            // New format: answerOptions array
+            const labels = ['A', 'B', 'C', 'D'];
+            q.answerOptions.forEach((opt, optIndex) => {
+              const label = labels[optIndex] || String.fromCharCode(65 + optIndex);
+              questionDetail += `  ${label}) ${opt.answerText || 'N/A'}${opt.isCorrect ? ' ✓' : ''}\n`;
+            });
+            // Find correct answer
+            const correctOpt = q.answerOptions.find(opt => opt.isCorrect);
+            const correctIndex = q.answerOptions.indexOf(correctOpt);
+            const correctLabel = correctIndex >= 0 ? String.fromCharCode(65 + correctIndex) : 'Not specified';
+            questionDetail += `  ✓ Correct Answer: ${correctLabel}\n`;
+          } else {
+            // Old format: individual option fields
+            questionDetail += `  A) ${q.optionA || q.a || 'N/A'}\n`;
+            questionDetail += `  B) ${q.optionB || q.b || 'N/A'}\n`;
+            questionDetail += `  C) ${q.optionC || q.c || 'N/A'}\n`;
+            questionDetail += `  D) ${q.optionD || q.d || 'N/A'}\n`;
+            questionDetail += `  ✓ Correct Answer: ${q.correctAnswer || q.answer || 'Not specified'}\n`;
+          }
+          
           return questionDetail;
         }).join('\n');
         
@@ -626,11 +644,29 @@ ${questionsList}`;
         // Build detailed questions list
         const questionsList = questionsData.map((q, index) => {
           let questionDetail = `\nQuestion ${index + 1}: ${q.questionText || q.question || 'No question text'}\n`;
-          questionDetail += `  A) ${q.optionA || q.a || 'N/A'}\n`;
-          questionDetail += `  B) ${q.optionB || q.b || 'N/A'}\n`;
-          questionDetail += `  C) ${q.optionC || q.c || 'N/A'}\n`;
-          questionDetail += `  D) ${q.optionD || q.d || 'N/A'}\n`;
-          questionDetail += `  ✓ Correct Answer: ${q.correctAnswer || q.answer || 'Not specified'}\n`;
+          
+          // Handle both formats: answerOptions array OR individual option fields
+          if (q.answerOptions && Array.isArray(q.answerOptions)) {
+            // New format: answerOptions array
+            const labels = ['A', 'B', 'C', 'D'];
+            q.answerOptions.forEach((opt, optIndex) => {
+              const label = labels[optIndex] || String.fromCharCode(65 + optIndex);
+              questionDetail += `  ${label}) ${opt.answerText || 'N/A'}${opt.isCorrect ? ' ✓' : ''}\n`;
+            });
+            // Find correct answer
+            const correctOpt = q.answerOptions.find(opt => opt.isCorrect);
+            const correctIndex = q.answerOptions.indexOf(correctOpt);
+            const correctLabel = correctIndex >= 0 ? String.fromCharCode(65 + correctIndex) : 'Not specified';
+            questionDetail += `  ✓ Correct Answer: ${correctLabel}\n`;
+          } else {
+            // Old format: individual option fields
+            questionDetail += `  A) ${q.optionA || q.a || 'N/A'}\n`;
+            questionDetail += `  B) ${q.optionB || q.b || 'N/A'}\n`;
+            questionDetail += `  C) ${q.optionC || q.c || 'N/A'}\n`;
+            questionDetail += `  D) ${q.optionD || q.d || 'N/A'}\n`;
+            questionDetail += `  ✓ Correct Answer: ${q.correctAnswer || q.answer || 'Not specified'}\n`;
+          }
+          
           return questionDetail;
         }).join('\n');
         
