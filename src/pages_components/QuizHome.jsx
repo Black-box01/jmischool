@@ -106,7 +106,7 @@ const QuizHome = () => {
       try {
         const { data, error } = await supabase
           .from('jmis_cbtQuestions') // Assuming 'cbtQuestions' is the table name
-          .select('subject, class, duration, questions, image, purpose'); // Added purpose field
+          .select('subject, class, duration, questions, image, purpose, term'); // Added purpose and term fields
         if (error) throw error;
         const formattedSubjects = data.map(subject => ({
           name: subject.subject,
@@ -114,6 +114,7 @@ const QuizHome = () => {
           class: subject.class,
           duration: subject.duration,
           purpose: subject.purpose || 'practice',
+          term: subject.term || '',
           questions: subject.questions.length, // Assuming questions is a JSONB array
         }));
         setSubjects(formattedSubjects);
@@ -185,7 +186,8 @@ const QuizHome = () => {
     (subject) => {
       const subjectNameMatch = subject.name.toLowerCase().replace(/\s+/g, '').includes(filterSubject.toLowerCase().replace(/\s+/g, ''));
       const classMatch = filterClass === '' || subject.class.toLowerCase().replace(/\s+/g, '') === filterClass.toLowerCase().replace(/\s+/g, '');
-      return subjectNameMatch && classMatch;
+      const termMatch = filterTerm === '' || (subject.term && subject.term.toLowerCase().replace(/\s+/g, '') === filterTerm.toLowerCase().replace(/\s+/g, ''));
+      return subjectNameMatch && classMatch && termMatch;
     }
   );
 
@@ -255,7 +257,7 @@ const QuizHome = () => {
         <div>
           <div style={{display: 'flex', justifyContent: 'center', alignItems: 'center', backgroundColor: 'var(--container-bg, #f8f9fa)', marginBottom: '40px', padding: '20px', borderRadius: '15px', boxShadow: '0 4px 8px var(--shadow-color, rgba(0, 0, 0, 0.1))'}}>
             <img src={logo} alt="logo" style={{height: '130px', width: '130px'}} />
-            <h1 className="text-center decorated-title">Welcome to Jeshurun Montessori International School CBT Exam Portal</h1>
+            <h1 className="text-center decorated-title" style={{color: 'gray'}}>Welcome to Jeshurun Montessori International School CBT Exam Portal</h1>
           </div>
           <div className="row mb-4">
             <div className="col-md-6">
@@ -300,7 +302,7 @@ const QuizHome = () => {
           <h4 className="mb-3">Select Subject</h4>
           <p className="text-muted">Showing {filteredSubjects.length} subject{filteredSubjects.length !== 1 ? 's' : ''}</p>
           <div className="row mb-4">
-            <div className="col-md-6">
+            <div className="col-md-4">
               <input
                 type="text"
                 className="form-control filter-input"
@@ -309,7 +311,7 @@ const QuizHome = () => {
                 onChange={(e) => setFilterSubject(e.target.value)}
               />
             </div>
-            <div className="col-md-6">
+            <div className="col-md-4">
               <select
                 className="form-control filter-input"
                 value={filterClass}
@@ -319,6 +321,18 @@ const QuizHome = () => {
                 {classOptions.map((cls, idx) => (
                   <option key={idx} value={cls}>{cls}</option>
                 ))}
+              </select>
+            </div>
+            <div className="col-md-4">
+              <select
+                className="form-control filter-input"
+                value={filterTerm}
+                onChange={(e) => setFilterTerm(e.target.value)}
+              >
+                <option value="">All Terms</option>
+                <option value="First Term">First Term</option>
+                <option value="Second Term">Second Term</option>
+                <option value="Third Term">Third Term</option>
               </select>
             </div>
           </div>
