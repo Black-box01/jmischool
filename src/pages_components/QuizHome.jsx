@@ -20,8 +20,11 @@ const QuizHome = () => {
   const [filterSubject, setFilterSubject] = useState('');
   const [filterClass, setFilterClass] = useState('');
   const [filterTerm, setFilterTerm] = useState('');
+  const [filterPurpose, setFilterPurpose] = useState(''); // Filter by exam type
+  const [showArchived, setShowArchived] = useState(false); // Toggle archived items
   const [studentsOptions, setStudentsOptions] = useState([]);
   const [subjects, setSubjects] = useState([]);
+  const [sessionType, setSessionType] = useState('objective'); // Session type selector
   // const [showModal, setShowModal] = useState(true); // Modal removed as per request
   const [adminPassword, setAdminPassword] = useState(''); // Initialize without a default value
   // const [inputPassword, setInputPassword] = useState('');
@@ -104,9 +107,14 @@ const QuizHome = () => {
   useEffect(() => {
     const fetchSubjects = async () => {
       try {
+        // Determine table based on session type
+        let tableName = 'jmis_cbtQuestions';
+        if (sessionType === 'completion') tableName = 'jmis_cbt_completion';
+        else if (sessionType === 'essay') tableName = 'jmis_cbt_essay';
+
         const { data, error } = await supabase
-          .from('jmis_cbtQuestions') // Assuming 'cbtQuestions' is the table name
-          .select('subject, class, duration, questions, image, purpose, term'); // Added purpose and term fields
+          .from(tableName)
+          .select('subject, class, duration, questions, image, purpose, term, created_at, updated_at');
         if (error) throw error;
         const formattedSubjects = data.map(subject => ({
           name: subject.subject,
@@ -115,7 +123,9 @@ const QuizHome = () => {
           duration: subject.duration,
           purpose: subject.purpose || 'practice',
           term: subject.term || '',
-          questions: subject.questions.length, // Assuming questions is a JSONB array
+          questions: subject.questions.length,
+          created_at: subject.created_at || new Date().toISOString(),
+          updated_at: subject.updated_at || subject.created_at || new Date().toISOString(),
         }));
         setSubjects(formattedSubjects);
       } catch (error) {
@@ -123,7 +133,7 @@ const QuizHome = () => {
       }
     }
     fetchSubjects();
-  }, []);
+  }, [sessionType]); // Refetch when session type changes
 
   // useEffect(() => {
   //   setFilterClass(newClass);
@@ -159,7 +169,8 @@ const QuizHome = () => {
       newSex,
       subject,
       duration,
-      purpose
+      purpose,
+      sessionType
     }).toString();
     router.push(`/exam?${queryParams}`);
   };
@@ -187,9 +198,40 @@ const QuizHome = () => {
       const subjectNameMatch = subject.name.toLowerCase().replace(/\s+/g, '').includes(filterSubject.toLowerCase().replace(/\s+/g, ''));
       const classMatch = filterClass === '' || subject.class.toLowerCase().replace(/\s+/g, '') === filterClass.toLowerCase().replace(/\s+/g, '');
       const termMatch = filterTerm === '' || (subject.term && subject.term.toLowerCase().replace(/\s+/g, '') === filterTerm.toLowerCase().replace(/\s+/g, ''));
-      return subjectNameMatch && classMatch && termMatch;
+      
+      // Handle purpose filter - treat 'midterm' and 'test' as the same
+      let purposeMatch = true;
+      if (filterPurpose !== '') {
+        if (filterPurpose === 'midterm') {
+          // Match both 'midterm' and 'test' purposes
+          purposeMatch = subject.purpose === 'midterm' || subject.purpose === 'test';
+        } else {
+          purposeMatch = subject.purpose === filterPurpose;
+        }
+      }
+      
+      // Calculate if exam is archived (older than 2 months) - using updated_at
+      const updatedDate = new Date(subject.updated_at);
+      const twoMonthsAgo = new Date();
+      twoMonthsAgo.setMonth(twoMonthsAgo.getMonth() - 2);
+      const isArchived = updatedDate < twoMonthsAgo;
+      
+      // Show/hide based on archive toggle
+      if (showArchived) {
+        return subjectNameMatch && classMatch && termMatch && purposeMatch && isArchived;
+      } else {
+        return subjectNameMatch && classMatch && termMatch && purposeMatch && !isArchived;
+      }
     }
   );
+  
+  // Count archived items for display
+  const archivedCount = subjects.filter(subject => {
+    const updatedDate = new Date(subject.updated_at);
+    const twoMonthsAgo = new Date();
+    twoMonthsAgo.setMonth(twoMonthsAgo.getMonth() - 2);
+    return updatedDate < twoMonthsAgo;
+  }).length;
 
   const imgUrl = 'https://btnatydmfunhwgoeguus.supabase.co/storage/v1/object/public/passport/';
   const subjectImage = 'https://btnatydmfunhwgoeguus.supabase.co/storage/v1/object/public/cbt/';
@@ -299,10 +341,33 @@ const QuizHome = () => {
             </div>
           </div>
 
-          <h4 className="mb-3">Select Subject</h4>
-          <p className="text-muted">Showing {filteredSubjects.length} subject{filteredSubjects.length !== 1 ? 's' : ''}</p>
+          <h4 className="mb-3">
+            {showArchived ? '📦 Archived Exams & Tests' : 'Select Subject'}
+          </h4>
+          {showArchived && (
+            <div style={{ 
+              backgroundColor: '#fff3cd', 
+              border: '1px solid #ffc107', 
+              borderRadius: '8px', 
+              padding: '10px 15px', 
+              marginBottom: '15px',
+              color: '#856404'
+            }}>
+              ℹ️ You are viewing archived exams (older than 2 months). Click "Show Current Exams" to return to active exams.
+            </div>
+          )}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '10px' }}>
+            <p className="text-muted mb-0">Showing {filteredSubjects.length} subject{filteredSubjects.length !== 1 ? 's' : ''}{showArchived ? ' (Archived)' : ''}</p>
+            <button 
+              className={`btn btn-sm ${showArchived ? 'btn-primary' : 'btn-outline-secondary'}`} 
+              onClick={() => setShowArchived(!showArchived)}
+              style={{ fontWeight: '600' }}
+            >
+              {showArchived ? '📂 Show Current Exams' : `📦 Show Archive (${archivedCount})`}
+            </button>
+          </div>
           <div className="row mb-4">
-            <div className="col-md-4">
+            <div className="col-md-3">
               <input
                 type="text"
                 className="form-control filter-input"
@@ -311,7 +376,7 @@ const QuizHome = () => {
                 onChange={(e) => setFilterSubject(e.target.value)}
               />
             </div>
-            <div className="col-md-4">
+            <div className="col-md-3">
               <select
                 className="form-control filter-input"
                 value={filterClass}
@@ -323,7 +388,7 @@ const QuizHome = () => {
                 ))}
               </select>
             </div>
-            <div className="col-md-4">
+            <div className="col-md-2">
               <select
                 className="form-control filter-input"
                 value={filterTerm}
@@ -335,7 +400,36 @@ const QuizHome = () => {
                 <option value="Third Term">Third Term</option>
               </select>
             </div>
+            <div className="col-md-4">
+              <select
+                className="form-control filter-input"
+                value={filterPurpose}
+                onChange={(e) => setFilterPurpose(e.target.value)}
+              >
+                <option value="">All Types</option>
+                <option value="exam">📝 Exam</option>
+                <option value="midterm">📋 Midterm Test</option>
+                <option value="practice">📖 Practice</option>
+              </select>
+            </div>
           </div>
+          
+          {/* Session Type Selector */}
+          <div className="row mb-3">
+            <div className="col-md-12">
+              <label><strong>Session Type:</strong></label>
+              <select
+                className="form-control filter-input"
+                value={sessionType}
+                onChange={(e) => setSessionType(e.target.value)}
+              >
+                <option value="objective">📝 Objective (Multiple Choice)</option>
+                <option value="completion">✍️ Completion (Fill-in-the-Blank)</option>
+                <option value="essay">📄 Essay (Free Text)</option>
+              </select>
+            </div>
+          </div>
+          
           <div className="row">
             {filteredSubjects.map((subject, index) => {
               // Generate a color based on the subject name
@@ -348,9 +442,32 @@ const QuizHome = () => {
                 return colors[Math.abs(hash) % colors.length];
               };
               
+              // Check if this exam is archived - using updated_at (2 months threshold)
+              const updatedDate = new Date(subject.updated_at);
+              const twoMonthsAgo = new Date();
+              twoMonthsAgo.setMonth(twoMonthsAgo.getMonth() - 2);
+              const isArchived = updatedDate < twoMonthsAgo;
+              
               return (
               <div className="col-md-4 mb-4" key={index}>
-                <div className="card itemInput">
+                <div className="card itemInput" style={{ position: 'relative' }} title={isArchived ? 'Archived Exam' : ''}>
+                  {/* Archive badge */}
+                  {isArchived && showArchived && (
+                    <div style={{
+                      position: 'absolute',
+                      top: '10px',
+                      right: '10px',
+                      backgroundColor: '#6c757d',
+                      color: 'white',
+                      padding: '4px 10px',
+                      borderRadius: '12px',
+                      fontSize: '12px',
+                      fontWeight: '600',
+                      zIndex: 10
+                    }}>
+                      📦 Archived
+                    </div>
+                  )}
                   {subject.image ? (
                     <img src={`${subjectImage}${subject.image}`} className="card-img-top" alt={subject.name} />
                   ) : (

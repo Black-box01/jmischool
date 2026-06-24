@@ -95,3 +95,98 @@
     margin-top: 60%
 }
 }
+
+/* Dark Mode Styles */
+@media (prefers-color-scheme: dark) {
+  .container {
+    color: #ffffff;
+  }
+
+  .decorated-title {
+    color: #ffffff;
+  }
+
+  /* Form labels (NAME, CURRENT TERM, CLASS, GENDER) */
+  .form-label,
+  label {
+    color: #ffffff !important;
+  }
+
+  /* Instructions section */
+  .instructions {
+    background-color: #1e1e1e;
+    color: #ffffff;
+  }
+
+  .instructions h4 {
+    color: #ffffff !important;
+  }
+
+  .instructions li {
+    color: #ffffff !important;
+  }
+
+  /* "Select Subject" heading */
+  h4 {
+    color: #ffffff !important;
+  }
+
+  /* Subject count text */
+  .text-muted {
+    color: #cccccc !important;
+  }
+
+  /* Session Type label */
+  .row.mb-3 label {
+    color: #ffffff !important;
+  }
+
+  /* Input fields - ensure text is visible */
+  .form-control,
+  .filter-input,
+  select.form-control {
+    color: #ffffff !important;
+    background-color: #2d2d2d !important;
+    border-color: #444444 !important;
+  }
+
+  /* Placeholder text */
+  .form-control::placeholder,
+  .filter-input::placeholder {
+    color: #999999 !important;
+  }
+
+  /* Select dropdown options */
+  select option {
+    background-color: #2d2d2d;
+    color: #ffffff;
+  }
+
+  /* Profile Picture label */
+  .form-group label {
+    color: #ffffff !important;
+  }
+
+  /* Card text in dark mode */
+  .card {
+    background-color: #1e1e1e;
+    color: #ffffff;
+  }
+
+  .card-body {
+    color: #ffffff;
+  }
+
+  .card-title {
+    color: #ffffff !important;
+  }
+
+  .card-text {
+    color: #ffffff !important;
+  }
+
+  /* Ensure "Showing X subjects" text is white */
+  p.text-muted {
+    color: #cccccc !important;
+  }
+}

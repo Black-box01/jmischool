@@ -48,6 +48,9 @@ const CbtQuestions = () => {
   const [subjectFilter, setSubjectFilter] = useState('');
   const [termFilter, setTermFilter] = useState('');
   const [newTerm, setNewTerm] = useState(''); // New state for term
+  const [sessionType, setSessionType] = useState('objective'); // Session type: objective, completion, essay
+  const [sessionTypeFilter, setSessionTypeFilter] = useState(''); // Filter by session type
+  const [showArchived, setShowArchived] = useState(false); // Toggle archived items
   // const [adminEmail, setAdminEmail] = useState(''); // State for admin email - Unused
 
   // Get current user's email for audit trail
@@ -68,13 +71,30 @@ const CbtQuestions = () => {
 
   const fetchCbtQuestions = async () => {
     try {
-      const { data, error } = await supabase
-        .from('jmis_cbtQuestions')
-        .select('*')
-        .order('created_at', { ascending: false });
+      // Fetch from all three session type tables
+      const [objectiveData, completionData, essayData] = await Promise.all([
+        supabase.from('jmis_cbtQuestions').select('*').order('created_at', { ascending: false }),
+        supabase.from('jmis_cbt_completion').select('*').order('created_at', { ascending: false }),
+        supabase.from('jmis_cbt_essay').select('*').order('created_at', { ascending: false })
+      ]);
 
-      if (error) throw error;
-      setCbtQuestions(data || []);
+      if (objectiveData.error) throw objectiveData.error;
+      if (completionData.error) throw completionData.error;
+      if (essayData.error) throw essayData.error;
+
+      // Add sessionType field to each record
+      const objectiveWithSession = (objectiveData.data || []).map(q => ({ ...q, sessionType: 'objective' }));
+      const completionWithSession = (completionData.data || []).map(q => ({ ...q, sessionType: 'completion' }));
+      const essayWithSession = (essayData.data || []).map(q => ({ ...q, sessionType: 'essay' }));
+
+      // Combine all questions
+      const allQuestions = [
+        ...objectiveWithSession,
+        ...completionWithSession,
+        ...essayWithSession
+      ];
+
+      setCbtQuestions(allQuestions);
     } catch (error) {
       console.error('Error fetching CBT questions:', error);
       toast.error("Failed to fetch CBT questions. Please try again.");
@@ -288,13 +308,38 @@ const CbtQuestions = () => {
               throw new Error("Invalid file format. The file should contain an array of questions.");
             }
 
-            const formattedQuestions = parsedData.map((item) => ({
-              questionText: item.question,
-              answerOptions: item.options.map((option) => ({
-                answerText: option,
-                isCorrect: option === item.correctAnswer,
-              })),
-            }));
+            // Format questions based on session type
+            let formattedQuestions;
+            
+            if (sessionType === 'objective') {
+              // Objective: Multiple choice format
+              formattedQuestions = parsedData.map((item) => ({
+                questionText: item.question,
+                answerOptions: (item.options || []).map((option) => ({
+                  answerText: option,
+                  isCorrect: option === item.correctAnswer,
+                })),
+              }));
+            } else if (sessionType === 'completion') {
+              // Completion: Fill-in-the-blank format
+              formattedQuestions = parsedData.map((item) => ({
+                questionText: item.questionText || item.question,
+                expectedAnswers: item.expectedAnswers || [],
+                acceptableSynonyms: item.acceptableSynonyms || [],
+                requiredKeywords: item.requiredKeywords || [],
+                points: item.points || 1,
+              }));
+            } else if (sessionType === 'essay') {
+              // Essay: Free text format
+              formattedQuestions = parsedData.map((item) => ({
+                questionText: item.questionText || item.question,
+                expectedAnswer: item.expectedAnswer || '',
+                requiredKeywords: item.requiredKeywords || [],
+                acceptableSynonyms: item.acceptableSynonyms || [],
+                minWords: item.minWords || 50,
+                points: item.points || 10,
+              }));
+            }
 
             setQuestionsData(formattedQuestions);
           } else if (file.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") {
@@ -424,19 +469,34 @@ const CbtQuestions = () => {
     setCurrentQuestionId(question.id);
     setQuestionsData(question.questions);
     setNewSubject(question.subject);
-    setNewClass(question.class); // Set class state
-    setNewTerm(question.term || ''); // Set term state
+    setNewClass(question.class);
+    setNewTerm(question.term || '');
     setNewDuration(question.duration);
-    setNewPurpose(question.purpose || 'practice'); // Set purpose state
+    setNewPurpose(question.purpose || 'practice');
     setNewImage(question.image);
+    setSessionType(question.sessionType || 'objective'); // Set session type
     setShowModal(true);
   };
 
   const handleDeleteQuestion = async (questionId) => {
   try {
+    // Find the question in state to get its session type
+    const questionToDelete = cbtQuestions.find(q => q.id === questionId);
+    if (!questionToDelete) {
+      toast.error("Question not found.");
+      return;
+    }
+    
+    // Determine table based on session type
+    const targetTable = questionToDelete.sessionType === 'objective' 
+      ? 'jmis_cbtQuestions' 
+      : questionToDelete.sessionType === 'completion' 
+        ? 'jmis_cbt_completion' 
+        : 'jmis_cbt_essay';
+    
     // First, get the question details before deleting
     const { data: questionData, error: fetchError } = await supabase
-      .from('jmis_cbtQuestions')
+      .from(targetTable)
       .select('subject, class')
       .eq('id', questionId)
       .single();
@@ -448,7 +508,7 @@ const CbtQuestions = () => {
     }
 
     const { error } = await supabase
-      .from('jmis_cbtQuestions') // Replace with your table name
+      .from(targetTable)
       .delete()
       .eq('id', questionId);
 
@@ -606,18 +666,26 @@ ${questionsList}`;
   const handleSaveQuestion = async () => {
     try {
       setButtonText('Saving...');
+      
+      // Determine target table based on session type
+      const targetTable = sessionType === 'objective' 
+        ? 'jmis_cbtQuestions' 
+        : sessionType === 'completion' 
+          ? 'jmis_cbt_completion' 
+          : 'jmis_cbt_essay';
+      
       const newQuestionData = {
         subject: newSubject,
         class: newClass,
-        term: newTerm, // Include term in new question data
+        term: newTerm,
         duration: newDuration,
-        purpose: newPurpose, // Include purpose in new question data
+        purpose: newPurpose,
         image: newImage ? await uploadImage(imageFile) : null,
         questions: questionsData,
       };
 
       const { data, error } = await supabase
-        .from('jmis_cbtQuestions') // Replace with your table name
+        .from(targetTable)
         .insert([newQuestionData]);
 
       if (error) {
@@ -638,40 +706,53 @@ ${questionsList}`;
       
       // Send email notification
       try {
-        const emailSubject = 'New CBT Question Added';
+        const emailSubject = `New CBT ${sessionType.charAt(0).toUpperCase() + sessionType.slice(1)} Question Added`;
         const currentUserEmail = getCurrentUserEmail();
         
-        // Build detailed questions list
-        const questionsList = questionsData.map((q, index) => {
-          let questionDetail = `\nQuestion ${index + 1}: ${q.questionText || q.question || 'No question text'}\n`;
-          
-          // Handle both formats: answerOptions array OR individual option fields
-          if (q.answerOptions && Array.isArray(q.answerOptions)) {
-            // New format: answerOptions array
-            const labels = ['A', 'B', 'C', 'D'];
-            q.answerOptions.forEach((opt, optIndex) => {
-              const label = labels[optIndex] || String.fromCharCode(65 + optIndex);
-              questionDetail += `  ${label}) ${opt.answerText || 'N/A'}${opt.isCorrect ? ' ✓' : ''}\n`;
-            });
-            // Find correct answer
-            const correctOpt = q.answerOptions.find(opt => opt.isCorrect);
-            const correctIndex = q.answerOptions.indexOf(correctOpt);
-            const correctLabel = correctIndex >= 0 ? String.fromCharCode(65 + correctIndex) : 'Not specified';
-            questionDetail += `  ✓ Correct Answer: ${correctLabel}\n`;
-          } else {
-            // Old format: individual option fields
-            questionDetail += `  A) ${q.optionA || q.a || 'N/A'}\n`;
-            questionDetail += `  B) ${q.optionB || q.b || 'N/A'}\n`;
-            questionDetail += `  C) ${q.optionC || q.c || 'N/A'}\n`;
-            questionDetail += `  D) ${q.optionD || q.d || 'N/A'}\n`;
-            questionDetail += `  ✓ Correct Answer: ${q.correctAnswer || q.answer || 'Not specified'}\n`;
-          }
-          
-          return questionDetail;
-        }).join('\n');
+        // Build detailed questions list based on session type
+        let questionsList = '';
         
-        const emailMessage = `A new CBT question has been added by ${currentUserEmail}:
+        if (sessionType === 'objective') {
+          questionsList = questionsData.map((q, index) => {
+            let questionDetail = `\nQuestion ${index + 1}: ${q.questionText || q.question || 'No question text'}\n`;
+            
+            if (q.answerOptions && Array.isArray(q.answerOptions)) {
+              const labels = ['A', 'B', 'C', 'D'];
+              q.answerOptions.forEach((opt, optIndex) => {
+                const label = labels[optIndex] || String.fromCharCode(65 + optIndex);
+                questionDetail += `  ${label}) ${opt.answerText || 'N/A'}${opt.isCorrect ? ' ✓' : ''}\n`;
+              });
+              const correctOpt = q.answerOptions.find(opt => opt.isCorrect);
+              const correctIndex = q.answerOptions.indexOf(correctOpt);
+              const correctLabel = correctIndex >= 0 ? String.fromCharCode(65 + correctIndex) : 'Not specified';
+              questionDetail += `  ✓ Correct Answer: ${correctLabel}\n`;
+            }
+            
+            return questionDetail;
+          }).join('\n');
+        } else if (sessionType === 'completion') {
+          questionsList = questionsData.map((q, index) => {
+            let questionDetail = `\nQuestion ${index + 1}: ${q.questionText || 'No question text'}\n`;
+            questionDetail += `  Expected Answers: ${(q.expectedAnswers || []).join(', ')}\n`;
+            questionDetail += `  Synonyms: ${(q.acceptableSynonyms || []).join(', ')}\n`;
+            questionDetail += `  Points: ${q.points || 1}\n`;
+            return questionDetail;
+          }).join('\n');
+        } else {
+          // Essay
+          questionsList = questionsData.map((q, index) => {
+            let questionDetail = `\nQuestion ${index + 1}: ${q.questionText || 'No question text'}\n`;
+            questionDetail += `  Expected Answer: ${q.expectedAnswer || 'Not specified'}\n`;
+            questionDetail += `  Keywords: ${(q.requiredKeywords || []).join(', ')}\n`;
+            questionDetail += `  Min Words: ${q.minWords || 0}\n`;
+            questionDetail += `  Points: ${q.points || 10}\n`;
+            return questionDetail;
+          }).join('\n');
+        }
+        
+        const emailMessage = `A new CBT ${sessionType} question has been added by ${currentUserEmail}:
 
+Session Type: ${sessionType.charAt(0).toUpperCase() + sessionType.slice(1)}
 Subject: ${newSubject}
 Class: ${newClass}
 Term: ${newTerm || 'Not specified'}
@@ -738,7 +819,36 @@ ${questionsList}`;
   };
 
   const addNewQuestion = () => {
-    setQuestionsData([...questionsData, { questionText: '', answerOptions: [{ answerText: '', isCorrect: false }] }]);
+    let newQuestion;
+    
+    if (sessionType === 'objective') {
+      // Objective: Multiple choice
+      newQuestion = {
+        questionText: '',
+        answerOptions: [{ answerText: '', isCorrect: false }]
+      };
+    } else if (sessionType === 'completion') {
+      // Completion: Fill-in-the-blank
+      newQuestion = {
+        questionText: '',
+        expectedAnswers: [],
+        acceptableSynonyms: [],
+        requiredKeywords: [],
+        points: 1
+      };
+    } else if (sessionType === 'essay') {
+      // Essay: Free text
+      newQuestion = {
+        questionText: '',
+        expectedAnswer: '',
+        requiredKeywords: [],
+        acceptableSynonyms: [],
+        minWords: 50,
+        points: 10
+      };
+    }
+    
+    setQuestionsData([...questionsData, newQuestion]);
   };
 
   const addNewOption = (questionIndex) => {
@@ -824,22 +934,38 @@ ${questionsList}`;
               <div className="row">
               <div className="col-12 text-center">
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px', marginBottom: '20px', flexWrap: 'wrap' }}>
+        {/* Session Type Selector for Templates */}
         <Form.Select
-          value={templateFormat}
-          onChange={(e) => setTemplateFormat(e.target.value)}
-          style={{ width: '200px', fontWeight: '600' }}
+          value={sessionType}
+          onChange={(e) => setSessionType(e.target.value)}
+          style={{ width: '220px', fontWeight: '600' }}
         >
-          <option value="docx">DOCX Template</option>
-          <option value="json">JSON Template</option>
+          <option value="objective">📝 Objective (Multiple Choice)</option>
+          <option value="completion">✍️ Completion (Fill-in-Blank)</option>
+          <option value="essay">📄 Essay (Free Text)</option>
         </Form.Select>
+        
+        {/* Download Template Button */}
         <Button
           variant="info"
-          href={templateFormat === 'docx' ? '/CBT_Question.docx' : '/cbtTemplate.json'}
-          download={templateFormat === 'docx' ? 'CBT_Question_Template.docx' : 'cbtTemplate.json'}
+          href={sessionType === 'objective' ? '/cbtTemplate.json' : sessionType === 'completion' ? '/completionTemplate.json' : '/essayTemplate.json'}
+          download={sessionType === 'objective' ? 'cbtTemplate.json' : sessionType === 'completion' ? 'completionTemplate.json' : 'essayTemplate.json'}
           style={{ fontWeight: "600" }}
         >
-          Download {templateFormat === 'docx' ? 'DOCX' : 'JSON'} Template
+          Download {sessionType === 'objective' ? 'Objective' : sessionType === 'completion' ? 'Completion' : 'Essay'} Template
         </Button>
+        
+        {/* DOCX Template (only for objective) */}
+        {sessionType === 'objective' && (
+          <Button
+            variant="secondary"
+            href="/CBT_Question.docx"
+            download="CBT_Question_Template.docx"
+            style={{ fontWeight: "600" }}
+          >
+            Download DOCX Template
+          </Button>
+        )}
       </div>
     </div>
                 <div onClick={handleAddQuestion} style={{ cursor: 'pointer', marginBottom: '20px', padding: '10px', position: 'relative', zIndex: 1 }}>
@@ -910,6 +1036,39 @@ ${questionsList}`;
                     </Button>
                   </div>
                 </div>
+                
+                {/* Archive toggle and count */}
+                {(() => {
+                  const archivedCount = cbtQuestions.filter(q => {
+                    const updatedDate = new Date(q.updated_at || q.created_at);
+                    const twoMonthsAgo = new Date();
+                    twoMonthsAgo.setMonth(twoMonthsAgo.getMonth() - 2);
+                    return updatedDate < twoMonthsAgo;
+                  }).length;
+                  
+                  return (
+                    <div className="col-12 mb-3" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                      <div style={{ fontSize: '14px', color: '#666' }}>
+                        Total: <strong>{cbtQuestions.length}</strong> question sets | 
+                        Showing: <strong>{cbtQuestions.filter(q => {
+                          const updatedDate = new Date(q.updated_at || q.created_at);
+                          const twoMonthsAgo = new Date();
+                          twoMonthsAgo.setMonth(twoMonthsAgo.getMonth() - 2);
+                          return showArchived ? updatedDate < twoMonthsAgo : updatedDate >= twoMonthsAgo;
+                        }).length}</strong> {showArchived ? '(Archived)' : '(Current)'}
+                      </div>
+                      <Button 
+                        variant={showArchived ? 'primary' : 'outline-secondary'} 
+                        size="sm"
+                        onClick={() => setShowArchived(!showArchived)}
+                        style={{ fontWeight: '600' }}
+                      >
+                        {showArchived ? '📂 Show Current' : `📦 Show Archive (${archivedCount})`}
+                      </Button>
+                    </div>
+                  );
+                })()}
+                
                 {devAuth && devAuth.some && devAuth.some(auth => auth.email === user?.user_metadata?.email) && (
                   <div className="col-12 mb-3">
                     <Button
@@ -948,12 +1107,48 @@ ${questionsList}`;
                     if (classFilter && q.class !== classFilter) return false;
                     if (subjectFilter && !q.subject?.toLowerCase().includes(subjectFilter.toLowerCase())) return false;
                     if (termFilter && q.term !== termFilter) return false;
-                    return true;
+                    
+                    // Calculate if question set is archived (older than 2 months) - using updated_at
+                    const updatedDate = new Date(q.updated_at || q.created_at);
+                    const twoMonthsAgo = new Date();
+                    twoMonthsAgo.setMonth(twoMonthsAgo.getMonth() - 2);
+                    const isArchived = updatedDate < twoMonthsAgo;
+                    
+                    // Show/hide based on archive toggle
+                    if (showArchived) {
+                      return isArchived;
+                    } else {
+                      return !isArchived;
+                    }
                   })
-                  .map((question, index) => (
-                  <div className="col-md-4 mb-4" key={index}>
-                    <div className="card itemInput">
-                      <img src={`${subjectImage}${question.image}`} className="card-img-top" alt={question.name} />
+                  .map((question, index) => {
+                    // Check if archived for badge display
+                    const updatedDate = new Date(question.updated_at || question.created_at);
+                    const twoMonthsAgo = new Date();
+                    twoMonthsAgo.setMonth(twoMonthsAgo.getMonth() - 2);
+                    const isArchived = updatedDate < twoMonthsAgo;
+                    
+                    return (
+                    <div className="col-md-4 mb-4" key={index}>
+                      <div className="card itemInput" style={{ position: 'relative' }}>
+                        {/* Archive badge */}
+                        {isArchived && showArchived && (
+                          <div style={{
+                            position: 'absolute',
+                            top: '10px',
+                            right: '10px',
+                            backgroundColor: '#6c757d',
+                            color: 'white',
+                            padding: '4px 10px',
+                            borderRadius: '12px',
+                            fontSize: '12px',
+                            fontWeight: '600',
+                            zIndex: 10
+                          }}>
+                            📦 Archived
+                          </div>
+                        )}
+                        <img src={`${subjectImage}${question.image}`} className="card-img-top" alt={question.name} />
                       <div className="card-body">
                         <h5 className="card-title">{question.subject}</h5>
                         <p className="card-text"><span className='text-primary' style={{ fontWeight: '600' }}>Class: </span>{question.class}</p>
@@ -966,7 +1161,8 @@ ${questionsList}`;
                       </div>
                     </div>
                   </div>
-                ))}
+                    );
+                  })}
               </div>
             </div>
           </div>
@@ -1032,6 +1228,29 @@ ${questionsList}`;
         <Modal.Body>
           <Form>
             <div>
+            <Form.Group controlId="formSessionType">
+              <Form.Label className="form-label elegant-label" style={{fontSize: '17px', color: 'rgba(11, 131, 244, 0.84)'}}>Session Type:</Form.Label>
+              <Form.Select
+                value={sessionType}
+                onChange={(e) => setSessionType(e.target.value)}
+                className="form-control elegant-input shadow-input"
+                style={{fontSize: '15px'}}
+              >
+                <option value="objective">Objective (Multiple Choice)</option>
+                <option value="completion">Completion (Fill-in-the-Blank)</option>
+                <option value="essay">Essay (Free Text)</option>
+              </Form.Select>
+              {sessionType === 'completion' && (
+                <small className="text-muted" style={{display: 'block', marginTop: '8px'}}>
+                  💡 Completion questions use fill-in-the-blank format. Upload a JSON file with expected answers and synonyms.
+                </small>
+              )}
+              {sessionType === 'essay' && (
+                <small className="text-muted" style={{display: 'block', marginTop: '8px'}}>
+                  💡 Essay questions use free-text format. Upload a JSON file with keywords and scoring criteria.
+                </small>
+              )}
+            </Form.Group>
             <Form.Group controlId="formSubject">
               <Form.Label className="form-label elegant-label" style={{fontSize: '17px', color: 'rgba(11, 131, 244, 0.84)'}}>Subject:</Form.Label>
               <Form.Control
@@ -1143,35 +1362,156 @@ ${questionsList}`;
                     </Button>
                     </div>
                 </Form.Group>
-                {question.answerOptions.map((option, optionIndex) => (
-                  <Form.Group controlId={`formOption${questionIndex}-${optionIndex}`} key={optionIndex}>
-                    <Form.Label style={{ color: 'green', fontWeight: '600' }}>Option {optionIndex + 1}:</Form.Label>
-                    <div style={{justifyContent: 'center', alignItems: 'center', display: 'flex', flexDirection: 'column', gap: '10px'}}>
-                    <div style={{ display: 'flex', flexDirection: 'row', justifyContent: 'space-between', gap: '10px'}}>
-                    <Form.Control
-                      type="text"
-                      placeholder={`Enter option ${optionIndex + 1}`}
-                      value={option.answerText}
+                
+                {/* Render different fields based on session type */}
+                {sessionType === 'objective' && question.answerOptions && (
+                  <>
+                    {question.answerOptions.map((option, optionIndex) => (
+                      <Form.Group controlId={`formOption${questionIndex}-${optionIndex}`} key={optionIndex}>
+                        <Form.Label style={{ color: 'green', fontWeight: '600' }}>Option {optionIndex + 1}:</Form.Label>
+                        <div style={{justifyContent: 'center', alignItems: 'center', display: 'flex', flexDirection: 'column', gap: '10px'}}>
+                        <div style={{ display: 'flex', flexDirection: 'row', justifyContent: 'space-between', gap: '10px'}}>
+                        <Form.Control
+                          type="text"
+                          placeholder={`Enter option ${optionIndex + 1}`}
+                          value={option.answerText}
                           onChange={(e) => handleOptionChange(questionIndex, optionIndex, 'answerText', e.target.value)}
                           className='form-control elegant-input shadow-input'
-                    />
-                    <Button variant="warning" onClick={() => deleteOption(questionIndex, optionIndex)}>
-                      Delete Option
+                        />
+                        <Button variant="warning" onClick={() => deleteOption(questionIndex, optionIndex)}>
+                          Delete Option
+                        </Button>
+                        </div>
+                        <Form.Check
+                          type="radio"
+                          label="  Correct Answer"
+                          name={`correctAnswer${questionIndex}`}
+                          checked={option.isCorrect}
+                          onChange={() => handleOptionChange(questionIndex, optionIndex, 'isCorrect', true)}
+                        />
+                        </div>
+                      </Form.Group>
+                    ))}
+                    <Button variant="primary" onClick={() => addNewOption(questionIndex)} style={{marginBottom: '30px'}}>
+                      Add Option
                     </Button>
-                    </div>
-                    <Form.Check
-                      type="radio"
-                      label="  Correct Answer"
-                      name={`correctAnswer${questionIndex}`}
-                      checked={option.isCorrect}
-                      onChange={() => handleOptionChange(questionIndex, optionIndex, 'isCorrect', true)}
-                    />
-                    </div>
-                  </Form.Group>
-                ))}
-                <Button variant="primary" onClick={() => addNewOption(questionIndex)} style={{marginBottom: '30px'}}>
-                  Add Option
-                </Button>
+                  </>
+                )}
+                
+                {sessionType === 'completion' && (
+                  <>
+                    <Form.Group controlId={`formExpectedAnswers${questionIndex}`}>
+                      <Form.Label style={{ color: 'green', fontWeight: '600' }}>Expected Answers (comma-separated):</Form.Label>
+                      <Form.Control
+                        type="text"
+                        placeholder="e.g., Paris, paris, PARIS"
+                        value={(question.expectedAnswers || []).join(', ')}
+                        onChange={(e) => handleQuestionChange(questionIndex, 'expectedAnswers', e.target.value.split(',').map(s => s.trim()))}
+                        className='form-control elegant-input shadow-input'
+                      />
+                      <small className="text-muted">All acceptable exact answers</small>
+                    </Form.Group>
+                    
+                    <Form.Group controlId={`formSynonyms${questionIndex}`} style={{marginTop: '15px'}}>
+                      <Form.Label style={{ color: 'green', fontWeight: '600' }}>Acceptable Synonyms (comma-separated):</Form.Label>
+                      <Form.Control
+                        type="text"
+                        placeholder="e.g., city, capital, place"
+                        value={(question.acceptableSynonyms || []).join(', ')}
+                        onChange={(e) => handleQuestionChange(questionIndex, 'acceptableSynonyms', e.target.value.split(',').map(s => s.trim()))}
+                        className='form-control elegant-input shadow-input'
+                      />
+                      <small className="text-muted">Related words that should be accepted</small>
+                    </Form.Group>
+                    
+                    <Form.Group controlId={`formKeywords${questionIndex}`} style={{marginTop: '15px'}}>
+                      <Form.Label style={{ color: 'green', fontWeight: '600' }}>Required Keywords (comma-separated):</Form.Label>
+                      <Form.Control
+                        type="text"
+                        placeholder="e.g., france, europe, eiffel"
+                        value={(question.requiredKeywords || []).join(', ')}
+                        onChange={(e) => handleQuestionChange(questionIndex, 'requiredKeywords', e.target.value.split(',').map(s => s.trim()))}
+                        className='form-control elegant-input shadow-input'
+                      />
+                      <small className="text-muted">Keywords that must appear in the answer</small>
+                    </Form.Group>
+                    
+                    <Form.Group controlId={`formPoints${questionIndex}`} style={{marginTop: '15px'}}>
+                      <Form.Label style={{ color: 'green', fontWeight: '600' }}>Points:</Form.Label>
+                      <Form.Control
+                        type="number"
+                        placeholder="1"
+                        value={question.points || 1}
+                        onChange={(e) => handleQuestionChange(questionIndex, 'points', parseInt(e.target.value))}
+                        className='form-control elegant-input shadow-input'
+                      />
+                    </Form.Group>
+                  </>
+                )}
+                
+                {sessionType === 'essay' && (
+                  <>
+                    <Form.Group controlId={`formExpectedAnswer${questionIndex}`}>
+                      <Form.Label style={{ color: 'green', fontWeight: '600' }}>Expected Answer (model answer):</Form.Label>
+                      <Form.Control
+                        as="textarea"
+                        rows={3}
+                        placeholder="Enter the ideal/model answer..."
+                        value={question.expectedAnswer || ''}
+                        onChange={(e) => handleQuestionChange(questionIndex, 'expectedAnswer', e.target.value)}
+                        className='form-control elegant-input shadow-input'
+                      />
+                      <small className="text-muted">The ideal answer for comparison</small>
+                    </Form.Group>
+                    
+                    <Form.Group controlId={`formKeywords${questionIndex}`} style={{marginTop: '15px'}}>
+                      <Form.Label style={{ color: 'green', fontWeight: '600' }}>Required Keywords (comma-separated):</Form.Label>
+                      <Form.Control
+                        type="text"
+                        placeholder="e.g., photosynthesis, chlorophyll, sunlight, glucose"
+                        value={(question.requiredKeywords || []).join(', ')}
+                        onChange={(e) => handleQuestionChange(questionIndex, 'requiredKeywords', e.target.value.split(',').map(s => s.trim()))}
+                        className='form-control elegant-input shadow-input'
+                      />
+                      <small className="text-muted">Important concepts that should be mentioned</small>
+                    </Form.Group>
+                    
+                    <Form.Group controlId={`formSynonyms${questionIndex}`} style={{marginTop: '15px'}}>
+                      <Form.Label style={{ color: 'green', fontWeight: '600' }}>Acceptable Synonyms (comma-separated):</Form.Label>
+                      <Form.Control
+                        type="text"
+                        placeholder="e.g., energy, power, fuel"
+                        value={(question.acceptableSynonyms || []).join(', ')}
+                        onChange={(e) => handleQuestionChange(questionIndex, 'acceptableSynonyms', e.target.value.split(',').map(s => s.trim()))}
+                        className='form-control elegant-input shadow-input'
+                      />
+                      <small className="text-muted">Alternative terms that are acceptable</small>
+                    </Form.Group>
+                    
+                    <Form.Group controlId={`formMinWords${questionIndex}`} style={{marginTop: '15px'}}>
+                      <Form.Label style={{ color: 'green', fontWeight: '600' }}>Minimum Word Count:</Form.Label>
+                      <Form.Control
+                        type="number"
+                        placeholder="50"
+                        value={question.minWords || 50}
+                        onChange={(e) => handleQuestionChange(questionIndex, 'minWords', parseInt(e.target.value))}
+                        className='form-control elegant-input shadow-input'
+                      />
+                      <small className="text-muted">Minimum words required in student's answer</small>
+                    </Form.Group>
+                    
+                    <Form.Group controlId={`formPoints${questionIndex}`} style={{marginTop: '15px'}}>
+                      <Form.Label style={{ color: 'green', fontWeight: '600' }}>Points:</Form.Label>
+                      <Form.Control
+                        type="number"
+                        placeholder="10"
+                        value={question.points || 10}
+                        onChange={(e) => handleQuestionChange(questionIndex, 'points', parseInt(e.target.value))}
+                        className='form-control elegant-input shadow-input'
+                      />
+                    </Form.Group>
+                  </>
+                )}
               </div>
             ))}
               <Button variant="info" onClick={addNewQuestion} style={{ marginTop: '20px' }}>
@@ -1196,17 +1536,41 @@ ${questionsList}`;
     <Modal.Title style={{ color: 'green', fontWeight: '700' }}>Select Question Entry Method</Modal.Title>
   </Modal.Header>
   <Modal.Body>
-    <p style={{ fontSize: '16px', fontWeight: '500', color: '#333' }}>
-      How would you like to add questions?
-    </p>
-    <div style={{ display: 'flex', justifyContent: 'space-around', marginTop: '20px' }}>
-      <Button variant="primary" onClick={handleManualEntry} style={{ width: '45%' }}>
-        Insert Questions Manually
-      </Button>
-      <Button variant="success" onClick={handleDocumentUpload} style={{ width: '45%' }}>
-        Insert Questions from Document
-      </Button>
-    </div>
+    {sessionType === 'objective' ? (
+      <>
+        <p style={{ fontSize: '16px', fontWeight: '500', color: '#333' }}>
+          How would you like to add objective questions?
+        </p>
+        <div style={{ display: 'flex', justifyContent: 'space-around', marginTop: '20px' }}>
+          <Button variant="primary" onClick={handleManualEntry} style={{ width: '45%' }}>
+            Insert Questions Manually
+          </Button>
+          <Button variant="success" onClick={handleDocumentUpload} style={{ width: '45%' }}>
+            Upload from File
+          </Button>
+        </div>
+      </>
+    ) : (
+      <>
+        <p style={{ fontSize: '16px', fontWeight: '500', color: '#333' }}>
+          How would you like to add {sessionType} questions?
+        </p>
+        <div style={{ display: 'flex', justifyContent: 'space-around', marginTop: '20px' }}>
+          <Button variant="primary" onClick={handleManualEntry} style={{ width: '45%' }}>
+            Add Manually
+          </Button>
+          <Button variant="success" onClick={handleDocumentUpload} style={{ width: '45%' }}>
+            Upload JSON File
+          </Button>
+        </div>
+        <small className="text-muted" style={{display: 'block', marginTop: '15px', textAlign: 'center'}}>
+          {sessionType === 'completion'
+            ? '💡 Manual: Enter question, expected answers, synonyms, and keywords'
+            : '💡 Manual: Enter question, expected answer, keywords, and minimum words'
+          }
+        </small>
+      </>
+    )}
   </Modal.Body>
 </Modal>
     </div>

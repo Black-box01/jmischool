@@ -968,8 +968,22 @@ ${detailedScores}
 ---
 Automated notification from JMIC CBT System`;
 
-    // Send to specific recipients like in Result.jsx
-    const recipients = ['rhemaexpertsolutions@gmail.com', 'onyevid@gmail.com'];
+    // Fetch admin email from database and send to all recipients
+    let recipients = ['rhemaexpertsolutions@gmail.com', 'onyevid@gmail.com'];
+    
+    try {
+      const { data: settingsData } = await supabase
+        .from('jmis_settings')
+        .select('adminEmail')
+        .single();
+      
+      if (settingsData?.adminEmail) {
+        recipients.push(settingsData.adminEmail);
+        console.log('✅ [SendResultEmail] Admin email added:', settingsData.adminEmail);
+      }
+    } catch (error) {
+      console.warn('⚠️ [SendResultEmail] Could not fetch admin email:', error.message);
+    }
     
     console.log('📨 [SendResultEmail] Recipients:', recipients.join(', '));
     console.log('📄 [SendResultEmail] Subject:', emailSubject);
