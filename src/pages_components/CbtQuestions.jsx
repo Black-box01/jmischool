@@ -1037,8 +1037,8 @@ ${questionsList}`;
                   </div>
                 </div>
                 
-                {/* Archive toggle and count */}
-                {(() => {
+                {/* Archive toggle and count - Admin only */}
+                {devAuth && devAuth.some && devAuth.some(auth => auth.email === user?.user_metadata?.email) && (() => {
                   const archivedCount = cbtQuestions.filter(q => {
                     const updatedDate = new Date(q.updated_at || q.created_at);
                     const twoMonthsAgo = new Date();

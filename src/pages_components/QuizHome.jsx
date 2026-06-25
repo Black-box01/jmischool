@@ -357,14 +357,7 @@ const QuizHome = () => {
             </div>
           )}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '10px' }}>
-            <p className="text-muted mb-0">Showing {filteredSubjects.length} subject{filteredSubjects.length !== 1 ? 's' : ''}{showArchived ? ' (Archived)' : ''}</p>
-            <button 
-              className={`btn btn-sm ${showArchived ? 'btn-primary' : 'btn-outline-secondary'}`} 
-              onClick={() => setShowArchived(!showArchived)}
-              style={{ fontWeight: '600' }}
-            >
-              {showArchived ? '📂 Show Current Exams' : `📦 Show Archive (${archivedCount})`}
-            </button>
+            <p className="text-muted mb-0">Showing {filteredSubjects.length} subject{filteredSubjects.length !== 1 ? 's' : ''}</p>
           </div>
           <div className="row mb-4">
             <div className="col-md-3">
