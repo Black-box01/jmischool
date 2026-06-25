@@ -4,6 +4,11 @@ import dynamic from 'next/dynamic';
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 
+// Disable static generation - this page requires URL parameters
+export const dynamic = 'force-dynamic';
+export const fetchCache = 'force-no-store';
+export const revalidate = 0;
+
 // Dynamically import all exam components to avoid SSR issues
 const QuizComponent = dynamic(() => import('../../src/pages_components/QuizComponent'), {
   ssr: false,
