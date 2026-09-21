@@ -4,6 +4,18 @@ import { NavbarComponent } from "../components/Navbar.jsx";
 import { supabase } from "../supabaseClient.js";
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import {
+  RiHandCoinLine,
+  RiPrinterLine,
+  RiTimeLine,
+  RiUserLine,
+  RiGraduationCapLine,
+  RiBookOpenLine,
+  RiErrorWarningLine,
+  RiInboxLine,
+  RiWalletLine,
+} from 'react-icons/ri';
+import '../styles/AdminPages.css';
 
 export default function OtherPayment() {
   const [user, setUser] = useState();
@@ -136,192 +148,158 @@ export default function OtherPayment() {
   };
 
   return (
-    <div className="flex flex-col items-center justify-center h-screen">
-      <div className="flex flex-col items-center justify-center">
-        {loading ? (
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'center',
-              alignItems: 'center',
-              height: '100vh',
-              backgroundColor: '#f0f2f5',
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'center',
-                alignItems: 'center',
-              }}
-            >
-              <div className="spinner-border" role="status" style={{ width: '3rem', height: '3rem', marginBottom: '1rem' }}>
-                <span className="visually-hidden">Loading...</span>
-              </div>
-              <div>Verifying credentials...</div>
-            </div>
-          </div>
-        ) : isAuthorized ? (
-          <div>
-            {/* <NavbarComponent /> */}
-            <ToastContainer />
-            <div className="mx-5 mt-4">
-              <h1>Other School Payment</h1>
-              <button onClick={printFilteredPayments} className="btn btn-success my-3">Print Filtered Payments</button>
-              <br />
-
-              <div className="d-flex flex gap-4">
-                <input
-                  type="text"
-                  placeholder="Filter by class"
-                  value={classFilter}
-                  onChange={(e) => setClassFilter(e.target.value)} // Update class filter
-                  style={{
-                    padding: 10,
-                    borderRadius: 5,
-                    borderWidth: 1,
-                    width: '60%',
-                    marginTop: '20px'
-                  }}
-                  className="home-input"
-                />
-
-                <input
-                  type="text"
-                  placeholder="Filter by description"
-                  value={descriptionFilter}
-                  onChange={(e) => setDescriptionFilter(e.target.value)} // Update description filter
-                  style={{
-                    padding: 10,
-                    borderRadius: 5,
-                    borderWidth: 1,
-                    width: '60%',
-                    marginTop: '20px'
-                  }}
-                  className="home-input"
-                />
-
-                <input
-                  type="text"
-                  placeholder="Filter by name"
-                  value={nameFilter}
-                  onChange={(e) => setNameFilter(e.target.value)} // Update name filter
-                  style={{
-                    padding: 10,
-                    borderRadius: 5,
-                    borderWidth: 1,
-                    width: '60%',
-                    marginTop: '20px'
-                  }}
-                  className="home-input"
-                />
-
-                {/* Input for filtering by term */}
-                <input
-                  type="text"
-                  placeholder="Filter by term"
-                  value={termFilter}
-                  onChange={(e) => setTermFilter(e.target.value)} // Update term filter
-                  style={{
-                    padding: 10,
-                    borderRadius: 5,
-                    borderWidth: 1,
-                    width: '60%',
-                    marginTop: '20px'
-                  }}
-                  className="home-input"
-                />
-              </div>
-
-              <table className="table table-striped mt-4">
-                <thead>
-                  <tr>
-                    <th>Serial No</th>
-                    <th>Name</th>
-                    <th>Class</th>
-                    <th>Description</th>
-                    <th>Term</th>
-                    <th>Amount Paid</th>
-                    <th>Date</th>
-                    <th>Invoice No</th>
-                    <th>Payment Description</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredPayments.map((payment, index) => (
-                    <tr key={payment.id}>
-                      <td>{index + 1}</td>
-                      <td>{payment.name}</td>
-                      <td>{payment.class}</td>
-                      <td>{payment.description}</td>
-                      <td>{payment.currentterm}</td>
-                      <td>₦ {payment.amountpaid}</td>
-                      <td>{payment.date}</td>
-                      <td>{payment.invoiceno}</td>
-                      <td>{payment.paymentdescription}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <div className="mt-3">
-                <h5>Total Amount Paid: ₦ {totalAmount.toFixed(2)}</h5>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'center',
-              alignItems: 'center',
-              height: '100vh',
-              backgroundColor: '#f0f2f5',
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'center',
-                alignItems: 'center',
-                width: '60%',
-                padding: '40px',
-                backgroundColor: 'var(--card-bg, #fff)',
-                borderRadius: '10px',
-                boxShadow: '0 4px 8px var(--shadow-color, rgba(0, 0, 0, 0.1))',
-                textAlign: 'center',
-              }}
-            >
-              <h1 style={{ marginBottom: '20px', color: '#333' }}>
-                User not authorised
+    <>
+      <ToastContainer />
+      {loading ? (
+        <div className="ap-loading">
+          <div className="ap-spinner" />
+          <div>Verifying credentials...</div>
+        </div>
+      ) : isAuthorized ? (
+        <div className="ap-page">
+          <div className="ap-head">
+            <div>
+              <h1 className="ap-title">
+                <span className="ap-title-ic amber"><RiHandCoinLine /></span>
+                Other Payments Record
               </h1>
-              <p style={{ marginBottom: '40px', color: 'red' }}>
-                Please login with proper credentials or check your internet connection.
-              </p>
-              <button
-                onClick={() => {
-                  if (isRouterAvailable) {
-                    router.push('/login');
-                  } else {
-                    // Fallback to window.location for cases where router is not available
-                    window.location.href = '/login';
-                  }
-                }}
-                className="btn btn-primary"
-                style={{
-                  padding: '10px 20px',
-                  fontSize: '16px',
-                  borderRadius: '5px',
-                  boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)',
-                }}
-              >
-                Go to Login
-              </button>
+              <p className="ap-sub">All payments recorded outside of regular school fees.</p>
+            </div>
+            <div className="ap-pills">
+              <span className="ap-pill"><RiInboxLine /> {filteredPayments.length} record(s)</span>
+              <span className="ap-pill blue">
+                <RiWalletLine /> ₦ {totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
             </div>
           </div>
-        )}
-      </div>
-    </div>
+
+          <div className="ap-toolbar">
+            <div className="ap-search">
+              <RiUserLine />
+              <input
+                type="text"
+                className="ap-input"
+                placeholder="Filter by name"
+                value={nameFilter}
+                onChange={(e) => setNameFilter(e.target.value)} // Update name filter
+              />
+            </div>
+            <div className="ap-search">
+              <RiGraduationCapLine />
+              <input
+                type="text"
+                className="ap-input"
+                placeholder="Filter by class"
+                value={classFilter}
+                onChange={(e) => setClassFilter(e.target.value)} // Update class filter
+              />
+            </div>
+            <div className="ap-search">
+              <RiBookOpenLine />
+              <input
+                type="text"
+                className="ap-input"
+                placeholder="Filter by description"
+                value={descriptionFilter}
+                onChange={(e) => setDescriptionFilter(e.target.value)} // Update description filter
+              />
+            </div>
+            <div className="ap-search">
+              <RiTimeLine />
+              <input
+                type="text"
+                className="ap-input"
+                placeholder="Filter by term"
+                value={termFilter}
+                onChange={(e) => setTermFilter(e.target.value)} // Update term filter
+              />
+            </div>
+            <button onClick={printFilteredPayments} className="ap-btn green">
+              <RiPrinterLine /> Print Filtered Payments
+            </button>
+          </div>
+
+          <div className="ap-card">
+            <div className="ap-card-head">
+              <span className="ic amber"><RiHandCoinLine /></span>
+              Payments Table
+              <span className="ap-card-sub">{filteredPayments.length} matching record(s)</span>
+            </div>
+            {filteredPayments.length === 0 ? (
+              <div className="ap-empty">
+                <RiInboxLine />
+                No other payments match the current filters.
+              </div>
+            ) : (
+              <div className="ap-tablewrap">
+                <table className="ap-table">
+                  <thead>
+                    <tr>
+                      <th>Serial No</th>
+                      <th>Name</th>
+                      <th>Class</th>
+                      <th>Description</th>
+                      <th>Term</th>
+                      <th>Amount Paid</th>
+                      <th>Date</th>
+                      <th>Invoice No</th>
+                      <th>Payment Description</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredPayments.map((payment, index) => (
+                      <tr key={payment.id}>
+                        <td className="ap-num">{index + 1}</td>
+                        <td>{payment.name}</td>
+                        <td><span className="ap-badge info">{payment.class}</span></td>
+                        <td>{payment.description}</td>
+                        <td>{payment.currentterm}</td>
+                        <td className="ap-money">₦ {Number(payment.amountpaid || 0).toLocaleString()}</td>
+                        <td>{payment.date}</td>
+                        <td className="ap-num">{payment.invoiceno}</td>
+                        <td>{payment.paymentdescription}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'flex-end',
+                alignItems: 'center',
+                gap: 10,
+                padding: '12px 16px',
+                borderTop: '1px solid var(--card-border, #e5e7eb)',
+                background: 'linear-gradient(120deg, rgba(30, 81, 40, 0.06), rgba(78, 159, 56, 0.06))',
+              }}
+            >
+              <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>Total Amount Paid:</span>
+              <span className="ap-money" style={{ color: '#2e7d32', fontSize: '1.05rem' }}>₦ {totalAmount.toFixed(2)}</span>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="ap-denied">
+          <RiErrorWarningLine />
+          <h2>User not authorised</h2>
+          <p>Please login with proper credentials or check your internet connection.</p>
+          <button
+            onClick={() => {
+              if (isRouterAvailable) {
+                router.push('/login');
+              } else {
+                // Fallback to window.location for cases where router is not available
+                window.location.href = '/login';
+              }
+            }}
+            className="ap-btn primary"
+          >
+            Go to Login
+          </button>
+        </div>
+      )}
+    </>
   );
 }

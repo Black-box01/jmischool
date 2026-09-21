@@ -3,8 +3,10 @@
 import dynamic from 'next/dynamic';
 import { useState, useEffect } from 'react';
 
-// Dynamically import the MidtermResult component to avoid SSR issues
-const MidtermResult = dynamic(() => import('../../src/pages_components/MidtermResult'), {
+// Midterm entry now flows through the redesigned Result component (purpose = 'midterm').
+// The old MidtermResult component was fully commented-out dead code, so this route
+// now renders the live Result page instead of a blank screen.
+const MidtermResult = dynamic(() => import('../../src/pages_components/Result'), {
   ssr: false,
   loading: () => <div>Loading...</div>
 });

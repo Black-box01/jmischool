@@ -132,7 +132,7 @@ export const NavbarWeb = () => {
 
     try {
       // Check if the studentName and PIN matches in the result table
-      const { data: resultData, error: resultError } = await supabase
+      let { data: resultData, error: resultError } = await supabase
         .from("jmis_result")
         .select("*")
         .eq("studentName", studentName)
@@ -141,12 +141,27 @@ export const NavbarWeb = () => {
       
       if (resultError) {
         if (resultError.code === "PGRST116") {
-          // No match for studentName and token
-          toast.error("Invalid Credentials: Student Result does not exist. Please ensure the student name and token are correct.");
+          // F5: no live match – fall back to archived results from past sessions
+          const { data: archivedData, error: archivedError } = await supabase
+            .from("jmis_result_history")
+            .select("*")
+            .eq("studentName", studentName)
+            .eq("token", pin)
+            .order("archived_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (archivedError && archivedError.code !== "PGRST116") throw archivedError;
+          if (archivedData) {
+            resultData = archivedData;
+            toast.info("Viewing an archived result from a previous session");
+          } else {
+            // No match for studentName and token (live or archived)
+            toast.error("Invalid Credentials: Student Result does not exist. Please ensure the student name and token are correct.");
+            return; // Exit if there's no result data at all
+          }
         } else {
           throw resultError;
         }
-        return; // Exit if there's an error with result data
       }
       
       // If result data exists, fetch the passport data from jmis_student table

@@ -1,5 +1,15 @@
 // Import necessary modules and components
 import "../styles/fullpayment.css";
+import {
+  RiHistoryLine,
+  RiSearchLine,
+  RiTimeLine,
+  RiFileExcelLine,
+  RiErrorWarningLine,
+  RiInboxLine,
+  RiWalletLine,
+} from 'react-icons/ri';
+import '../styles/AdminPages.css';
 import * as XLSX from "xlsx";
 import React, { useEffect, useState } from "react";
 import ReactDOMServer from "react-dom/server";
@@ -266,66 +276,76 @@ Date: ${paymentData.date}`;
   });
 
   return (
-    <div className="flex flex-col items-center justify-start min-h-screen py-5 w-full">
-      <div className="flex flex-col items-center justify-center">
-        {/* Show loading indicator while verifying credentials */}
-        {loading ? (
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'center',
-              alignItems: 'center',
-              height: '100vh',
-              backgroundColor: '#f0f2f5',
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'center',
-                alignItems: 'center',
-              }}
-            >
-              <div className="spinner-border" role="status" style={{ width: '3rem', height: '3rem', marginBottom: '1rem' }}>
-                <span className="visually-hidden">Loading...</span>
-              </div>
-              <div>Verifying credentials...</div>
+    <>
+      <ToastContainer />
+      {/* Show loading indicator while verifying credentials */}
+      {loading ? (
+        <div className="ap-loading">
+          <div className="ap-spinner" />
+          <div>Verifying credentials...</div>
+        </div>
+      ) : (userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email)) ? (
+        <div className="ap-page">
+          <div className="ap-head">
+            <div>
+              <h1 className="ap-title">
+                <span className="ap-title-ic"><RiHistoryLine /></span>
+                Full Payment Record
+              </h1>
+              <p className="ap-sub">Every payment ever recorded — search, edit, print or export.</p>
+            </div>
+            <div className="ap-pills">
+              <span className="ap-pill"><RiInboxLine /> {filteredPayments.length} record(s)</span>
+              <span className="ap-pill blue">
+                <RiWalletLine /> ₦ {totalAmountPaid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
             </div>
           </div>
-        ) : (userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email)) ? (
-          <div>
-            {/* <NavbarComponent /> */}
-            <ToastContainer />
-            <div className="m-5">
-              <h2>Full Payment Record</h2>
-              {userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email) ? (
-                <button onClick={handleExportToExcel} className="btn btn-success mt-3">Export to Excel</button>
-              ) : (
-                <button className="btn" disabled>Only For Admins</button>
-              )}
 
-              {/* Search and filter inputs */}
-              <div className="my-3">
-                <input
-                  type="text"
-                  placeholder="Search by name, class, or description"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="form-control mb-2"
-                />
-                <input
-                  type="text"
-                  placeholder="Filter by term"
-                  value={termFilter}
-                  onChange={(e) => setTermFilter(e.target.value)}
-                  className="form-control"
-                />
+          <div className="ap-toolbar">
+            <div className="ap-search">
+              <RiSearchLine />
+              <input
+                type="text"
+                placeholder="Search by name, class, or description"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="ap-input"
+              />
+            </div>
+            <div className="ap-search">
+              <RiTimeLine />
+              <input
+                type="text"
+                placeholder="Filter by term"
+                value={termFilter}
+                onChange={(e) => setTermFilter(e.target.value)}
+                className="ap-input"
+              />
+            </div>
+            {userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email) ? (
+              <button onClick={handleExportToExcel} className="ap-btn green">
+                <RiFileExcelLine /> Export to Excel
+              </button>
+            ) : (
+              <button className="ap-btn ghost" disabled>Only For Admins</button>
+            )}
+          </div>
+
+          <div className="ap-card">
+            <div className="ap-card-head">
+              <span className="ic"><RiHistoryLine /></span>
+              Payment Records
+              <span className="ap-card-sub">{filteredPayments.length} shown of {pay.length} total</span>
+            </div>
+            {filteredPayments.length === 0 ? (
+              <div className="ap-empty">
+                <RiInboxLine />
+                No payments match the current filters.
               </div>
-
-              <div className="table-responsive">
-                <br />
-                <table className="table table-striped mt-4">
+            ) : (
+              <div className="ap-tablewrap">
+                <table className="ap-table">
                   <thead>
                     <tr>
                       <th>Serial No</th>
@@ -345,7 +365,7 @@ Date: ${paymentData.date}`;
                       <tr key={payment.id}>
                         {editedPayment && editedPayment.id === payment.id ? (
                           <>
-                            <td>{index + 1}</td>
+                            <td className="ap-num">{index + 1}</td>
                             <td>
                               <input
                                 type="text"
@@ -410,41 +430,41 @@ Date: ${paymentData.date}`;
                                 className="form-control"
                               />
                             </td>
-                            <td>
-                              <button onClick={() => handleSave(payment.id)} className="btn btn-success mr-2">
+                            <td style={{ whiteSpace: 'nowrap' }}>
+                              <button onClick={() => handleSave(payment.id)} className="ap-btn primary sm">
                                 Save
-                              </button>
-                              <button onClick={() => setEditedPayment(null)} className="btn btn-secondary">
+                              </button>{' '}
+                              <button onClick={() => setEditedPayment(null)} className="ap-btn ghost sm">
                                 Cancel
                               </button>
                             </td>
                           </>
                         ) : (
                           <>
-                            <td>{index + 1}</td>
+                            <td className="ap-num">{index + 1}</td>
                             <td>{payment.name}</td>
-                            <td>{payment.class}</td>
+                            <td><span className="ap-badge info">{payment.class}</span></td>
                             <td>{payment.description}</td>
                             <td>{payment.currentterm}</td>
-                            <td>₦ {payment.amountpaid}</td>
+                            <td className="ap-money">₦ {Number(payment.amountpaid || 0).toLocaleString()}</td>
                             <td>{payment.date}</td>
-                            <td>{payment.invoiceno}</td>
+                            <td className="ap-num">{payment.invoiceno}</td>
                             <td>{payment.paymentdescription}</td>
-                            <td>
+                            <td style={{ whiteSpace: 'nowrap' }}>
                               {userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email) ? (
                                 <>
-                                  <button onClick={() => handleEdit(payment)} className="btn btn-primary mr-2">
+                                  <button onClick={() => handleEdit(payment)} className="ap-btn blue sm">
                                     Edit
-                                  </button>
-                                  <button onClick={() => handleDelete(payment.id)} className="btn btn-danger mr-2">
+                                  </button>{' '}
+                                  <button onClick={() => handleDelete(payment.id)} className="ap-btn red sm">
                                     Delete
-                                  </button>
-                                  <button onClick={() => handlePrintReceipt(payment)} className="btn btn-info">
+                                  </button>{' '}
+                                  <button onClick={() => handlePrintReceipt(payment)} className="ap-btn soft sm">
                                     Print Receipt
                                   </button>
                                 </>
                               ) : (
-                                <button className="btn" disabled>Only For Admins</button>
+                                <button className="ap-btn ghost sm" disabled>Only For Admins</button>
                               )}
                             </td>
                           </>
@@ -454,64 +474,43 @@ Date: ${paymentData.date}`;
                   </tbody>
                 </table>
               </div>
-              <div className="mt-3">
-                <h5>Total Amount Paid: ₦ {totalAmountPaid.toFixed(2)}</h5>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'center',
-              alignItems: 'center',
-              height: '100vh',
-              backgroundColor: '#f0f2f5',
-            }}
-          >
+            )}
             <div
               style={{
                 display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'center',
+                justifyContent: 'flex-end',
                 alignItems: 'center',
-                width: '60%',
-                padding: '40px',
-                backgroundColor: 'var(--card-bg, #fff)',
-                borderRadius: '10px',
-                boxShadow: '0 4px 8px var(--shadow-color, rgba(0, 0, 0, 0.1))',
-                textAlign: 'center',
+                gap: 10,
+                padding: '12px 16px',
+                borderTop: '1px solid var(--card-border, #e5e7eb)',
+                background: 'linear-gradient(120deg, rgba(30, 81, 40, 0.06), rgba(78, 159, 56, 0.06))',
               }}
             >
-              <h1 style={{ marginBottom: '20px', color: 'var(--text-primary, #333)' }}>
-                User not authorised
-              </h1>
-              <p style={{ marginBottom: '40px', color: 'red' }}>
-                Please login with proper credentials or check your internet connection.
-              </p>
-              <button
-                onClick={() => {
-                  if (isRouterAvailable) {
-                    router.push('/login');
-                  } else {
-                    // Fallback to window.location for cases where router is not available
-                    window.location.href = '/login';
-                  }
-                }}
-                className="btn btn-primary"
-                style={{
-                  padding: '10px 20px',
-                  fontSize: '16px',
-                  borderRadius: '5px',
-                  boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)',
-                }}
-              >
-                Go to Login
-              </button>
+              <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>Total Amount Paid:</span>
+              <span className="ap-money" style={{ color: '#2e7d32', fontSize: '1.05rem' }}>₦ {totalAmountPaid.toFixed(2)}</span>
             </div>
           </div>
-        )}
-      </div>
-    </div>
+        </div>
+      ) : (
+        <div className="ap-denied">
+          <RiErrorWarningLine />
+          <h2>User not authorised</h2>
+          <p>Please login with proper credentials or check your internet connection.</p>
+          <button
+            onClick={() => {
+              if (isRouterAvailable) {
+                router.push('/login');
+              } else {
+                // Fallback to window.location for cases where router is not available
+                window.location.href = '/login';
+              }
+            }}
+            className="ap-btn primary"
+          >
+            Go to Login
+          </button>
+        </div>
+      )}
+    </>
   );
 }

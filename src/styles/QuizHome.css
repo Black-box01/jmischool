@@ -96,97 +96,97 @@
 }
 }
 
-/* Dark Mode Styles */
-@media (prefers-color-scheme: dark) {
-  .container {
-    color: #ffffff;
-  }
+/* Dark Mode Styles — driven by the explicit data-theme attribute on <html>
+   (set before paint by the theme-init script in app/layout.tsx: saved choice,
+   seeded from the OS preference). Toggle lives in the sidebar (src/utils/theme.js). */
+html[data-theme="dark"] .container {
+  color: #ffffff !important;
+}
 
-  .decorated-title {
-    color: #ffffff;
-  }
+html[data-theme="dark"] .decorated-title {
+  color: #ffffff !important;
+}
 
-  /* Form labels (NAME, CURRENT TERM, CLASS, GENDER) */
-  .form-label,
-  label {
-    color: #ffffff !important;
-  }
+/* Form labels (NAME, CURRENT TERM, CLASS, GENDER) */
+html[data-theme="dark"] .form-label,
+html[data-theme="dark"] label {
+  color: #ffffff !important;
+}
 
-  /* Instructions section */
-  .instructions {
-    background-color: #1e1e1e;
-    color: #ffffff;
-  }
+/* Instructions section */
+html[data-theme="dark"] .instructions {
+  background-color: #1e1e1e !important;
+  color: #ffffff !important;
+}
 
-  .instructions h4 {
-    color: #ffffff !important;
-  }
+html[data-theme="dark"] .instructions h4 {
+  color: #ffffff !important;
+}
 
-  .instructions li {
-    color: #ffffff !important;
-  }
+html[data-theme="dark"] .instructions li {
+  color: #ffffff !important;
+}
 
-  /* "Select Subject" heading */
-  h4 {
-    color: #ffffff !important;
-  }
+/* "Select Subject" heading */
+html[data-theme="dark"] h4 {
+  color: #ffffff !important;
+}
 
-  /* Subject count text */
-  .text-muted {
-    color: #cccccc !important;
-  }
+/* Subject count text */
+html[data-theme="dark"] .text-muted {
+  color: #cccccc !important;
+}
 
-  /* Session Type label */
-  .row.mb-3 label {
-    color: #ffffff !important;
-  }
+/* Session Type label */
+html[data-theme="dark"] .row.mb-3 label {
+  color: #ffffff !important;
+}
 
-  /* Input fields - ensure text is visible */
-  .form-control,
-  .filter-input,
-  select.form-control {
-    color: #ffffff !important;
-    background-color: #2d2d2d !important;
-    border-color: #444444 !important;
-  }
+/* Input fields - ensure text is visible */
+html[data-theme="dark"] .form-control,
+html[data-theme="dark"] .filter-input,
+html[data-theme="dark"] select.form-control {
+  color: #ffffff !important;
+  background-color: #2d2d2d !important;
+  border-color: #444444 !important;
+}
 
-  /* Placeholder text */
-  .form-control::placeholder,
-  .filter-input::placeholder {
-    color: #999999 !important;
-  }
+/* Placeholder text */
+html[data-theme="dark"] .form-control::placeholder,
+html[data-theme="dark"] .filter-input::placeholder {
+  color: #999999 !important;
+}
 
-  /* Select dropdown options */
-  select option {
-    background-color: #2d2d2d;
-    color: #ffffff;
-  }
+/* Select dropdown options */
+html[data-theme="dark"] select option {
+  background-color: #2d2d2d;
+  color: #ffffff;
+}
 
-  /* Profile Picture label */
-  .form-group label {
-    color: #ffffff !important;
-  }
+/* Profile Picture label */
+html[data-theme="dark"] .form-group label {
+  color: #ffffff !important;
+}
 
-  /* Card text in dark mode */
-  .card {
-    background-color: #1e1e1e;
-    color: #ffffff;
-  }
+/* Card text in dark mode */
+html[data-theme="dark"] .card {
+  background-color: #1e1e1e !important;
+  color: #ffffff !important;
+}
 
-  .card-body {
-    color: #ffffff;
-  }
+html[data-theme="dark"] .card-body {
+  color: #ffffff !important;
+}
 
-  .card-title {
-    color: #ffffff !important;
-  }
+html[data-theme="dark"] .card-title {
+  color: #ffffff !important;
+}
 
-  .card-text {
-    color: #ffffff !important;
-  }
+html[data-theme="dark"] .card-text {
+  color: #ffffff !important;
+}
 
-  /* Ensure "Showing X subjects" text is white */
-  p.text-muted {
-    color: #cccccc !important;
-  }
+/* Ensure "Showing X subjects" text is white */
+html[data-theme="dark"] p.text-muted {
+  color: #cccccc !important;
 }

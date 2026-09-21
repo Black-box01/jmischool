@@ -4,8 +4,8 @@ import BottomNav from "../components/BottomNav";
 import { supabase } from "../supabaseClient";
 import UnauthorizedModal from "../components/UnauthorizedModal";
 
-const SIDEBAR_WIDTH_EXPANDED = 240;
-const SIDEBAR_WIDTH_COLLAPSED = 70;
+const SIDEBAR_WIDTH_EXPANDED = 252; // keep in sync with SideNav.jsx
+const SIDEBAR_WIDTH_COLLAPSED = 76; // keep in sync with SideNav.jsx
 
 const AdminLayout = ({ children }) => {
   const [collapsed, setCollapsed] = useState(false);

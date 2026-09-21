@@ -7,7 +7,17 @@ import { supabase } from "../supabaseClient";
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { sendEmailNotification } from "../api/emailNotificationService";
+import { logAction } from "../api/auditLog";
 import "../styles/NewStudent.css";
+import {
+  RiUserAddLine,
+  RiUserLine,
+  RiIdCardLine,
+  RiUploadCloud2Line,
+  RiTableLine,
+  RiErrorWarningLine,
+} from 'react-icons/ri';
+import "../styles/AdminPages.css";
 import * as XLSX from 'xlsx';
 
 export default function NewStudent() {
@@ -130,6 +140,15 @@ export default function NewStudent() {
     return user?.user_metadata?.email || 'Unknown User';
   };
 
+  // Resolve the acting user's role for audit logging
+  const getAuditRole = () => {
+    const em = getCurrentUserEmail();
+    if ((devAuth || []).some((a) => a.email === em)) return "developer";
+    if ((userAuth || []).some((a) => a.email === em)) return "admin";
+    if ((teacherAuth || []).some((a) => a.email === em)) return "teacher";
+    return "";
+  };
+
   const handleStudentInput = async () => {
     setLoading(true);
     try {
@@ -154,6 +173,15 @@ export default function NewStudent() {
         toast.error("Error creating student: " + error.message);
       } else {
         toast.success("Student Successfully Added to Database!");
+
+        // Audit: student added
+        logAction(supabase, {
+          email: getCurrentUserEmail(),
+          role: getAuditRole(),
+          action: "student_add",
+          targetTable: "jmis_student",
+          details: { name, class: className, sex, parentcontact: parentContact },
+        });
         
         // Send email notification for new student
         const currentUserEmail = getCurrentUserEmail();
@@ -393,104 +421,113 @@ Token: ${student.token}`;
     XLSX.writeFile(wb, "student_template.xlsx");
   };
 
+  const deniedPanel = (
+    <div className="ap-denied">
+      <RiErrorWarningLine />
+      <h2>User not authorised</h2>
+      <p>Please login with proper credentials or check your internet connection.</p>
+      <button
+        onClick={() => {
+          if (isRouterAvailable) {
+            router.push('/login');
+          } else {
+            // Fallback to window.location for cases where router is not available
+            window.location.href = '/login';
+          }
+        }}
+        className="ap-btn primary"
+      >
+        Go to Login
+      </button>
+    </div>
+  );
+
   return (
-    <div className="new-student-form">
+    <>
+      <ToastContainer />
       {/* Show loading indicator while verifying credentials */}
       {loading ? (
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
-            height: '100vh',
-            backgroundColor: '#f0f2f5',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'center',
-              alignItems: 'center',
-            }}
-          >
-            <div className="spinner-border" role="status" style={{ width: '3rem', height: '3rem', marginBottom: '1rem' }}>
-              <span className="visually-hidden">Loading...</span>
-            </div>
-            <div>Verifying credentials...</div>
-          </div>
+        <div className="ap-loading">
+          <div className="ap-spinner" />
+          <div>Verifying credentials...</div>
         </div>
       ) : user && Object.keys(user).length !== 0 ? (
-        <div>
-          {/* <NavbarComponent /> */}
-          <ToastContainer />
-          <div className="m-5">
-            <h1>Add New Student</h1>
-            {userAuth && userAuth.some && userAuth.some((auth) => auth.email === user?.user_metadata?.email) ? (
-              <div className="container shadow p-5 mt-4" style={{ borderRadius: "8px", backgroundColor: "var(--card-bg, #fff)" }}>
-                <form>
-                  <div className="row">
-                    <div className="col-md-6">
-                      {formItems.map((item, index) => (
-                        <div className="mb-3" key={index}>
-                          <label htmlFor={`formControl${index}`} className="form-label">
-                            {item.label}
+        <div className="ap-page">
+          <div className="ap-head">
+            <div>
+              <h1 className="ap-title">
+                <span className="ap-title-ic"><RiUserAddLine /></span>
+                Add New Student
+              </h1>
+              <p className="ap-sub">Enrol a student with their details and passport photo.</p>
+            </div>
+          </div>
+          {userAuth && userAuth.some && userAuth.some((auth) => auth.email === user?.user_metadata?.email) ? (
+            <>
+              <form>
+                <div className="ap-card">
+                  <div className="ap-card-head">
+                    <span className="ic"><RiUserLine /></span>
+                    Student Details
+                  </div>
+                  <div className="ap-card-body">
+                    <div className="ap-form-grid">
+                      <div>
+                        {formItems.map((item, index) => (
+                          <label className="ap-field" key={index}>
+                            <span className="ap-label">{item.label}</span>
+                            {item.type === "dropdown" || item.type === "sexDropdown" ? (
+                              <select
+                                className="ap-input"
+                                id={`formControl${index}`}
+                                value={item.value}
+                                onChange={(e) => item.setValue(e.target.value)}
+                              >
+                                <option value="">{item.placeholder}</option>
+                                {item.option.map((option, i) => (
+                                  <option key={i} value={option}>
+                                    {option}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : item.type === "studentsdropdown" ? (
+                              <input
+                                type="text"
+                                className="ap-input"
+                                id={`formControl${index}`}
+                                placeholder={item.placeholder}
+                                value={item.value}
+                                onChange={(e) => item.setValue(e.target.value)}
+                              />
+                            ) : (
+                              <input
+                                type="tel"
+                                className="ap-input"
+                                id={`formControl${index}`}
+                                placeholder={item.placeholder}
+                                value={item.value}
+                                onChange={(e) => item.setValue(e.target.value)}
+                              />
+                            )}
                           </label>
-                          {item.type === "dropdown" || item.type === "sexDropdown" ? (
-                            <select
-                              className="form-select elegant-input shadow"
-                              id={`formControl${index}`}
-                              value={item.value}
-                              onChange={(e) => item.setValue(e.target.value)}
-                            >
-                              <option value="">{item.placeholder}</option>
-                              {item.option.map((option, i) => (
-                                <option key={i} value={option}>
-                                  {option}
-                                </option>
-                              ))}
-                            </select>
-                          ) : item.type === "studentsdropdown" ? (
+                        ))}
+                        {/* Show student token field only for devauth users */}
+                        {devAuth && devAuth.some && devAuth.some((auth) => auth.email === user?.user_metadata?.email) && (
+                          <label className="ap-field">
+                            <span className="ap-label"><RiIdCardLine /> STUDENT TOKEN</span>
                             <input
                               type="text"
-                              className="form-control elegant-input shadow"
-                              id={`formControl${index}`}
-                              placeholder={item.placeholder}
-                              value={item.value}
-                              onChange={(e) => item.setValue(e.target.value)}
+                              className="ap-input"
+                              id="studentToken"
+                              placeholder="Insert Student Token"
+                              value={studentToken}
+                              onChange={(e) => setStudentToken(e.target.value)}
                             />
-                          ) : (
-                            <input
-                              type="tel"
-                              className="form-control elegant-input shadow"
-                              id={`formControl${index}`}
-                              placeholder={item.placeholder}
-                              value={item.value}
-                              onChange={(e) => item.setValue(e.target.value)}
-                            />
-                          )}
-                        </div>
-                      ))}
-                      {/* Show student token field only for devauth users */}
-                      {devAuth && devAuth.some && devAuth.some((auth) => auth.email === user?.user_metadata?.email) && (
-                        <div className="mb-3">
-                          <label htmlFor="studentToken" className="form-label">
-                            STUDENT TOKEN
                           </label>
-                          <input
-                            type="text"
-                            className="form-control elegant-input shadow"
-                            id="studentToken"
-                            placeholder="Insert Student Token"
-                            value={studentToken}
-                            onChange={(e) => setStudentToken(e.target.value)}
-                          />
-                        </div>
-                      )}
-                    </div>
-                    <div className="col-md-6">
-                      <div className="mb-3">
-                        <label className="form-label">UPLOAD PASSPORT</label>
+                        )}
+                      </div>
+                      <div>
+                        <span className="ap-label" style={{ marginBottom: 6 }}><RiUploadCloud2Line /> UPLOAD PASSPORT</span>
                         <div
                           className={`drop-zone ${dragActive ? "drag-active" : ""}`}
                           onDragEnter={handleDragEnter}
@@ -499,16 +536,17 @@ Token: ${student.token}`;
                           onDrop={handleDrop}
                           onClick={() => document.getElementById("fileInput").click()}
                           style={{
-                            border: "2px dashed #ccc",
-                            borderRadius: "4px",
-                            padding: "20px",
+                            border: "2px dashed var(--card-border, #ccc)",
+                            borderRadius: "12px",
+                            padding: "28px 20px",
                             textAlign: "center",
                             cursor: "pointer",
-                            backgroundColor: dragActive ? "#f0f8ff" : "#fafafa",
+                            color: "var(--text-secondary, #6b7280)",
+                            backgroundColor: dragActive ? "rgba(78, 159, 56, 0.08)" : "rgba(107, 114, 128, 0.05)",
                           }}
                         >
-                          <p>Drag & drop your image here or click to select</p>
-                          {passport && <p>Selected: {passport.name}</p>}
+                          <p style={{ margin: 0 }}>Drag &amp; drop your image here or click to select</p>
+                          {passport && <p style={{ margin: '8px 0 0', fontWeight: 700, color: 'var(--text-primary, #1f2937)' }}>Selected: {passport.name}</p>}
                           <input
                             id="fileInput"
                             type="file"
@@ -521,11 +559,10 @@ Token: ${student.token}`;
                             style={{ display: "none" }}
                           />
                         </div>
-                      </div>
-                      <div className="d-grid gap-2">
                         <button
                           type="button"
-                          className="btn btn-primary"
+                          className="ap-btn primary"
+                          style={{ width: '100%', justifyContent: 'center', marginTop: 16 }}
                           onClick={handleStudentInput}
                           disabled={loading}
                         >
@@ -534,172 +571,74 @@ Token: ${student.token}`;
                       </div>
                     </div>
                   </div>
-                </form>
+                </div>
+              </form>
 
-                {/* Show Bulk Upload Section only for devauth users */}
-                {devAuth && devAuth.some && devAuth.some((auth) => auth.email === user?.user_metadata?.email) && (
-                  <div className="mt-5 pt-4 border-top">
-                    <h3>Bulk Student Upload</h3>
-                    <div className="row">
-                      <div className="col-md-6">
-                        <div className="mb-3">
-                          <label className="form-label">Select Student Images</label>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            multiple
-                            onChange={(e) => {
-                              if (e.target.files) {
-                                setBulkImages(Array.from(e.target.files));
-                              }
-                            }}
-                            className="form-control"
-                          />
-                          {bulkImages.length > 0 && (
-                            <small className="text-muted">
-                              Selected {bulkImages.length} image(s)
-                            </small>
-                          )}
-                        </div>
+              {/* Show Bulk Upload Section only for devauth users */}
+              {devAuth && devAuth.some && devAuth.some((auth) => auth.email === user?.user_metadata?.email) && (
+                <div className="ap-card">
+                  <div className="ap-card-head">
+                    <span className="ic blue"><RiTableLine /></span>
+                    Bulk Student Upload
+                    <span className="ap-card-sub">Developer access only</span>
+                  </div>
+                  <div className="ap-card-body">
+                    <div className="ap-form-grid">
+                      <div className="ap-field">
+                        <span className="ap-label">Select Student Images</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          onChange={(e) => {
+                            if (e.target.files) {
+                              setBulkImages(Array.from(e.target.files));
+                            }
+                          }}
+                          className="ap-input"
+                        />
+                        {bulkImages.length > 0 && (
+                          <small className="ap-hint">
+                            Selected {bulkImages.length} image(s)
+                          </small>
+                        )}
                       </div>
-                      <div className="col-md-6">
-                        <div className="mb-3">
-                          <label className="form-label">Student Data</label>
-                          <textarea
-                            className="form-control"
-                            rows="5"
-                            placeholder="Enter student data in the format:
+                      <div className="ap-field">
+                        <span className="ap-label">Student Data</span>
+                        <textarea
+                          className="ap-input"
+                          rows="5"
+                          placeholder="Enter student data in the format:
 Class Name
 Student Name 1
 Token 1
 Student Name 2
 Token 2
 ..."
-                            value={bulkStudentData}
-                            onChange={(e) => setBulkStudentData(e.target.value)}
-                          ></textarea>
-                        </div>
+                          value={bulkStudentData}
+                          onChange={(e) => setBulkStudentData(e.target.value)}
+                        ></textarea>
                       </div>
                     </div>
-                    <div className="d-grid gap-2">
-                      <button
-                        type="button"
-                        className="btn btn-success"
-                        onClick={handleBulkStudentUpload}
-                        disabled={bulkUploading || bulkImages.length === 0 || !bulkStudentData.trim()}
-                      >
-                        {bulkUploading ? "Uploading Students..." : "BULK UPLOAD STUDENTS"}
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      className="ap-btn green"
+                      onClick={handleBulkStudentUpload}
+                      disabled={bulkUploading || bulkImages.length === 0 || !bulkStudentData.trim()}
+                    >
+                      {bulkUploading ? "Uploading Students..." : "BULK UPLOAD STUDENTS"}
+                    </button>
                   </div>
-                )}
-              </div>
-            ) : (
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  height: '50vh',
-                  backgroundColor: '#f0f2f5',
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    width: '60%',
-                    padding: '40px',
-                    backgroundColor: 'var(--card-bg, #fff)',
-                    borderRadius: '10px',
-                    boxShadow: '0 4px 8px var(--shadow-color, rgba(0, 0, 0, 0.1))',
-                    textAlign: 'center',
-                  }}
-                >
-                  <h1 style={{ marginBottom: '20px', color: 'var(--text-primary, #333)' }}>
-                    User not authorised
-                  </h1>
-                  <p style={{ marginBottom: '40px', color: 'red' }}>
-                    Please login with proper credentials or check your internet connection.
-                  </p>
-                  <button
-                    onClick={() => {
-                      if (isRouterAvailable) {
-                        router.push('/login');
-                      } else {
-                        // Fallback to window.location for cases where router is not available
-                        window.location.href = '/login';
-                      }
-                    }}
-                    className="btn btn-primary"
-                    style={{
-                      padding: '10px 20px',
-                      fontSize: '16px',
-                      borderRadius: '5px',
-                      boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)',
-                    }}
-                  >
-                    Go to Login
-                  </button>
                 </div>
-              </div>
-            )}
-          </div>
+              )}
+            </>
+          ) : (
+            deniedPanel
+          )}
         </div>
       ) : (
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
-            height: '100vh',
-            backgroundColor: '#f0f2f5',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'center',
-              alignItems: 'center',
-              width: '60%',
-              padding: '40px',
-              backgroundColor: 'var(--card-bg, #fff)',
-              borderRadius: '10px',
-              boxShadow: '0 4px 8px var(--shadow-color, rgba(0, 0, 0, 0.1))',
-              textAlign: 'center',
-            }}
-          >
-            <h1 style={{ marginBottom: '20px', color: 'var(--text-primary, #333)' }}>
-              User not authorised
-            </h1>
-            <p style={{ marginBottom: '40px', color: 'red' }}>
-              Please login with proper credentials or check your internet connection.
-            </p>
-            <button
-              onClick={() => {
-                if (isRouterAvailable) {
-                  router.push('/login');
-                } else {
-                  // Fallback to window.location for cases where router is not available
-                  window.location.href = '/login';
-                }
-              }}
-              className="btn btn-primary"
-              style={{
-                padding: '10px 20px',
-                fontSize: '16px',
-                borderRadius: '5px',
-                boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)',
-              }}
-            >
-              Go to Login
-            </button>
-          </div>
-        </div>
+        deniedPanel
       )}
-    </div>
+    </>
   );
 }

@@ -7,7 +7,18 @@ import { supabase } from "../supabaseClient.js";
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { sendEmailNotification } from "../api/emailNotificationService";
+import { logAction } from "../api/auditLog";
 import "../styles/NewPayment.css";
+import {
+  RiMoneyDollarCircleLine,
+  RiWalletLine,
+  RiCheckboxCircleLine,
+  RiSecurePaymentLine,
+  RiReceiptLine,
+  RiUploadCloud2Line,
+  RiErrorWarningLine,
+} from 'react-icons/ri';
+import "../styles/AdminPages.css";
 
 const NewPayment = () => {
     const [user, setUser] = useState();
@@ -136,6 +147,14 @@ const NewPayment = () => {
         return user?.user_metadata?.email || 'Unknown User';
     };
 
+    // Resolve the acting user's role for audit logging
+    const getAuditRole = () => {
+        const em = getCurrentUserEmail();
+        if ((userAuth || []).some((a) => a.email === em)) return "admin";
+        if ((teacherAuth || []).some((a) => a.email === em)) return "teacher";
+        return "";
+    };
+
     const createPayments = async (receiptImageUrl) => {
         if (
             selectedPayments.length === 0 ||
@@ -207,6 +226,16 @@ Amount: ${paymentData.amountpaid}
 Term: ${paymentData.currentterm}
 Date: ${paymentData.date}`;
                         await sendEmailNotification(supabase, emailSubject, emailMessage);
+
+                        // Audit: payment updated
+                        logAction(supabase, {
+                            email: currentUserEmail,
+                            role: getAuditRole(),
+                            action: "payment_update",
+                            targetTable: "jmis_paymentsinfo",
+                            recordId: existingPayments[0].id,
+                            details: { name: paymentData.name, class: paymentData.class, description: paymentData.description, amountpaid: paymentData.amountpaid, term: paymentData.currentterm },
+                        });
                     }
                 } else {
                     const { error } = await supabase.from("jmis_paymentsinfo").insert([paymentData]);
@@ -228,6 +257,15 @@ Amount: ${paymentData.amountpaid}
 Term: ${paymentData.currentterm}
 Date: ${paymentData.date}`;
                         await sendEmailNotification(supabase, emailSubject, emailMessage);
+
+                        // Audit: payment created
+                        logAction(supabase, {
+                            email: currentUserEmail,
+                            role: getAuditRole(),
+                            action: "payment_create",
+                            targetTable: "jmis_paymentsinfo",
+                            details: { name: paymentData.name, class: paymentData.class, description: paymentData.description, amountpaid: paymentData.amountpaid, term: paymentData.currentterm },
+                        });
                     }
                 }
             }
@@ -438,134 +476,166 @@ Date: ${paymentData.date}`;
         }
     };
 
+    const selectedTotal = selectedPayments.reduce((sum, p) => sum + (parseFloat(paymentAmounts[p]) || 0), 0);
+
     return (
-        <div className="new-payment-bg">
+        <>
             <ToastContainer />
             {loading ? (
-                <div style={{ 
-                    display: 'flex', 
-                    justifyContent: 'center', 
-                    alignItems: 'center', 
-                    height: '100vh',
-                    fontSize: '1.2rem',
-                    flexDirection: 'column'
-                }}>
-                    <div className="spinner-border" role="status" style={{ width: '3rem', height: '3rem', marginBottom: '1rem' }}>
-                        <span className="visually-hidden">Loading...</span>
-                    </div>
+                <div className="ap-loading">
+                    <div className="ap-spinner" />
                     <div>Verifying credentials...</div>
                 </div>
             ) : user && Object.keys(user).length !== 0 && userAuth && userAuth.some && userAuth.some(auth => auth.email === user?.user_metadata?.email) ? (
-                <div className="new-payment-wrapper">
-                    <div className="new-payment-header">
-                        <h1>💸 Payment Form</h1>
-                        <span>Use Chrome Browser for Payments!</span>
+                <div className="ap-page">
+                    <div className="ap-head">
+                        <div>
+                            <h1 className="ap-title">
+                                <span className="ap-title-ic"><RiMoneyDollarCircleLine /></span>
+                                Record New Payment
+                            </h1>
+                            <p className="ap-sub">Use Chrome Browser for Payments!</p>
+                        </div>
+                        <div className="ap-pills">
+                            <span className="ap-pill"><RiCheckboxCircleLine /> {selectedPayments.length} item(s) selected</span>
+                            <span className="ap-pill blue"><RiWalletLine /> ₦ {selectedTotal.toLocaleString()}</span>
+                        </div>
                     </div>
-                    <form className="new-payment-form">
+
+                    <form>
                         {/* Payment Options Grid */}
-                        <div className="form-section">
-                            <label className="form-label">Select Payment Titles & Enter Amounts</label>
-                            <div className="payment-grid">
-                                {paymentOptions.map((payment, index) => (
-                                    <div key={index} className="payment-grid-item">
-                                        <div className="form-check">
-                                            <input
-                                                type="checkbox"
-                                                className="form-check-input"
-                                                id={`payment-${index}`}
-                                                checked={selectedPayments.includes(payment)}
-                                                onChange={() => handlePaymentCheckboxChange(payment)}
-                                            />
-                                            <label className="form-check-label" htmlFor={`payment-${index}`}>
+                        <div className="ap-card">
+                            <div className="ap-card-head">
+                                <span className="ic"><RiWalletLine /></span>
+                                Select Payment Titles &amp; Enter Amounts
+                                <span className="ap-card-sub">{selectedPayments.length} selected</span>
+                            </div>
+                            <div className="ap-card-body">
+                                <div className="ap-form-grid three">
+                                    {paymentOptions.map((payment, index) => (
+                                        <div
+                                            key={index}
+                                            className="ap-field"
+                                            style={{ padding: '9px 11px', border: '1px solid var(--card-border, #e5e7eb)', borderRadius: 10, marginBottom: 0 }}
+                                        >
+                                            <label className="ap-label" htmlFor={`payment-${index}`} style={{ cursor: 'pointer', textTransform: 'none', fontSize: '0.8rem', letterSpacing: 0 }}>
+                                                <input
+                                                    type="checkbox"
+                                                    className="form-check-input me-2"
+                                                    id={`payment-${index}`}
+                                                    checked={selectedPayments.includes(payment)}
+                                                    onChange={() => handlePaymentCheckboxChange(payment)}
+                                                />
                                                 {payment}
                                             </label>
+                                            {selectedPayments.includes(payment) && (
+                                                <input
+                                                    type="number"
+                                                    className="ap-input"
+                                                    placeholder={`Amount for ${payment}`}
+                                                    value={paymentAmounts[payment] || ""}
+                                                    onChange={(e) => handleAmountChange(payment, e.target.value)}
+                                                />
+                                            )}
                                         </div>
-                                        {selectedPayments.includes(payment) && (
-                                            <input
-                                                type="number"
-                                                className="form-control elegant-input mt-2"
-                                                placeholder={`Amount for ${payment}`}
-                                                value={paymentAmounts[payment] || ""}
-                                                onChange={(e) => handleAmountChange(payment, e.target.value)}
-                                            />
-                                        )}
-                                    </div>
-                                ))}
+                                    ))}
+                                </div>
                             </div>
                         </div>
+
                         {/* Other Form Fields */}
-                        {formItems.map((item, index) => (
-                            <div className="form-section" key={index}>
-                                <label htmlFor={`input-${index}`} className="form-label">{item.label}</label>
-                                {item.type === "dropdown" ||
-                                    item.type === "termdropdown" ||
-                                    item.type === "studentsdropdown" ||
-                                    item.type === "sexDropdown" ||
-                                    item.type === "paymentDescriptionDropdown" ? (
-                                    <select
-                                        id={`input-${index}`}
-                                        className="form-control elegant-input"
-                                        value={item.value}
-                                        onChange={(e) => item.setValue(e.target.value)}
-                                    >
-                                        <option value="" disabled>{item.placeholder}</option>
-                                        {item.option &&
-                                            item.option.map((op, idx) => <option key={idx} value={op}>{op}</option>)}
-                                    </select>
-                                ) : (
-                                    <input
-                                        type={item.mainType || "text"}
-                                        id={`input-${index}`}
-                                        className="form-control elegant-input"
-                                        placeholder={item.placeholder}
-                                        value={item.value}
-                                        onChange={(e) => item.setValue(e.target.value)}
-                                    />
-                                )}
+                        <div className="ap-card">
+                            <div className="ap-card-head">
+                                <span className="ic blue"><RiSecurePaymentLine /></span>
+                                Payment Details
                             </div>
-                        ))}
-                        
+                            <div className="ap-card-body">
+                                <div className="ap-form-grid">
+                                    {formItems.map((item, index) => (
+                                        <label className="ap-field" key={index}>
+                                            <span className="ap-label">{item.label}</span>
+                                            {item.type === "dropdown" ||
+                                                item.type === "termdropdown" ||
+                                                item.type === "studentsdropdown" ||
+                                                item.type === "sexDropdown" ||
+                                                item.type === "paymentDescriptionDropdown" ? (
+                                                <select
+                                                    id={`input-${index}`}
+                                                    className="ap-input"
+                                                    value={item.value}
+                                                    onChange={(e) => item.setValue(e.target.value)}
+                                                >
+                                                    <option value="" disabled>{item.placeholder}</option>
+                                                    {item.option &&
+                                                        item.option.map((op, idx) => <option key={idx} value={op}>{op}</option>)}
+                                                </select>
+                                            ) : (
+                                                <input
+                                                    type={item.mainType || "text"}
+                                                    id={`input-${index}`}
+                                                    className="ap-input"
+                                                    placeholder={item.placeholder}
+                                                    value={item.value}
+                                                    onChange={(e) => item.setValue(e.target.value)}
+                                                />
+                                            )}
+                                        </label>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
                         {/* Display uploaded receipt image */}
                         {receiptImageUrl && (
-                            <div className="form-section">
-                                <label className="form-label">Uploaded Receipt</label>
-                                <div className="receipt-preview">
-                                    <img 
-                                        src={receiptImageUrl} 
-                                        alt="Uploaded Receipt" 
-                                        style={{ maxWidth: '100%', maxHeight: '300px', border: '1px solid #ccc', borderRadius: '5px' }}
+                            <div className="ap-card">
+                                <div className="ap-card-head">
+                                    <span className="ic amber"><RiReceiptLine /></span>
+                                    Uploaded Receipt
+                                </div>
+                                <div className="ap-card-body">
+                                    <img
+                                        src={receiptImageUrl}
+                                        alt="Uploaded Receipt"
+                                        style={{ maxWidth: '100%', maxHeight: '300px', border: '1px solid var(--card-border, #e5e7eb)', borderRadius: '10px' }}
                                     />
                                 </div>
                             </div>
                         )}
-                        
+
                         {/* Upload Image */}
-                        <div className="form-section">
-                            <label className="form-label">Upload Receipt Image</label>
-                            <input
-                                type="file"
-                                className="form-control elegant-input"
-                                accept="image/*"
-                                onChange={(e) => setImage(e.target.files[0])}
-                            />
-                            {image && (
-                                <button
-                                    type="button"
-                                    className="btn btn-secondary mt-2"
-                                    onClick={async () => {
-                                        await uploadImage();
-                                    }}
-                                    disabled={loading}
-                                >
-                                    {loading ? "Uploading..." : "Upload Receipt"}
-                                </button>
-                            )}
+                        <div className="ap-card">
+                            <div className="ap-card-head">
+                                <span className="ic amber"><RiUploadCloud2Line /></span>
+                                Upload Receipt Image
+                            </div>
+                            <div className="ap-card-body">
+                                <input
+                                    type="file"
+                                    className="ap-input"
+                                    accept="image/*"
+                                    onChange={(e) => setImage(e.target.files[0])}
+                                />
+                                {image && (
+                                    <button
+                                        type="button"
+                                        className="ap-btn soft"
+                                        style={{ marginTop: 12 }}
+                                        onClick={async () => {
+                                            await uploadImage();
+                                        }}
+                                        disabled={loading}
+                                    >
+                                        {loading ? "Uploading..." : "Upload Receipt"}
+                                    </button>
+                                )}
+                            </div>
                         </div>
-                        
+
                         {/* Submission Button */}
                         <button
                             type="button"
-                            className="btn btn-primary btn-lg elegant-button shadow-button"
+                            className="ap-btn primary"
+                            style={{ padding: '12px 26px', fontSize: '1rem' }}
                             onClick={async () => {
                                 setLoading(true);
                                 const imageUrl = await uploadImage(); // Upload image first
@@ -579,58 +649,26 @@ Date: ${paymentData.date}`;
                     </form>
                 </div>
             ) : (
-                <div
-                    style={{
-                        display: 'flex',
-                        justifyContent: 'center',
-                        alignItems: 'center',
-                        height: '100vh',
-                        backgroundColor: '#f0f2f5',
-                    }}
-                >
-                    <div
-                        style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            justifyContent: 'center',
-                            alignItems: 'center',
-                            width: '60%',
-                            padding: '40px',
-                            backgroundColor: 'var(--card-bg, #fff)',
-                            borderRadius: '10px',
-                            boxShadow: '0 4px 8px var(--shadow-color, rgba(0, 0, 0, 0.1))',
-                            textAlign: 'center',
+                <div className="ap-denied">
+                    <RiErrorWarningLine />
+                    <h2>User not authorised</h2>
+                    <p>Please login with proper credentials or check your internet connection.</p>
+                    <button
+                        onClick={() => {
+                            if (isRouterAvailable) {
+                                router.push('/login');
+                            } else {
+                                // Fallback to window.location for cases where router is not available
+                                window.location.href = '/login';
+                            }
                         }}
+                        className="ap-btn primary"
                     >
-                        <h1 style={{ marginBottom: '20px', color: 'var(--text-primary, #333)' }}>
-                            User not authorised
-                        </h1>
-                        <p style={{ marginBottom: '40px', color: 'red' }}>
-                            Please login with proper credentials or check your internet connection.
-                        </p>
-                        <button
-                            onClick={() => {
-                                if (isRouterAvailable) {
-                                    router.push('/login');
-                                } else {
-                                    // Fallback to window.location for cases where router is not available
-                                    window.location.href = '/login';
-                                }
-                            }}
-                            className="btn btn-primary"
-                            style={{
-                                padding: '10px 20px',
-                                fontSize: '16px',
-                                borderRadius: '5px',
-                                boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)',
-                            }}
-                        >
-                            Go to Login
-                        </button>
-                    </div>
+                        Go to Login
+                    </button>
                 </div>
             )}
-        </div>
+        </>
     );
 };
 

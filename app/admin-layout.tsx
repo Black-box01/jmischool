@@ -5,10 +5,11 @@ import SideNav from "../src/components/SideNav";
 import BottomNav from "../src/components/BottomNav";
 import { supabase } from "../src/supabaseClient";
 import UnauthorizedModal from "../src/components/UnauthorizedModal";
+import { DEV_EMAILS } from "../src/utils/authUtils";
 import 'bootstrap/dist/css/bootstrap.min.css';
 
-const SIDEBAR_WIDTH_EXPANDED = 240;
-const SIDEBAR_WIDTH_COLLAPSED = 70;
+const SIDEBAR_WIDTH_EXPANDED = 252; // keep in sync with SideNav.jsx
+const SIDEBAR_WIDTH_COLLAPSED = 76; // keep in sync with SideNav.jsx
 
 interface UserAuth {
   email: string;
@@ -23,9 +24,23 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [isTeacher, setIsTeacher] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
 
-  // Detect mobile device (simple approach)
-  const isMobile = typeof window !== 'undefined' ? window.innerWidth <= 768 : false;
+  // Reactive mobile detection — follows window resizes so the sidebar and the
+  // content offset always match (a one-off innerWidth check could leave page
+  // content sitting under the fixed sidebar after a resize).
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 768px)");
+    const update = () => setIsMobile(mq.matches);
+    update();
+    if (mq.addEventListener) {
+      mq.addEventListener("change", update);
+      return () => mq.removeEventListener("change", update);
+    }
+    // Safari < 14 fallback
+    mq.addListener(update);
+    return () => mq.removeListener(update);
+  }, []);
 
   useEffect(() => {
     const checkAuthorization = async () => {
@@ -65,8 +80,9 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
         setIsTeacher(isTeacher);
         setIsAdmin(isAdmin);
         
-        // User is authorized if they are either an admin or a teacher
-        setIsAuthorized(isTeacher || isAdmin);
+        // User is authorized if they are an admin, a teacher or a developer
+        const isDev = DEV_EMAILS.includes((currentUser?.user_metadata?.email || "").toLowerCase());
+        setIsAuthorized(isTeacher || isAdmin || isDev);
       } catch (error) {
         console.error('Error checking authorization:', error);
         setIsAuthorized(false);
@@ -107,6 +123,9 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
         <aside
           style={{
             width: collapsed ? SIDEBAR_WIDTH_COLLAPSED : SIDEBAR_WIDTH_EXPANDED,
+            // never shrink: guarantees the main content starts beside the
+            // fixed sidebar instead of sliding underneath it
+            flex: "0 0 auto",
             transition: "width 0.2s",
           }}
         >
@@ -116,6 +135,9 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
       <main
         style={{
           flex: 1,
+          // allow shrinking below intrinsic content width so wide children
+          // (tables) scroll inside their own containers, never under the nav
+          minWidth: 0,
           padding: 24,
           transition: "margin-left 0.2s",
           minHeight: "100vh",

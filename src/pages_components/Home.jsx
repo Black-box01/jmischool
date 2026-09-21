@@ -1,91 +1,102 @@
 import React, { useEffect, useState } from "react";
-import { FaUserGraduate, FaChalkboardTeacher, FaReceipt, FaBookDead, FaFileExcel } from "react-icons/fa";
+import {
+  RiGraduationCapLine,
+  RiTeamLine,
+  RiCalendarCheckLine,
+  RiBriefcaseLine,
+  RiMoneyDollarCircleLine,
+  RiQuestionAnswerLine,
+  RiSearchLine,
+  RiHistoryLine,
+  RiTrophyLine,
+  RiScanLine,
+  RiArrowRightLine,
+} from "react-icons/ri";
 import CardComponent from "../components/Card";
-import { Col, Row, Modal, Form, Button } from "react-bootstrap";
+import GraphComponent from "../components/GraphComponent";
+import { Col, Row } from "react-bootstrap";
+import Link from "next/link";
 import { useRouter } from "next/router";
 import { supabase } from "../supabaseClient";
-import GraphComponent from '../components/GraphComponent';
-import { ToastContainer, toast } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
-import '../styles/Home.css';
-import * as XLSX from 'xlsx';
+import { endOfMonth } from "../utils/dateUtils";
+import { ToastContainer, toast } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
+import "../styles/Home.css";
 
-const iconBox = (bg, icon) => (
-  <div
-    style={{
-      background: bg,
-      borderRadius: "50%",
-      padding: 14,
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      minWidth: 56,
-      minHeight: 56,
-      boxShadow: "0 2px 8px rgba(44,62,80,0.07)",
-    }}
-  >
-    {icon}
+// ---------- small presentational helpers ----------
+
+const greeting = () => {
+  const h = new Date().getHours();
+  if (h < 12) return "Good morning";
+  if (h < 17) return "Good afternoon";
+  return "Good evening";
+};
+
+const fmtTime = (iso) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+};
+
+const fmtDay = (iso) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString([], { month: "short", day: "numeric" });
+};
+
+const initials = (name = "") =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() || "")
+    .join("") || "?";
+
+const StatCard = ({ icon, label, value, sub, tone = "#4e73df", chipBg = "#eef2fd" }) => (
+  <div className="stat-card">
+    <div className="stat-icon" style={{ background: chipBg, color: tone }}>
+      {icon}
+    </div>
+    <div style={{ minWidth: 0 }}>
+      <div className="stat-label" style={{ color: tone }}>{label}</div>
+      <div className="stat-value">{value}</div>
+      {sub && <div className="stat-sub">{sub}</div>}
+    </div>
   </div>
 );
 
-const StudentPaymentDashboard = ({ payment, totalStudents, staff, isTeacher }) => {
-  return (
-    <div style={{ margin: "0 auto", maxWidth: 1200, padding: "40px 0 0 0" }}>
-      <Row
-        className="justify-content-center mb-5"
-        style={{
-          gap: "28px 0",
-          rowGap: 32,
-        }}
-      >
-        <Col xs={12} sm={6} md={3} className="d-flex justify-content-center">
-          <div className="dashboard-card hoverable">
-            {iconBox("linear-gradient(135deg, #e3e9f7 0%, #cfd9f6 100%)", <FaUserGraduate size={32} color="#4e73df" />)}
-            <div>
-              <div style={{ fontWeight: 700, color: "#4e73df", fontSize: 15, marginBottom: 2 }}>Students</div>
-              <div className="card-value">{totalStudents}</div>
-              <div className="card-label">Total Students</div>
-            </div>
-          </div>
-        </Col>
-        <Col xs={12} sm={6} md={3} className="d-flex justify-content-center">
-          <div className="dashboard-card hoverable">
-            {iconBox("linear-gradient(135deg, #eafaf1 0%, #d2f4e6 100%)", <FaChalkboardTeacher size={32} color="#1cc88a" />)}
-            <div>
-              <div style={{ fontWeight: 700, color: "#1cc88a", fontSize: 15, marginBottom: 2 }}>Staff</div>
-              <div className="card-value">{staff.length - 2}</div>
-              <div className="card-label">Staff Accounts</div>
-            </div>
-          </div>
-        </Col>
-        {!isTeacher && (
-          <>
-            <Col xs={12} sm={6} md={3} className="d-flex justify-content-center">
-              <div className="dashboard-card hoverable">
-                {iconBox("linear-gradient(135deg, #f6eafc 0%, #e9d2f4 100%)", <FaReceipt size={32} color="#a14ee7" />)}
-                <div>
-                  <div style={{ fontWeight: 700, color: "#a14ee7", fontSize: 15, marginBottom: 2 }}>Payments</div>
-                  <div className="card-value">{payment.length}</div>
-                  <div className="card-label">Successful</div>
-                </div>
-              </div>
-            </Col>
-            <Col xs={12} sm={6} md={3} className="d-flex justify-content-center">
-              <div className="dashboard-card hoverable">
-                {iconBox("linear-gradient(135deg, #fbeaea 0%, #f6d2d2 100%)", <FaBookDead size={32} color="#e74a3b" />)}
-                <div>
-                  <div style={{ fontWeight: 700, color: "#e74a3b", fontSize: 15, marginBottom: 2 }}>Debtors</div>
-                  <div className="card-value">Loading...</div>
-                  <div className="card-label">Outstanding</div>
-                </div>
-              </div>
-            </Col>
-          </>
-        )}
-      </Row>
+const Panel = ({ title, icon, tone = "#4e73df", chipBg = "#eef2fd", action, children, className = "" }) => (
+  <div className={`dash-panel ${className}`}>
+    <div className="panel-head">
+      <div className="d-flex align-items-center" style={{ gap: 10, minWidth: 0 }}>
+        <span className="panel-icon" style={{ background: chipBg, color: tone }}>{icon}</span>
+        <span className="panel-title">{title}</span>
+      </div>
+      {action}
     </div>
-  );
-};
+    <div className="panel-body">{children}</div>
+  </div>
+);
+
+const EmptyNote = ({ children }) => <div className="empty-note">{children}</div>;
+
+const MiniRow = ({ name, sub, right, badge, badgeTone = "#1cc88a" }) => (
+  <div className="mini-item">
+    <span className="mini-avatar">{initials(name)}</span>
+    <div className="mini-text">
+      <div className="mini-name">{name}</div>
+      {sub && <div className="mini-sub">{sub}</div>}
+    </div>
+    {badge && (
+      <span className="mini-badge" style={{ background: `${badgeTone}1a`, color: badgeTone }}>
+        {badge}
+      </span>
+    )}
+    {right && <span className="mini-right">{right}</span>}
+  </div>
+);
+
+// ---------- dashboard ----------
 
 export const Home = () => {
   const [user, setUser] = useState();
@@ -95,60 +106,136 @@ export const Home = () => {
   // Safely initialize router
   let router;
   let isRouterAvailable = false;
-  
+
   try {
     router = useRouter();
     isRouterAvailable = router && router.push;
   } catch (error) {
-    console.warn('NextRouter not available in this context');
+    console.warn("NextRouter not available in this context");
   }
-  const [pay, setPay] = useState('');
+  const [pay, setPay] = useState("");
   const [succ, setSucc] = useState([]);
   const [totalStudents, setTotalStudents] = useState(0);
+  const [attendance, setAttendance] = useState({ studentsToday: 0, staffToday: 0, studentsTerm: 0, staffTerm: 0 });
+  const [recents, setRecents] = useState({ attendance: [], students: [], cbtResults: [], cbtQuestions: [] });
 
-  const handleInputChange = (e) => {
-    setPay(e.target.value);
-  };
+  // Attendance tracking widgets: count-only queries, no row fetches
+  useEffect(() => {
+    const loadAttendanceStats = async () => {
+      try {
+        const today = new Date().toISOString().slice(0, 10);
+        const { data: settingsData } = await supabase.from("jmis_settings").select("session, term").limit(1);
+        const current = settingsData && settingsData[0] ? settingsData[0] : {};
+
+        let studentsTodayQ = supabase.from("jmis_attendance").select("*", { count: "exact", head: true }).eq("date", today);
+        let staffTodayQ = supabase.from("jmis_staff_attendance").select("*", { count: "exact", head: true }).eq("date", today);
+        let studentsTermQ = supabase.from("jmis_attendance").select("*", { count: "exact", head: true });
+        // staff attendance has no term column – use a current-month date range instead
+        const monthStart = today.slice(0, 8) + "01";
+        // real last day of month — a hard-coded "31" is out of range in short months
+        const monthEnd = endOfMonth(today.slice(0, 7));
+        let staffTermQ = supabase.from("jmis_staff_attendance").select("*", { count: "exact", head: true }).gte("date", monthStart).lte("date", monthEnd);
+        if (current.term) {
+          studentsTermQ = studentsTermQ.eq("term", current.term);
+          if (current.session) studentsTermQ = studentsTermQ.eq("session", current.session);
+        }
+        const [sToday, stToday, sTerm, stTerm] = await Promise.all([
+          studentsTodayQ,
+          staffTodayQ,
+          studentsTermQ,
+          staffTermQ,
+        ]);
+        setAttendance({
+          studentsToday: sToday.count || 0,
+          staffToday: stToday.count || 0,
+          studentsTerm: sTerm.count || 0,
+          staffTerm: stTerm.count || 0,
+        });
+      } catch (e) {
+        console.warn("Attendance stats unavailable:", e);
+      }
+    };
+    loadAttendanceStats();
+  }, []);
+
+  // Recent activity lists – each query is independent; failures (e.g. missing
+  // tables) simply yield empty lists so the dashboard never breaks.
+  useEffect(() => {
+    const loadRecents = async () => {
+      const [att, stu, res, q] = await Promise.allSettled([
+        supabase
+          .from("jmis_attendance")
+          .select("student_name, class, check_in_time, method")
+          .order("check_in_time", { ascending: false })
+          .limit(12),
+        supabase
+          .from("jmis_student")
+          .select("id, name, class, sex")
+          .order("id", { ascending: false })
+          .limit(8),
+        supabase
+          .from("jmis_cbt_results")
+          .select("studentName, studentClass, subject, term, percentage, sessionType, created_at")
+          .order("created_at", { ascending: false })
+          .limit(8),
+        supabase
+          .from("jmis_cbtQuestions")
+          .select("subject, class, purpose, term, created_at")
+          .order("created_at", { ascending: false })
+          .limit(8),
+      ]);
+      const rows = (r) => (r.status === "fulfilled" && !r.value.error ? r.value.data || [] : []);
+      setRecents({
+        attendance: rows(att),
+        students: rows(stu),
+        cbtResults: rows(res),
+        cbtQuestions: rows(q),
+      });
+    };
+    loadRecents();
+  }, []);
+
+  const handleInputChange = (e) => setPay(e.target.value);
 
   useEffect(() => {
     const initializeData = async () => {
       try {
         // Get current user
         const { data: { user: currentUser } } = await supabase.auth.getUser();
-        
+
         if (!currentUser) {
           setLoading(false);
           return;
         }
-        
+
         setUser(currentUser);
-        
+
         // Fetch all required data in parallel
         const [teacherData, userData] = await Promise.all([
-          supabase.from('jmis_teacherauth').select('*'),
-          supabase.from('jmis_userauth').select('*')
+          supabase.from("jmis_teacherauth").select("*"),
+          supabase.from("jmis_userauth").select("*"),
         ]);
-        
+
         // Handle teacher auth data
         if (teacherData.error) throw teacherData.error;
         setTeacherAuth(teacherData.data || []);
-        
+
         // Handle user auth data
         if (userData.error) throw userData.error;
         setUserAuthState(userData.data || []);
       } catch (error) {
-        console.error('Error initializing data:', error);
+        console.error("Error initializing data:", error);
       } finally {
         // Only set loading to false after all verification is complete
         setLoading(false);
       }
     };
-    
+
     initializeData();
   }, []);
 
   const [paymentList, setPaymentList] = useState([]);
-  
+
   useEffect(() => {
     getProducts();
   }, []);
@@ -156,7 +243,7 @@ export const Home = () => {
   async function getProducts() {
     try {
       const { data, error } = await supabase
-        .from('jmis_paymentsinfo')
+        .from("jmis_paymentsinfo")
         .select("*");
       if (error) throw error;
       if (data != null) {
@@ -171,19 +258,17 @@ export const Home = () => {
   useEffect(() => {
     const getTotalStudents = async () => {
       try {
-        const { data, error } = await supabase
-          .from('jmis_student')
-          .select('*');
+        const { count, error } = await supabase
+          .from("jmis_student")
+          .select("*", { count: "exact", head: true });
         if (error) throw error;
-        setTotalStudents(data.length);
+        setTotalStudents(count || 0);
       } catch (error) {
         toast.error("Failed to fetch data. Please check your internet connection.");
       }
     };
     getTotalStudents();
   }, []);
-
-
 
   // Check if the current user is a teacher
   const isTeacher = user && teacherAuth && teacherAuth.some && teacherAuth.some(auth => auth.email === user?.user_metadata?.email);
@@ -192,15 +277,15 @@ export const Home = () => {
 
   if (loading) {
     return (
-      <div style={{ 
-        display: 'flex', 
-        justifyContent: 'center', 
-        alignItems: 'center', 
-        height: '100vh',
-        fontSize: '1.2rem',
-        flexDirection: 'column'
+      <div style={{
+        display: "flex",
+        justifyContent: "center",
+        alignItems: "center",
+        height: "100vh",
+        fontSize: "1.2rem",
+        flexDirection: "column",
       }}>
-        <div className="spinner-border" role="status" style={{ width: '3rem', height: '3rem', marginBottom: '1rem' }}>
+        <div className="spinner-border" role="status" style={{ width: "3rem", height: "3rem", marginBottom: "1rem" }}>
           <span className="visually-hidden">Loading...</span>
         </div>
         <div>Verifying credentials...</div>
@@ -212,319 +297,298 @@ export const Home = () => {
     return null;
   }
 
-  return (
-    <div>
-      {isTeacher ? (
-        <div>
-          <ToastContainer />
-          <div
-            className="d-flex align-items-center justify-content-between my-4 px-4 px-md-5"
-            style={{
-              background: "linear-gradient(90deg, #f8fafc 60%, #e3e9f7 100%)",
-              borderRadius: "18px",
-              boxShadow: "0 4px 16px rgba(44,62,80,0.08)",
-              padding: "24px 32px",
-              margin: "32px 0 40px 0",
-              minHeight: 80,
-            }}
-          >
-            <div>
-              <h3 style={{
-                fontWeight: 900,
-                color: "#4e73df",
-                margin: 0,
-                fontSize: 28,
-                letterSpacing: 1,
-              }}>
-                Hello <span role="img" aria-label="wave">👋🏼</span>
-              </h3>
-              <div style={{
-                color: "#888",
-                fontWeight: 500,
-                fontSize: 16,
-                marginTop: 4,
-                letterSpacing: 0.5,
-              }}>
-                Welcome back to your dashboard!
-              </div>
-            </div>
-            <div style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 12,
-              background: "#fff",
-              borderRadius: 12,
-              boxShadow: "0 2px 8px rgba(44,62,80,0.07)",
-              padding: "12px 24px",
-              minWidth: 180,
-              justifyContent: "center"
-            }}>
-              <span style={{
-                fontWeight: 700,
-                color: "#1cc88a",
-                fontSize: 18,
-                textShadow: "0 1px 0 #e3e9f7"
-              }}>
-                {user.identities && user.identities[0]?.identity_data?.full_name
-                  ? user.identities[0].identity_data.full_name
-                  : user.email}
-              </span>
-              <span style={{ fontSize: 22 }} role="img" aria-label="you">🫵🏼</span>
-            </div>
-          </div>
-          <StudentPaymentDashboard payment={succ} totalStudents={totalStudents} staff={teacherAuth} isTeacher={!isAdmin} />
-
-          {isAdmin && (
-            <>
-              <GraphComponent paymentData={paymentList} />
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  marginBottom: 40,
-                  marginTop: 24,
-                  width: "100%",
-                }}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    width: "90%",
-                    maxWidth: 900,
-                    marginBottom: 18,
-                  }}
-                >
-                  <h2
-                    className="fw-bold"
-                    style={{
-                      color: "#4e73df",
-                      fontWeight: 900,
-                      fontSize: 30,
-                      letterSpacing: 1,
-                      margin: 0,
-                    }}
-                  >
-                    Recent Payments
-                  </h2>
-                  <input
-                    value={pay}
-                    onChange={handleInputChange}
-                    placeholder="🔍 Search Name of Student..."
-                    style={{
-                      padding: "12px 18px",
-                      borderRadius: 12,
-                      border: "1.5px solid #e3e9f7",
-                      width: 320,
-                      maxWidth: "60vw",
-                      fontSize: 16,
-                      background: "#f8fafc",
-                      color: "#222",
-                      boxShadow: "0 2px 8px rgba(44,62,80,0.07)",
-                      outline: "none",
-                      transition: "border 0.2s, box-shadow 0.2s",
-                    }}
-                    className="home-input"
-                    onFocus={e => (e.target.style.border = "1.5px solid #4e73df")}
-                    onBlur={e => (e.target.style.border = "1.5px solid #e3e9f7")}
-                  />
-                </div>
-              </div>
-              <Row xs={1} sm={2} lg={3} className='g-3 ms-5 mb-5' >
-                {paymentList
-                  .filter(payment =>
-                    payment.name && payment.name.toLowerCase().includes(pay.toLowerCase())
-                  )
-                  .map((payment) => (
-                    <Col key={payment.id}>
-                      <CardComponent payments={payment} />
-                    </Col>
-                  ))}
-              </Row>
-            </>
-          )}
-        </div>
-      ) : isAdmin ? (
-        <div>
-          <ToastContainer />
-          <div
-            className="d-flex align-items-center justify-content-between my-4 px-4 px-md-5"
-            style={{
-              background: "linear-gradient(90deg, #f8fafc 60%, #e3e9f7 100%)",
-              borderRadius: "18px",
-              boxShadow: "0 4px 16px rgba(44,62,80,0.08)",
-              padding: "24px 32px",
-              margin: "32px 0 40px 0",
-              minHeight: 80,
-            }}
-          >
-            <div>
-              <h3 style={{
-                fontWeight: 900,
-                color: "#4e73df",
-                margin: 0,
-                fontSize: 28,
-                letterSpacing: 1,
-              }}>
-                Hello <span role="img" aria-label="wave">👋🏼</span>
-              </h3>
-              <div style={{
-                color: "#888",
-                fontWeight: 500,
-                fontSize: 16,
-                marginTop: 4,
-                letterSpacing: 0.5,
-              }}>
-                Welcome back to your dashboard!
-              </div>
-            </div>
-            <div style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 12,
-              background: "#fff",
-              borderRadius: 12,
-              boxShadow: "0 2px 8px rgba(44,62,80,0.07)",
-              padding: "12px 24px",
-              minWidth: 180,
-              justifyContent: "center"
-            }}>
-              <span style={{
-                fontWeight: 700,
-                color: "#1cc88a",
-                fontSize: 18,
-                textShadow: "0 1px 0 #e3e9f7"
-              }}>
-                {user.identities && user.identities[0]?.identity_data?.full_name
-                  ? user.identities[0].identity_data.full_name
-                  : user.email}
-              </span>
-              <span style={{ fontSize: 22 }} role="img" aria-label="you">🫵🏼</span>
-            </div>
-          </div>
-          <StudentPaymentDashboard payment={succ} totalStudents={totalStudents} staff={teacherAuth} isTeacher={false} />
-          <GraphComponent paymentData={paymentList} />
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              marginBottom: 40,
-              marginTop: 24,
-              width: "100%",
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                width: "90%",
-                maxWidth: 900,
-                marginBottom: 18,
-              }}
-            >
-              <h2
-                className="fw-bold"
-                style={{
-                  color: "#4e73df",
-                  fontWeight: 900,
-                  fontSize: 30,
-                  letterSpacing: 1,
-                  margin: 0,
-                }}
-              >
-                Recent Payments
-              </h2>
-              <input
-                value={pay}
-                onChange={handleInputChange}
-                placeholder="🔍 Search Name of Student..."
-                style={{
-                  padding: "12px 18px",
-                  borderRadius: 12,
-                  border: "1.5px solid #e3e9f7",
-                  width: 320,
-                  maxWidth: "60vw",
-                  fontSize: 16,
-                  background: "#f8fafc",
-                  color: "#222",
-                  boxShadow: "0 2px 8px rgba(44,62,80,0.07)",
-                  outline: "none",
-                  transition: "border 0.2s, box-shadow 0.2s",
-                }}
-                className="home-input"
-                onFocus={e => (e.target.style.border = "1.5px solid #4e73df")}
-                onBlur={e => (e.target.style.border = "1.5px solid #e3e9f7")}
-              />
-            </div>
-          </div>
-          <Row xs={1} sm={2} lg={3} className='g-3 ms-5 mb-5' >
-            {paymentList
-              .filter(payment =>
-                payment.name && payment.name.toLowerCase().includes(pay.toLowerCase())
-              )
-              .map((payment) => (
-                <Col key={payment.id}>
-                  <CardComponent payments={payment} />
-                </Col>
-              ))}
-          </Row>
-        </div>
-      ) : (
-        <div
+  if (!isTeacher && !isAdmin) {
+    return (
+      <div className="user-not-found">
+        <h1 style={{ marginBottom: "20px", color: "#333" }}>
+          User not authorised
+        </h1>
+        <p style={{ marginBottom: "40px", color: "red" }}>
+          Please login with proper credentials or check your internet connection.
+        </p>
+        <button
+          onClick={() => {
+            if (isRouterAvailable) {
+              router.push("/login");
+            } else {
+              // Fallback to window.location for cases where router is not available
+              window.location.href = "/login";
+            }
+          }}
+          className="btn btn-primary"
           style={{
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
-            height: '100vh',
-            backgroundColor: '#f0f2f5',
+            padding: "10px 20px",
+            fontSize: "16px",
+            borderRadius: "5px",
+            boxShadow: "0 2px 4px rgba(0, 0, 0, 0.2)",
           }}
         >
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'center',
-              alignItems: 'center',
-              width: '60%',
-              padding: '40px',
-              backgroundColor: 'var(--card-bg, #fff)',
-              borderRadius: '10px',
-              boxShadow: '0 4px 8px var(--shadow-color, rgba(0, 0, 0, 0.1))',
-              textAlign: 'center',
-            }}
-          >
-            <h1 style={{ marginBottom: '20px', color: '#333' }}>
-              User not authorised
-            </h1>
-            <p style={{ marginBottom: '40px', color: 'red' }}>
-              Please login with proper credentials or check your internet connection.
-            </p>
-            <button
-              onClick={() => {
-                if (isRouterAvailable) {
-                  router.push('/login');
-                } else {
-                  // Fallback to window.location for cases where router is not available
-                  window.location.href = '/login';
-                }
-              }}
-              className="btn btn-primary"
-              style={{
-                padding: '10px 20px',
-                fontSize: '16px',
-                borderRadius: '5px',
-                boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)',
-              }}
-            >
-              Go to Login
-            </button>
-          </div>
+          Go to Login
+        </button>
+      </div>
+    );
+  }
+
+  const fullName =
+    user.identities && user.identities[0]?.identity_data?.full_name
+      ? user.identities[0].identity_data.full_name
+      : user.email;
+  const staffAccounts = Math.max(teacherAuth.length - 2, 0);
+  const presentPct = totalStudents > 0 ? Math.min(100, Math.round((attendance.studentsToday / totalStudents) * 100)) : 0;
+  const todayLabel = new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
+
+  return (
+    <div className="dash-page">
+      <ToastContainer />
+
+      {/* Hero */}
+      <div className="dash-hero">
+        <div style={{ minWidth: 0 }}>
+          <div className="dash-hero-kicker">{todayLabel}</div>
+          <h2 className="dash-hero-title">
+            {greeting()}, {String(fullName).split(" ")[0]}
+          </h2>
+          <div className="dash-hero-sub">Welcome back to your dashboard.</div>
         </div>
+        <div className="dash-hero-side">
+          <span className="dash-role-badge">{isTeacher ? "Teacher" : "Administrator"}</span>
+          <Link href="/attendance" className="dash-hero-btn">
+            <RiScanLine /> Take Attendance <RiArrowRightLine />
+          </Link>
+        </div>
+      </div>
+
+      {/* Stat cards */}
+      <Row className="g-3 mb-4">
+        <Col xs={12} sm={6} xl>
+          <StatCard
+            icon={<RiGraduationCapLine size={24} />}
+            label="Students"
+            value={totalStudents}
+            sub="Total enrolled"
+            tone="#4e73df"
+            chipBg="#e9effc"
+          />
+        </Col>
+        <Col xs={12} sm={6} xl>
+          <StatCard
+            icon={<RiTeamLine size={24} />}
+            label="Staff"
+            value={staffAccounts}
+            sub="Staff accounts"
+            tone="#36b9cc"
+            chipBg="#e2f7fa"
+          />
+        </Col>
+        <Col xs={12} sm={6} xl>
+          <StatCard
+            icon={<RiCalendarCheckLine size={24} />}
+            label="Present Today"
+            value={attendance.studentsToday}
+            sub={`Students · ${attendance.studentsTerm} this term`}
+            tone="#1cc88a"
+            chipBg="#e5f8ef"
+          />
+        </Col>
+        {!isTeacher && (
+          <Col xs={12} sm={6} xl>
+            <StatCard
+              icon={<RiBriefcaseLine size={24} />}
+              label="Staff Present Today"
+              value={attendance.staffToday}
+              sub={`${attendance.staffTerm} this month`}
+              tone="#f6a623"
+              chipBg="#fdf3e2"
+            />
+          </Col>
+        )}
+        {!isTeacher && (
+          <Col xs={12} sm={6} xl>
+            <StatCard
+              icon={<RiMoneyDollarCircleLine size={24} />}
+              label="Payments"
+              value={succ.length}
+              sub="Successful"
+              tone="#a14ee7"
+              chipBg="#f4eafc"
+            />
+          </Col>
+        )}
+      </Row>
+
+      {/* Today's attendance – prominent feature panel */}
+      <Panel
+        className="mb-4"
+        title="Today's Attendance"
+        icon={<RiCalendarCheckLine size={18} />}
+        tone="#1cc88a"
+        chipBg="#e5f8ef"
+        action={
+          <Link href="/attendance" className="panel-link">
+            Check in <RiArrowRightLine />
+          </Link>
+        }
+      >
+        <Row className="g-4">
+          <Col lg={4}>
+            <div className="att-summary">
+              <div>
+                <div className="att-big">{attendance.studentsToday}<span className="att-big-total">/{totalStudents}</span></div>
+                <div className="stat-sub">students checked in today</div>
+              </div>
+              <div className="att-progress" title={`${presentPct}% of students present`}>
+                <div className="att-progress-fill" style={{ width: `${presentPct}%` }} />
+              </div>
+              <div className="d-flex justify-content-between w-100">
+                <div>
+                  <div className="att-small">{attendance.studentsTerm}</div>
+                  <div className="mini-sub">check-ins this term</div>
+                </div>
+                {!isTeacher && (
+                  <div className="text-end">
+                    <div className="att-small">{attendance.staffToday}</div>
+                    <div className="mini-sub">staff present today</div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </Col>
+          <Col lg={8}>
+            <div className="mini-list-title">
+              <RiHistoryLine /> Latest check-ins
+            </div>
+            <div className="mini-scroll">
+              {recents.attendance.length === 0 ? (
+                <EmptyNote>No check-ins recorded yet today. Scan a student QR or check in manually from the Attendance page.</EmptyNote>
+              ) : (
+                recents.attendance.map((a, idx) => (
+                  <MiniRow
+                    key={`${a.student_name}-${a.class}-${idx}`}
+                    name={a.student_name}
+                    sub={`${a.class}${a.check_in_time ? ` · ${fmtTime(a.check_in_time)}` : ""}`}
+                    badge={a.method === "qr" ? "QR" : "Manual"}
+                    badgeTone={a.method === "qr" ? "#4e73df" : "#f6a623"}
+                  />
+                ))
+              )}
+            </div>
+          </Col>
+        </Row>
+      </Panel>
+
+      {/* Recent activity grid */}
+      <Row className="g-3 mb-4">
+        <Col lg={4}>
+          <Panel
+            title="Recent Students"
+            icon={<RiGraduationCapLine size={18} />}
+            className="h-100"
+            action={<Link href="/full_student" className="panel-link">View all <RiArrowRightLine /></Link>}
+          >
+            <div className="mini-scroll" style={{ maxHeight: 320 }}>
+              {recents.students.length === 0 ? (
+                <EmptyNote>No students found.</EmptyNote>
+              ) : (
+                recents.students.map((s) => (
+                  <MiniRow key={s.id} name={s.name} sub={`${s.class}${s.sex ? ` · ${s.sex}` : ""}`} />
+                ))
+              )}
+            </div>
+          </Panel>
+        </Col>
+        <Col lg={4}>
+          <Panel
+            title="Recent CBT Exams & Results"
+            icon={<RiTrophyLine size={18} />}
+            tone="#a14ee7"
+            chipBg="#f4eafc"
+            className="h-100"
+          >
+            <div className="mini-scroll" style={{ maxHeight: 320 }}>
+              {recents.cbtResults.length === 0 ? (
+                <EmptyNote>No exam submissions yet.</EmptyNote>
+              ) : (
+                recents.cbtResults.map((r, idx) => (
+                  <MiniRow
+                    key={`${r.studentName}-${r.subject}-${idx}`}
+                    name={r.studentName || "Unknown"}
+                    sub={`${r.subject || "—"}${r.studentClass ? ` · ${r.studentClass}` : ""}${r.term ? ` · ${r.term}` : ""}`}
+                    right={r.percentage != null ? `${r.percentage}%` : null}
+                    badge={r.sessionType}
+                    badgeTone={
+                      r.sessionType === "essay" ? "#36b9cc" : r.sessionType === "objective" ? "#1cc88a" : "#4e73df"
+                    }
+                  />
+                ))
+              )}
+            </div>
+          </Panel>
+        </Col>
+        <Col lg={4}>
+          <Panel
+            title="Recent CBT Questions"
+            icon={<RiQuestionAnswerLine size={18} />}
+            tone="#f6a623"
+            chipBg="#fdf3e2"
+            className="h-100"
+            action={<Link href="/CBTQuestions" className="panel-link">Manage <RiArrowRightLine /></Link>}
+          >
+            <div className="mini-scroll" style={{ maxHeight: 320 }}>
+              {recents.cbtQuestions.length === 0 ? (
+                <EmptyNote>No questions uploaded yet.</EmptyNote>
+              ) : (
+                recents.cbtQuestions.map((q, idx) => (
+                  <MiniRow
+                    key={`${q.subject}-${idx}`}
+                    name={q.subject || "Untitled"}
+                    sub={`${q.class || "—"}${q.purpose ? ` · ${q.purpose}` : ""}${q.term ? ` · ${q.term}` : ""}`}
+                    right={q.created_at ? fmtDay(q.created_at) : null}
+                  />
+                ))
+              )}
+            </div>
+          </Panel>
+        </Col>
+      </Row>
+
+      {/* Admin-only: payments analytics */}
+      {!isTeacher && (
+        <>
+          <GraphComponent paymentData={paymentList} />
+          <Panel
+            className="mt-4"
+            title="Recent Payments"
+            icon={<RiMoneyDollarCircleLine size={18} />}
+            tone="#a14ee7"
+            chipBg="#f4eafc"
+            action={
+              <div className="dash-search">
+                <RiSearchLine className="dash-search-icon" />
+                <input
+                  value={pay}
+                  onChange={handleInputChange}
+                  placeholder="Search name of student..."
+                  aria-label="Search payments by student name"
+                />
+              </div>
+            }
+          >
+            <Row xs={1} sm={2} lg={3} className="g-3">
+              {paymentList
+                .filter((payment) =>
+                  payment.name && payment.name.toLowerCase().includes(pay.toLowerCase())
+                )
+                .slice(0, 12)
+                .map((payment) => (
+                  <Col key={payment.id}>
+                    <CardComponent payments={payment} />
+                  </Col>
+                ))}
+            </Row>
+            {paymentList.length === 0 && <EmptyNote>No payments recorded yet.</EmptyNote>}
+          </Panel>
+        </>
       )}
     </div>
-  )
-}
+  );
+};

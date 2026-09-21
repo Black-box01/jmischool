@@ -8,6 +8,15 @@ import { NavbarComponent } from "../components/Navbar.jsx";
 import { supabase } from "../supabaseClient.js";
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import {
+  RiReceiptLine,
+  RiUploadCloud2Line,
+  RiEyeLine,
+  RiDownloadLine,
+  RiErrorWarningLine,
+  RiInboxLine,
+} from 'react-icons/ri';
+import '../styles/AdminPages.css';
 
 const CBTCdnUrl = 'https://btnatydmfunhwgoeguus.supabase.co/storage/v1/object/public/cbt/';
 const SHARED_FOLDER = '59426b4b-18cc-48d4-aac5-400c4276e688';
@@ -227,183 +236,129 @@ export default function Receipt() {
     };
 
     return (
-        <div className="flex flex-col items-center justify-center h-screen pt-5">
-            <div className="flex flex-col items-center justify-center">
-                {/* Show loading indicator while verifying credentials */}
-                {loading ? (
-                    <div
-                        style={{
-                            display: 'flex',
-                            justifyContent: 'center',
-                            alignItems: 'center',
-                            height: '100vh',
-                            backgroundColor: '#f0f2f5',
-                        }}
-                    >
-                        <div
-                            style={{
-                                display: 'flex',
-                                flexDirection: 'column',
-                                justifyContent: 'center',
-                                alignItems: 'center',
-                            }}
-                        >
-                            <div className="spinner-border" role="status" style={{ width: '3rem', height: '3rem', marginBottom: '1rem' }}>
-                                <span className="visually-hidden">Loading...</span>
-                            </div>
-                            <div>Verifying credentials...</div>
+        <>
+            <ToastContainer />
+            {/* Show loading indicator while verifying credentials */}
+            {loading ? (
+                <div className="ap-loading">
+                    <div className="ap-spinner" />
+                    <div>Verifying credentials...</div>
+                </div>
+            ) : userauth.some(auth => auth.email === user?.user_metadata?.email) ? (
+                <div className="ap-page">
+                    <div className="ap-head">
+                        <div>
+                            <h1 className="ap-title">
+                                <span className="ap-title-ic amber"><RiReceiptLine /></span>
+                                Upload / View Receipts
+                            </h1>
+                            <p className="ap-sub">Use the Choose File button below to upload a receipt to your database.</p>
+                        </div>
+                        <div className="ap-pills">
+                            <span className="ap-pill"><RiInboxLine /> {(isAdmin ? allUsersImages : images).length} receipt(s)</span>
                         </div>
                     </div>
-                ) : userauth.some(auth => auth.email === user?.user_metadata?.email) ? (
-                    <div>
-                              <ToastContainer />
-                        {/* <NavbarComponent /> */}
-                        <div className="mx-5 my-4">
-                            <h2>Receipts</h2>
-                            <p>Use the Choose File button below to upload a receipt to your database</p>
-                            <div className="d-flex gap-3">
-                                <Form.Group className='' style={{ maxWidth: '500px' }}>
-                                    <Form.Control id='fileInput' type='file' accept='image/png, image/jpeg' />
-                                </Form.Group>
-                                <button onClick={() => {
-                                    const fileInput = document.getElementById('fileInput');
-                                    if (fileInput.files[0]) {
-                                        handleUpload(fileInput.files[0]);
-                                    }
-                                }} className="btn btn-primary">Upload Image</button>
-                            </div>
-                            <hr />
-                            <Container>
-                                <h2>{isAdmin ? "All Users' Receipts" : "Your Receipts"}</h2>
-                                <Row xs={1} md={3} className="g-4">
+
+                    <div className="ap-toolbar">
+                        <Form.Group style={{ flex: '2 1 260px', minWidth: 0, margin: 0 }}>
+                            <Form.Control id='fileInput' className="ap-input" type='file' accept='image/png, image/jpeg' />
+                        </Form.Group>
+                        <button onClick={() => {
+                            const fileInput = document.getElementById('fileInput');
+                            if (fileInput.files[0]) {
+                                handleUpload(fileInput.files[0]);
+                            }
+                        }} className="ap-btn primary">
+                            <RiUploadCloud2Line /> Upload Image
+                        </button>
+                    </div>
+
+                    <div className="ap-card">
+                        <div className="ap-card-head">
+                            <span className="ic amber"><RiReceiptLine /></span>
+                            {isAdmin ? "All Users' Receipts" : "Your Receipts"}
+                            <span className="ap-card-sub">{(isAdmin ? allUsersImages : images).length} total</span>
+                        </div>
+                        <div className="ap-card-body">
+                            {(isAdmin ? allUsersImages : images).length === 0 ? (
+                                <div className="ap-empty">
+                                    <RiInboxLine />
+                                    No receipts uploaded yet.
+                                </div>
+                            ) : (
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 16 }}>
                                     {(isAdmin ? allUsersImages : images).map((image) => {
                                         // Get payment info for this image
                                         const payment = image.paymentInfo || paymentInfo[image.name];
-                                        
+
                                         return (
-                                            <Col key={`${image.userId}-${image.name}`} md={4} className="mb-4 d-flex justify-content-center">
-                                                <Card className="text-center" style={{ width: '18rem', margin: '10px' }}>
-                                                    <Card.Img
-                                                        src={CBTCdnUrl + image.userId + "/" + image.name}
-                                                        alt={image.name}
-                                                        variant='top'
-                                                        style={{ aspectRatio: '4 / 3', objectFit: 'cover' }}
-                                                    />
-                                                    <Card.Body>
-                                                        {/* Display payment information if available */}
-                                                        {payment && (
-                                                            <div className="mb-2">
-                                                                <small>
-                                                                    <strong>{payment.description}</strong><br />
-                                                                    Amount: ₦{payment.amountpaid}<br />
-                                                                    Date: {payment.date}<br />
-                                                                    Term: {payment.currentterm}
-                                                                </small>
-                                                            </div>
-                                                        )}
-                                                        
-                                                        {isAdmin ? (
-                                                            <div>
-                                                                <div className="mb-2">
-                                                                    <small>User: {image.userId}</small>
-                                                                </div>
-                                                                <div className="d-flex flex-row gap-2">
-                                                                    <button
-                                                                        className="btn btn-success"
-                                                                        onClick={() => viewReceipt(CBTCdnUrl + image.userId + "/" + image.name)}
-                                                                    >
-                                                                        View
-                                                                    </button>
-                                                                    <button
-                                                                        className="btn btn-primary"
-                                                                        onClick={() =>
-                                                                            downloadReceipt(CBTCdnUrl + image.userId + "/" + image.name, image.name)
-                                                                        }
-                                                                    >
-                                                                        Download
-                                                                    </button>
-                                                                </div>
-                                                            </div>
-                                                        ) : (
-                                                            <div className="d-flex flex-row gap-2">
-                                                                <button
-                                                                    className="btn btn-success"
-                                                                    onClick={() => viewReceipt(CBTCdnUrl + image.userId + "/" + image.name)}
-                                                                >
-                                                                    View
-                                                                </button>
-                                                                <button
-                                                                    className="btn btn-primary"
-                                                                    onClick={() =>
-                                                                        downloadReceipt(CBTCdnUrl + image.userId + "/" + image.name, image.name)
-                                                                    }
-                                                                >
-                                                                    Download
-                                                                </button>
-                                                            </div>
-                                                        )}
-                                                    </Card.Body>
-                                                </Card>
-                                            </Col>
+                                            <div key={`${image.userId}-${image.name}`} className="ap-card" style={{ margin: 0, display: 'flex', flexDirection: 'column' }}>
+                                                <img
+                                                    src={CBTCdnUrl + image.userId + "/" + image.name}
+                                                    alt={image.name}
+                                                    style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderBottom: '1px solid var(--card-border, #e5e7eb)' }}
+                                                />
+                                                <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10, flex: 1 }}>
+                                                    {/* Display payment information if available */}
+                                                    {payment && (
+                                                        <div>
+                                                            <strong style={{ fontSize: '0.88rem' }}>{payment.description}</strong>
+                                                            <p className="ap-sub" style={{ fontSize: '0.8rem', margin: '2px 0 0' }}>
+                                                                Amount: <span className="ap-money">₦{payment.amountpaid}</span> · {payment.date}
+                                                            </p>
+                                                            <p className="ap-sub" style={{ fontSize: '0.8rem', margin: '2px 0 0' }}>
+                                                                Term: {payment.currentterm}
+                                                            </p>
+                                                        </div>
+                                                    )}
+                                                    {isAdmin && (
+                                                        <div><small className="ap-sub" style={{ fontSize: '0.75rem' }}>User: {image.userId}</small></div>
+                                                    )}
+                                                    <div style={{ display: 'flex', gap: 8, marginTop: 'auto' }}>
+                                                        <button
+                                                            className="ap-btn green sm"
+                                                            onClick={() => viewReceipt(CBTCdnUrl + image.userId + "/" + image.name)}
+                                                        >
+                                                            <RiEyeLine /> View
+                                                        </button>
+                                                        <button
+                                                            className="ap-btn blue sm"
+                                                            onClick={() =>
+                                                                downloadReceipt(CBTCdnUrl + image.userId + "/" + image.name, image.name)
+                                                            }
+                                                        >
+                                                            <RiDownloadLine /> Download
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
                                         );
                                     })}
-                                </Row>
-                            </Container>
+                                </div>
+                            )}
                         </div>
                     </div>
-                ) : (
-                    <div
-                        style={{
-                            display: 'flex',
-                            justifyContent: 'center',
-                            alignItems: 'center',
-                            height: '100vh',
-                            backgroundColor: '#f0f2f5',
+                </div>
+            ) : (
+                <div className="ap-denied">
+                    <RiErrorWarningLine />
+                    <h2>User not authorised</h2>
+                    <p>Please login with proper credentials or check your internet connection.</p>
+                    <button
+                        onClick={() => {
+                            if (isRouterAvailable) {
+                                router.push('/login');
+                            } else {
+                                // Fallback to window.location for cases where router is not available
+                                window.location.href = '/login';
+                            }
                         }}
+                        className="ap-btn primary"
                     >
-                        <div
-                            style={{
-                                display: 'flex',
-                                flexDirection: 'column',
-                                justifyContent: 'center',
-                                alignItems: 'center',
-                                width: '60%',
-                                padding: '40px',
-                                backgroundColor: 'var(--card-bg, #fff)',
-                                borderRadius: '10px',
-                                boxShadow: '0 4px 8px var(--shadow-color, rgba(0, 0, 0, 0.1))',
-                                textAlign: 'center',
-                            }}
-                        >
-                            <h1 style={{ marginBottom: '20px', color: '#333' }}>
-                                User not authorised
-                            </h1>
-                            <p style={{ marginBottom: '40px', color: 'red' }}>
-                                Please login with proper credentials or check your internet connection.
-                            </p>
-                            <button
-                                onClick={() => {
-                                    if (isRouterAvailable) {
-                                        router.push('/login');
-                                    } else {
-                                        // Fallback to window.location for cases where router is not available
-                                        window.location.href = '/login';
-                                    }
-                                }}
-                                className="btn btn-primary"
-                                style={{
-                                    padding: '10px 20px',
-                                    fontSize: '16px',
-                                    borderRadius: '5px',
-                                    boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)',
-                                }}
-                            >
-                                Go to Login
-                            </button>
-                        </div>
-                    </div>
-                )}
-            </div>
-        </div>
+                        Go to Login
+                    </button>
+                </div>
+            )}
+        </>
     );
 }

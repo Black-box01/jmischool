@@ -15,8 +15,33 @@ import ProgressBar from "react-bootstrap/ProgressBar";
 import Spinner from "react-bootstrap/Spinner";
 import emailjs from '@emailjs/browser';
 import { sendEmailNotification } from '../api/emailNotificationService';
+import { logAction } from '../api/auditLog';
 import * as XLSX from 'xlsx';
 import { FaFileExcel } from 'react-icons/fa';
+import {
+  RiUploadCloud2Line,
+  RiEyeLine,
+  RiBarChart2Line,
+  RiDownloadLine,
+  RiUserLine,
+  RiGraduationCapLine,
+  RiTimeLine,
+  RiGroupLine,
+  RiClipboardLine,
+  RiAwardLine,
+  RiStarLine,
+  RiCheckLine,
+  RiCloseLine,
+  RiInformationLine,
+  RiEmotionHappyLine,
+  RiRunLine,
+  RiBankLine,
+} from 'react-icons/ri';
+import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Tooltip, Legend } from 'chart.js';
+import { Bar } from 'react-chartjs-2';
+import '../styles/Result.css';
+
+ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 // import { sendEmailNotification as sendEmailNotificationClient, getAdminEmail } from '../api/emailClient';
 // EMAIL FUNCTIONALITY COMMENTED OUT FOR VERCEL DEPLOYMENT
 
@@ -55,6 +80,30 @@ const getClassLevelGroup = (classKey) => {
     return "secondary";
   }
   return "primary"; // default
+};
+
+// Resolve the subject list for a class label (used to measure result completeness)
+const getSubjectListForClass = (className) => {
+  const key = (className || "").toLowerCase().replace(/\s+/g, "");
+  if (key.includes("creche")) return schoolSubjects.creche || [];
+  if (key.includes("prenursery") || key.includes("pre-nursery") || key.includes("nursery")) {
+    return schoolSubjects.nursery || [];
+  }
+  const m = key.match(/year(\d+)/);
+  if (m) return schoolSubjects[`year${m[1]}`] || [];
+  return [];
+};
+
+// A stored subject entry counts as "filled" only when it carries a real score
+// (untouched subjects are stored with "0"/empty fallbacks by uploadResults)
+const resultEntryHasScore = (entry, isMidterm) => {
+  if (!entry) return false;
+  const num = (v) => {
+    const n = parseFloat(v);
+    return Number.isFinite(n) ? n : 0;
+  };
+  if (isMidterm) return num(entry.midtermScore ?? entry.test) > 0;
+  return num(entry.examination) > 0 || num(entry.test) > 0 || num(entry.project) > 0;
 };
 
 // Main component: Handles student result entry, grading, and dynamic subject selection
@@ -102,9 +151,8 @@ export default function Result() {
   });
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [classStats, setClassStats] = useState([]);
-  const [showClassStats, setShowClassStats] = useState(false); // State to toggle class stats visibility
-  const [expandedClass, setExpandedClass] = useState(null); // Track the expanded class
-  const [uploadedStudents, setUploadedStudents] = useState({}); // Store uploaded students by class
+  const [showClassStats, setShowClassStats] = useState(true); // State to toggle class stats visibility
+  const [statsClass, setStatsClass] = useState(""); // Class selected in the completion panel
   const [isUploading, setIsUploading] = useState(false); // State to track upload process
   const [purpose, setPurpose] = useState('fullterm'); // State to manage result purpose (fullterm/midterm)
 
@@ -176,6 +224,15 @@ export default function Result() {
   // Get current user's email for audit trail
   const getCurrentUserEmail = () => {
     return user?.user_metadata?.email || 'Unknown User';
+  };
+
+  // Resolve the acting user's role for audit logging
+  const getAuditRole = () => {
+    const em = getCurrentUserEmail();
+    if ((devAuth || []).some((a) => a.email === em)) return "developer";
+    if ((userAuth || []).some((a) => a.email === em)) return "admin";
+    if ((teacherAuth || []).some((a) => a.email === em)) return "teacher";
+    return "";
   };
 
   const handleExport = async () => {
@@ -309,6 +366,52 @@ export default function Result() {
     console.log("Term subjects updated:", termSubjects);
   }, [termSubjects]);
 
+  // Attendance history for the selected student (current term, from jmis_attendance)
+  const [studentAttendance, setStudentAttendance] = useState([]);
+
+  useEffect(() => {
+    const fetchAttendance = async () => {
+      setStudentAttendance([]);
+      if (!selectedStudent || !studentClassFilter || !termFilter) return;
+      try {
+        const { data: settingsData } = await supabase
+          .from("jmis_settings")
+          .select("session, term, schoolOpened")
+          .limit(1);
+        const s = (settingsData && settingsData[0]) || {};
+        // attendance is only tracked for the term currently set in settings
+        if (!s.term || s.term.toLowerCase().trim() !== termFilter.toLowerCase().trim()) return;
+
+        const { data } = await supabase
+          .from("jmis_attendance")
+          .select("*")
+          .eq("student_name", selectedStudent)
+          .eq("term", s.term)
+          .order("date", { ascending: true });
+        const norm = (v) => (v || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+        const rows = (data || []).filter((r) => norm(r.class) === norm(studentClassFilter));
+        setStudentAttendance(rows);
+
+        // Prefill daysPresent/daysAbsent from check-ins (manual override still possible)
+        if (rows.length > 0) {
+          const present = rows.length;
+          const opened = parseInt(s.schoolOpened, 10);
+          setScores((prev) => ({
+            ...prev,
+            daysPresent: prev?.daysPresent?.value ? prev.daysPresent : { value: String(present) },
+            daysAbsent:
+              prev?.daysAbsent?.value
+                ? prev.daysAbsent
+                : { value: Number.isFinite(opened) ? String(Math.max(opened - present, 0)) : "" },
+          }));
+        }
+      } catch (e) {
+        console.warn("Attendance fetch failed:", e);
+      }
+    };
+    fetchAttendance();
+  }, [selectedStudent, studentClassFilter, termFilter]);
+
   const getStudentInfo = (name) => {
     if (!name || !studentIdMap) return null;
     const direct = studentIdMap[name];
@@ -339,40 +442,64 @@ export default function Result() {
       try {
         const { data: studentsData, error: studentsError } = await supabase
           .from("jmis_student")
-          .select("class");
+          .select("name, class");
 
         const { data: resultsData, error: resultsError } = await supabase
           .from("jmis_result")
-          .select("studentClass, term1Subjects, term2Subjects, term3Subjects");
+          .select("studentName, studentClass, term1Subjects, term2Subjects, term3Subjects");
 
         if (studentsError || resultsError) {
           throw new Error(studentsError?.message || resultsError?.message);
         }
 
-        const classCounts = studentsData.reduce((acc, student) => {
-          acc[student.class] = (acc[student.class] || 0) + 1;
-          return acc;
-        }, {});
+        const termKey =
+          termFilter === "1st term"
+            ? "term1Subjects"
+            : termFilter === "2nd term"
+              ? "term2Subjects"
+              : "term3Subjects";
+        const isMidterm = purpose === "midterm";
+        const normName = (v) => (v || "").trim().toLowerCase();
 
-        const resultCounts = resultsData.reduce((acc, result) => {
-          const termKey =
-            termFilter === "1st term"
-              ? "term1Subjects"
-              : termFilter === "2nd term"
-                ? "term2Subjects"
-                : "term3Subjects";
+        const resultsByStudent = {};
+        (resultsData || []).forEach((r) => {
+          if (r?.studentName) resultsByStudent[normName(r.studentName)] = r;
+        });
 
-          if (result[termKey] && result[termKey].length > 0) {
-            acc[result.studentClass] = (acc[result.studentClass] || 0) + 1;
+        // Build per-class stats including per-student completeness for the chart panel
+        const byClass = {};
+        (studentsData || []).forEach((student) => {
+          if (!student?.class) return;
+          if (!byClass[student.class]) {
+            byClass[student.class] = { totalPupils: 0, resultsUploaded: 0, students: [] };
           }
-          return acc;
-        }, {});
+          const group = byClass[student.class];
+          group.totalPupils += 1;
 
-        const stats = Object.keys(classCounts).map((className) => ({
+          const row = resultsByStudent[normName(student.name)];
+          const entries = (row && row[termKey]) || [];
+          const subjectCount = Math.max(getSubjectListForClass(student.class).length, entries.length, 1);
+          const scoredCount = entries.filter((e) => resultEntryHasScore(e, isMidterm)).length;
+          const recorded = entries.length > 0;
+          if (recorded) group.resultsUploaded += 1;
+
+          group.students.push({
+            name: student.name,
+            recorded,
+            scoredCount,
+            subjectCount,
+            percent: Math.min(100, Math.round((scoredCount / subjectCount) * 100)),
+          });
+        });
+
+        const stats = Object.keys(byClass).map((className) => ({
           className,
-          totalPupils: classCounts[className],
-          resultsUploaded: resultCounts[className] || 0,
+          ...byClass[className],
+          students: byClass[className].students.sort((a, b) =>
+            (a.name || "").localeCompare(b.name || "")
+          ),
         }));
+        stats.sort((a, b) => a.className.localeCompare(b.className));
 
         setClassStats(stats);
       } catch (error) {
@@ -383,7 +510,61 @@ export default function Result() {
     if (termFilter) {
       fetchClassStats();
     }
-  }, [termFilter]); // Refetch stats when the term changes
+  }, [termFilter, purpose]); // Refetch stats when the term or result type changes
+
+  // Derived data for the completion panel (bar chart + per-student progress bars)
+  const activeStatsClass =
+    statsClass || studentClassFilter || (classStats[0] && classStats[0].className) || "";
+  const statsStudents =
+    (classStats.find((c) => c.className === activeStatsClass) || { students: [] }).students;
+
+  const isDarkChart =
+    typeof document !== "undefined" &&
+    document.documentElement?.getAttribute("data-theme") === "dark";
+  const chartTextColor = isDarkChart ? "#cbd5e1" : "#334155";
+
+  const completionChart = {
+    labels: classStats.map((s) => s.className),
+    datasets: [
+      {
+        label: "Results recorded",
+        data: classStats.map((s) => s.resultsUploaded),
+        backgroundColor: "#4e9f38",
+        borderRadius: 6,
+        barPercentage: 0.68,
+      },
+      {
+        label: "Not recorded",
+        data: classStats.map((s) => Math.max(s.totalPupils - s.resultsUploaded, 0)),
+        backgroundColor: isDarkChart ? "rgba(217, 83, 79, 0.45)" : "rgba(217, 83, 79, 0.55)",
+        borderRadius: 6,
+        barPercentage: 0.68,
+      },
+    ],
+  };
+
+  const completionChartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { position: "top", labels: { color: chartTextColor, usePointStyle: true, boxHeight: 8 } },
+      tooltip: { callbacks: {
+        afterBody: (items) => {
+          const stat = classStats[items[0].dataIndex];
+          return stat ? `${stat.resultsUploaded} of ${stat.totalPupils} pupils recorded` : "";
+        },
+      } },
+    },
+    scales: {
+      x: { stacked: true, ticks: { color: chartTextColor }, grid: { display: false } },
+      y: {
+        stacked: true,
+        beginAtZero: true,
+        ticks: { color: chartTextColor, precision: 0 },
+        grid: { color: isDarkChart ? "rgba(148,163,184,0.15)" : "rgba(107,114,128,0.12)" },
+      },
+    },
+  };
 
   useEffect(() => {
     const fetchExistingResult = async () => {
@@ -453,10 +634,27 @@ export default function Result() {
           if (error) {
             throw error;
           }
+
+          // F5: no live row – fall back to the most recent archived result (view-only:
+          // id is cleared so saving starts a fresh jmis_result record, never touches history)
+          let effectiveResult = existingResult;
+          if (!effectiveResult || effectiveResult.length === 0) {
+            const { data: archived, error: archErr } = await supabase
+              .from("jmis_result_history")
+              .select("*")
+              .eq("studentId", studentId)
+              .order("archived_at", { ascending: false })
+              .limit(1);
+            if (archErr) throw archErr;
+            if (archived && archived.length === 1) {
+              effectiveResult = [{ ...archived[0], id: undefined }];
+              toast.info("Loaded an archived result from a previous session");
+            }
+          }
           
           // Check if we have exactly one result
-          if (existingResult && existingResult.length === 1) {
-            const result = existingResult[0];
+          if (effectiveResult && effectiveResult.length === 1) {
+            const result = effectiveResult[0];
             setFetchedResultId(result.id);
 
             const isFirstTerm = termFilter === "1st term";
@@ -1172,6 +1370,16 @@ ${detailedScores}`;
         await sendEmailNotification(supabase, emailSubject, emailMessage, recipients);
         
         toast.success("Results updated successfully!");
+
+        // Audit: result updated
+        logAction(supabase, {
+          email: getCurrentUserEmail(),
+          role: getAuditRole(),
+          action: "result_update",
+          targetTable: "jmis_result",
+          recordId: fetchedResultId,
+          details: { studentName: selectedStudent, class: studentClass, term: termFilter, subjects: subjects.length },
+        });
       } else {
         // Create new record
         const { error } = await supabase.from("jmis_result").insert([updatedResultData]);
@@ -1208,6 +1416,15 @@ ${detailedScores}`;
         await sendEmailNotification(supabase, emailSubject, emailMessage, recipients);
         
         toast.success("Results uploaded successfully!");
+
+        // Audit: result uploaded
+        logAction(supabase, {
+          email: getCurrentUserEmail(),
+          role: getAuditRole(),
+          action: "result_upload",
+          targetTable: "jmis_result",
+          details: { studentName: selectedStudent, class: studentClass, term: termFilter, subjects: subjects.length },
+        });
       }
     } catch (err) {
       toast.error("Error in Response, Reload application! ");
@@ -1280,320 +1497,231 @@ Number of Subjects: ${termSubjects.length}`;
     <div>
       {/* <NavbarComponent /> */}
       <ToastContainer />
-      <div className="m-5">
-        <h1>Upload Results Session</h1>
-        {/* Show different buttons based on user role */}
-        {isTeacher ? (
-          // Teachers only see Upload Results and Preview buttons
-          <div className="d-flex flex gap-5">
-            <button
-              className="btn btn-primary my-3"
-              onClick={uploadResults}
-              disabled={isUploadButtonDisabled || isUploading}
-            >
-              {isUploading ? (
-                <>
-                  <Spinner animation="border" size="sm" /> Uploading...
-                </>
-              ) : (
-                "Upload Results"
-              )}
-            </button>
-            <button
-              className="btn btn-warning my-3"
-              onClick={() => setShowPreviewModal(true)} // Open the preview modal
-              disabled={!selectedStudent || !studentClassFilter || !termFilter}
-            >
-              Preview Result
-            </button>
-            <button
-              className="btn btn-secondary my-3"
-              onClick={() => setShowClassStats(!showClassStats)} // Toggle visibility
-            >
-              {showClassStats ? "Hide Class Stats" : "Show Class Stats"}
-            </button>
-            {studentClassFilter && termFilter && (
-              <div style={{ marginLeft: "20px", fontSize: "1rem", color: "#555" }}>
-                {classStats
-                  .filter(stat => stat.className === studentClassFilter)
-                  .map(stat => (
-                    <span key={stat.className} style={{ color: '#2d89ef', fontWeight: 600, fontSize: '1.5rem' }}>
-                      Class Total: {stat.totalPupils}, Results Uploaded: {stat.resultsUploaded}
-                    </span>
-                  ))}
-              </div>
+      <div className="res-page">
+        {/* Page header */}
+        <div className="res-head">
+          <div>
+            <h1 className="res-title">
+              <span className="res-title-ic"><RiUploadCloud2Line /></span> Upload Results Session
+            </h1>
+            <p className="res-sub">Record, review and publish student results for each term.</p>
+          </div>
+          <div className="res-pills">
+            {studentClassFilter && (
+              <span className="res-pill"><RiGraduationCapLine /> {studentClassFilter}</span>
             )}
-            {(isTeacher || isDev) && (
+            {termFilter && (
+              <span className="res-pill"><RiTimeLine /> {termFilter}</span>
+            )}
+            <span className="res-pill alt">
+              {purpose === "midterm" ? "Midterm Result" : "Full Term Result"}
+            </span>
+          </div>
+        </div>
+
+        {/* Session toolbar — student, class, term and result type */}
+        <div className="res-session">
+          <div className="res-field">
+            <label htmlFor="studentsAutocomplete" className="res-label">
+              <RiUserLine /> Student Name
+            </label>
+            <input
+              id="studentsAutocomplete"
+              className="res-input"
+              value={selectedStudent}
+              onChange={(e) => setSelectedStudent(e.target.value)}
+              list="studentsOptionsList"
+              placeholder="Search student name..."
+            />
+            <datalist id="studentsOptionsList">
+              {studentsOptions.map((studentName, index) => (
+                <option key={index} value={studentName}>
+                  {studentName}
+                </option>
+              ))}
+            </datalist>
+          </div>
+
+          <div className="res-field">
+            <label htmlFor="classAutocomplete" className="res-label">
+              <RiGraduationCapLine /> Class
+            </label>
+            <select
+              id="classAutocomplete"
+              className="res-input"
+              value={studentClassFilter}
+              onChange={(e) => handleClassChange(e.target.value)}
+            >
+              <option value="">Select Student Class</option>
+              {classOptions.map((classOption, index) => (
+                <option key={index} value={classOption}>
+                  {classOption}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="res-field">
+            <label htmlFor="termAutocomplete" className="res-label">
+              <RiTimeLine /> Term
+            </label>
+            <select
+              id="termAutocomplete"
+              className="res-input"
+              value={termFilter}
+              onChange={(e) => setTermFilter(e.target.value)}
+            >
+              <option value="">Select Term</option>
+              {termOptions.map((term, index) => (
+                <option key={index} value={term}>
+                  {term}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="res-field">
+            <span className="res-label"><RiStarLine /> Result Type</span>
+            <div className="res-seg" role="group" aria-label="Result type">
               <button
-                className="btn btn-success my-3"
+                type="button"
+                className={`res-seg-btn${purpose === "fullterm" ? " active" : ""}`}
+                onClick={() => setPurpose("fullterm")}
+              >
+                Full Term
+              </button>
+              <button
+                type="button"
+                className={`res-seg-btn${purpose === "midterm" ? " active" : ""}`}
+                onClick={() => setPurpose("midterm")}
+              >
+                Midterm
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Role-aware action bar */}
+        <div className="res-actions">
+          {(userAuth && userAuth.some && userAuth.some(auth => auth.email === user?.user_metadata?.email)) && (
+            <button className="res-btn green" onClick={finalizeAndPublishResult}>
+              <RiCheckLine /> Finish & Publish Result
+            </button>
+          )}
+          <button
+            className="res-btn primary"
+            onClick={uploadResults}
+            disabled={isUploadButtonDisabled || isUploading}
+          >
+            {isUploading ? (
+              <>
+                <Spinner animation="border" size="sm" /> Uploading...
+              </>
+            ) : (
+              <>
+                <RiUploadCloud2Line /> Upload Results
+              </>
+            )}
+          </button>
+          {(isTeacher || isDev || (userAuth && userAuth.some && userAuth.some(auth => auth.email === user?.user_metadata?.email))) && (
+            <>
+              <button
+                className="res-btn amber"
+                onClick={() => setShowPreviewModal(true)} // Open the preview modal
+                disabled={!selectedStudent || !studentClassFilter || !termFilter}
+              >
+                <RiEyeLine /> Preview Result
+              </button>
+              <button
+                className={`res-btn soft${showClassStats ? " on" : ""}`}
+                onClick={() => setShowClassStats(!showClassStats)} // Toggle visibility
+              >
+                <RiBarChart2Line /> {showClassStats ? "Hide Progress" : "Result Progress"}
+              </button>
+              <button
+                className="res-btn blue"
                 onClick={() => setShowExportModal(true)}
               >
-                <FaFileExcel className="me-2" /> Export Results
+                <FaFileExcel /> Export Results
               </button>
-            )}
-          </div>
-        ) : (userAuth && userAuth.some && userAuth.some(auth => auth.email === user?.user_metadata?.email)) ? (
-          // Admin users see all buttons
-          <div className="d-flex flex gap-5">
-            <button
-              className="btn btn-success my-3"
-              onClick={finalizeAndPublishResult}
-            >
-              Finish Student Result Info & Publish Result
-            </button>
-            <button
-              className="btn btn-primary my-3"
-              onClick={uploadResults}
-              disabled={isUploadButtonDisabled || isUploading}
-            >
-              {isUploading ? (
-                <>
-                  <Spinner animation="border" size="sm" /> Uploading...
-                </>
-              ) : (
-                "Upload Results"
-              )}
-            </button>
-            <button
-              className="btn btn-warning my-3"
-              onClick={() => setShowPreviewModal(true)} // Open the preview modal
-              disabled={!selectedStudent || !studentClassFilter || !termFilter}
-            >
-              Preview Result
-            </button>
-            <button
-              className="btn btn-secondary my-3"
-              onClick={() => setShowClassStats(!showClassStats)} // Toggle visibility
-            >
-              {showClassStats ? "Hide Class Stats" : "Show Class Stats"}
-            </button>
-            {studentClassFilter && termFilter && (
-              <div style={{ marginLeft: "20px", fontSize: "1rem", color: "#555" }}>
-                {classStats
-                  .filter(stat => stat.className === studentClassFilter)
-                  .map(stat => (
-                    <span key={stat.className} style={{ color: '#2d89ef', fontWeight: 600, fontSize: '1.5rem' }}>
-                      Class Total: {stat.totalPupils}, Results Uploaded: {stat.resultsUploaded}
-                    </span>
-                  ))}
-              </div>
-            )}
-            <button
-              className="btn btn-success my-3"
-              onClick={() => setShowExportModal(true)}
-            >
-              <FaFileExcel className="me-2" /> Export Results
-            </button>
-          </div>
-        ) : (
-          // Unauthorized users see only Upload Results button
-          <div className="d-flex flex gap-5">
-            <button
-              className="btn btn-primary my-3"
-              onClick={uploadResults}
-              disabled={isUploadButtonDisabled || isUploading}
-            >
-              {isUploading ? (
-                <>
-                  <Spinner animation="border" size="sm" /> Uploading...
-                </>
-              ) : (
-                "Upload Results"
-              )}
-            </button>
-          </div>
-        )}
+            </>
+          )}
+        </div>
         
         {showClassStats && (
-          <div className="class-stats mt-5">
-            <h3 style={{ textAlign: "center", marginBottom: "20px", color: "#2d89ef" }}>
-              Class Statistics
-            </h3>
-            {classStats.map((stat, index) => (
-              <div
-                key={index}
-                className="card shadow-sm mb-3"
-                style={{
-                  borderRadius: "10px",
-                  border: "1px solid #ccc",
-                  overflow: "hidden",
-                }}
-              >
-                <div
-                  className="card-header d-flex justify-content-between align-items-center"
-                  style={{
-                    backgroundColor: "var(--container-bg, #f8f9fa)",
-                    padding: "10px 15px",
-                    cursor: "pointer",
-                  }}
-                  onClick={async () => {
-                    if (expandedClass === stat.className) {
-                      setExpandedClass(null); // Collapse if already expanded
-                    } else {
-                      setExpandedClass(stat.className); // Expand the clicked class
-
-                      if (!uploadedStudents[stat.className]) {
-                        try {
-                          const termKey =
-                            termFilter === "1st term"
-                              ? "term1Subjects"
-                              : termFilter === "2nd term"
-                                ? "term2Subjects"
-                                : "term3Subjects";
-
-                          const { data, error } = await supabase
-                            .from("jmis_result")
-                            .select("studentName")
-                            .eq("studentClass", stat.className)
-                            .not(termKey, "is", null); // Dynamically check the correct term column
-
-                          if (error) throw error;
-
-                          setUploadedStudents((prev) => ({
-                            ...prev,
-                            [stat.className]: data.map((item) => item.studentName),
-                          }));
-                        } catch (err) {
-                          toast.error("Error fetching student names: " + err.message);
-                        }
-                      }
-                    }
-                  }}
-                >
-                  <span style={{ fontWeight: "bold", fontSize: "1.1rem" }}>
-                    {stat.className}
-                  </span>
-                  <span
-                    style={{
-                      fontSize: "0.9rem",
-                      color: "#555",
-                    }}
-                  >
-                    Total Pupils: {stat.totalPupils} | Results Uploaded:{" "}
-                    {stat.resultsUploaded}
+          <div className="res-progress">
+            <div className="res-progress-grid">
+              <div className="res-card">
+                <div className="res-card-head">
+                  <RiBarChart2Line /> Recorded vs Not Recorded
+                  <span className="res-card-sub">
+                    {termFilter ? `${termFilter} • ${purpose === "midterm" ? "Midterm" : "Full Term"}` : "Select a term"}
                   </span>
                 </div>
-                {expandedClass === stat.className && (
-                  <div
-                    style={{
-                      backgroundColor: "var(--card-bg, #fff)",
-                      padding: "10px 15px",
-                      borderTop: "1px solid var(--card-border, #ccc)",
-                    }}
-                  >
-                    <h5 style={{ marginBottom: "10px", color: "#2d89ef" }}>
-                      Uploaded Students:
-                    </h5>
-                    {uploadedStudents[stat.className]?.length > 0 ? (
-                      <ol style={{ paddingLeft: "20px" }}>
-                        {uploadedStudents[stat.className].map((student, idx) => (
-                          <li key={idx} style={{ marginBottom: "5px", color: "var(--text-primary, #333)" }}>
-                            {student}
-                          </li>
-                        ))}
-                      </ol>
-                    ) : (
-                      <p style={{ color: "#555" }}>No students found.</p>
-                    )}
+                {classStats.length === 0 ? (
+                  <div className="res-empty">
+                    {termFilter
+                      ? "No classes with enrolled students yet."
+                      : "Select a term above to load class statistics."}
+                  </div>
+                ) : (
+                  <div className="res-chartbox">
+                    <Bar data={completionChart} options={completionChartOptions} />
                   </div>
                 )}
               </div>
-            ))}
+              <div className="res-card">
+                <div className="res-card-head">
+                  <RiGroupLine /> Result Completeness
+                  <select
+                    className="res-mini-select"
+                    value={activeStatsClass}
+                    onChange={(e) => setStatsClass(e.target.value)}
+                  >
+                    {classStats.map((s) => (
+                      <option key={s.className} value={s.className}>
+                        {s.className} ({s.resultsUploaded}/{s.totalPupils} recorded)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="res-stulist">
+                  {statsStudents.length === 0 && (
+                    <div className="res-empty">No students found for this class yet.</div>
+                  )}
+                  {statsStudents.map((st) => (
+                    <div key={st.name} className="res-stu">
+                      <div className="res-stu-top">
+                        <span className="res-stu-name">{st.name}</span>
+                        {st.recorded && st.percent >= 100 ? (
+                          <span className="res-badge ok"><RiCheckLine /> Complete</span>
+                        ) : st.recorded && st.percent > 0 ? (
+                          <span className="res-badge part"><RiInformationLine /> {st.scoredCount}/{st.subjectCount} subjects</span>
+                        ) : (
+                          <span className="res-badge none"><RiCloseLine /> Not recorded</span>
+                        )}
+                      </div>
+                      <div className="res-bar">
+                        <div
+                          className={`res-bar-fill${st.recorded && st.percent >= 100 ? " ok" : ""}`}
+                          style={{ width: `${Math.max(st.percent, 2)}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
         )}
-        <div className="d-flex flex gap-5">
-          <input
-            id="studentsAutocomplete"
-            className="home-select home-input"
-            value={selectedStudent}
-            onChange={(e) => setSelectedStudent(e.target.value)}
-            list="studentsOptionsList"
-            placeholder="Select Student Name"
-            style={{
-              padding: 10,
-              borderRadius: 5,
-              borderWidth: 1,
-              width: "60%",
-              marginTop: "20px",
-            }}
-          />
-          <datalist id="studentsOptionsList">
-            {studentsOptions.map((studentName, index) => (
-              <option key={index} value={studentName}>
-                {studentName}
-              </option>
-            ))}
-          </datalist>
 
-          <select
-            id="classAutocomplete"
-            className="home-select home-input"
-            value={studentClassFilter}
-            onChange={(e) => handleClassChange(e.target.value)}
-            style={{
-              padding: 10,
-              borderRadius: 5,
-              borderWidth: 1,
-              width: "60%",
-              marginTop: "20px",
-            }}
-          >
-            <option value="">Select Student Class</option>
-            {classOptions.map((classOption, index) => (
-              <option key={index} value={classOption}>
-                {classOption}
-              </option>
-            ))}
-          </select>
-
-          {/* Custom Term Selector */}
-          <select
-            id="termAutocomplete"
-            className="home-select home-input"
-            value={termFilter}
-            onChange={(e) => setTermFilter(e.target.value)}
-            style={{
-              padding: 10,
-              borderRadius: 5,
-              borderWidth: 1,
-              width: "60%",
-              marginTop: "20px",
-            }}
-          >
-            <option value="">Select Term</option>
-            {termOptions.map((term, index) => (
-              <option key={index} value={term}>
-                {term}
-              </option>
-            ))}
-          </select>
-
-          {/* Purpose Selector */}
-          <select
-            className="home-select home-input"
-            value={purpose}
-            onChange={(e) => setPurpose(e.target.value)}
-            style={{
-              padding: 10,
-              borderRadius: 5,
-              borderWidth: 1,
-              width: "60%",
-              marginTop: "20px",
-            }}
-          >
-            <option value="fullterm">Full Term Result</option>
-            <option value="midterm">Midterm Result</option>
-          </select>
-
-        </div>
-        <br />
-        <br />
         
-        <Modal show={showExportModal} onHide={() => setShowExportModal(false)} centered>
-            <Modal.Header closeButton>
-              <Modal.Title>Export Results to Excel</Modal.Title>
-            </Modal.Header>
-            <Modal.Body>
+        <Modal show={showExportModal} onHide={() => setShowExportModal(false)} centered contentClassName="res-modal-content">
+          <div className="res-modal-head">
+            <div className="t"><FaFileExcel /> Export Results to Excel</div>
+            <div className="s">Download recorded results as a spreadsheet.</div>
+          </div>
+          <Modal.Body className="res-modal-body">
               <Form>
                 <Form.Group className="mb-3">
                   <Form.Label>Select Term</Form.Label>
@@ -1638,18 +1766,24 @@ Number of Subjects: ${termSubjects.length}`;
                   </Form.Group>
                 )}
               </Form>
-            </Modal.Body>
-            <Modal.Footer>
-              <Button variant="secondary" onClick={() => setShowExportModal(false)}>
-                Close
-              </Button>
-              <Button variant="primary" onClick={handleExport}>
-                Export
-              </Button>
-            </Modal.Footer>
-          </Modal>
+          </Modal.Body>
+          <div className="res-modal-foot">
+            <button className="res-cancel" onClick={() => setShowExportModal(false)}>
+              Cancel
+            </button>
+            <button className="res-btn primary" onClick={handleExport}>
+              <RiDownloadLine /> Export
+            </button>
+          </div>
+        </Modal>
 
-        <table className="table">
+        <div className="res-card res-tablecard">
+          <div className="res-card-head">
+            <RiClipboardLine /> {purpose === "midterm" ? "Midterm Scores" : "Subject Scores"}
+            <span className="res-card-sub">{selectedStudent ? selectedStudent : "Select a student to enter scores"}</span>
+          </div>
+          <div className="res-tablewrap">
+        <table className="table res-table">
           <thead>
             <tr>
               <th>Subject</th>
@@ -1657,7 +1791,7 @@ Number of Subjects: ${termSubjects.length}`;
                 <>
                   <th>Midterm Score (30)</th>
                   <th>Grade</th>
-                  <th>Teacher's Remark</th>
+                  <th>Teacher&apos;s Remark</th>
                 </>
               ) : (
                 <>
@@ -1666,14 +1800,14 @@ Number of Subjects: ${termSubjects.length}`;
                   <th>Examination</th>
                   <th>Total (100)</th>
                   <th>Grade</th>
-                  <th>Teacher's Remark</th>
+                  <th>Teacher&apos;s Remark</th>
                 </>
               )}
             </tr>
           </thead><tbody>
             {subjects.map((subject) => (
               <tr key={subject}>
-                <td>{subject}</td>
+                <td className="res-subject-cell">{subject}</td>
                 {purpose === "midterm" ? (
                   <>
                     <td>
@@ -1687,7 +1821,7 @@ Number of Subjects: ${termSubjects.length}`;
                         }
                       />
                     </td>
-                    <td>{calculateMidtermGrade(scores[subject]?.midtermScore)}</td>
+                    <td><span className="res-grade-chip">{calculateMidtermGrade(scores[subject]?.midtermScore)}</span></td>
                     <td>
                       <div className="d-flex flex-column gap-2">
                         <div className="d-flex gap-3">
@@ -1788,8 +1922,8 @@ Number of Subjects: ${termSubjects.length}`;
                       />
                     </td>
                     
-                      <td>{calculateTotal(scores[subject], getClassLevelGroup(studentClassFilter.toLowerCase()))}</td>
-                    <td>{determineGrade(calculateTotal(scores[subject], getClassLevelGroup(studentClassFilter.toLowerCase())), getClassLevelGroup(studentClassFilter.toLowerCase()))}</td>
+                      <td className="fw-bold">{calculateTotal(scores[subject], getClassLevelGroup(studentClassFilter.toLowerCase()))}</td>
+                    <td><span className="res-grade-chip">{determineGrade(calculateTotal(scores[subject], getClassLevelGroup(studentClassFilter.toLowerCase())), getClassLevelGroup(studentClassFilter.toLowerCase()))}</span></td>
                     <td>
                       <div className="d-flex flex-column gap-2">
                         {/* Radio buttons to choose between auto-generated and custom remark */}
@@ -1862,11 +1996,19 @@ Number of Subjects: ${termSubjects.length}`;
             ))}
           </tbody>
         </table>
-        <div className="overall-summary mt-5">
-  <h3>Overall Total: {scores?.overallTotalFromDb || calculateOverallTotal(studentClassFilter)}</h3>
-  <h3>Overall Grade: {scores?.overallGradeFromDb || calculateOverallGrade(studentClassFilter)}</h3>
-  <div className="d-flex flex-column gap-2">
-    <h3>Teacher's Remark:</h3>
+          </div>
+          {subjects.length === 0 && (
+            <div className="res-empty">Select a class to load its subjects.</div>
+          )}
+        </div>
+        <div className="res-card res-overall mt-4">
+          <div className="res-card-head"><RiAwardLine /> Overall Summary</div>
+          <div className="res-overall-tops">
+            <div className="res-statbox"><span className="k">Overall Total</span><span className="v">{scores?.overallTotalFromDb || calculateOverallTotal(studentClassFilter)}</span></div>
+            <div className="res-statbox"><span className="k">Overall Grade</span><span className="v">{scores?.overallGradeFromDb || calculateOverallGrade(studentClassFilter)}</span></div>
+          </div>
+          <div className="res-remark">
+            <h5>Teacher&apos;s Remark</h5>
     {/* Radio buttons to choose between auto-generated and custom overall remark */}
     <div className="d-flex gap-3">
       <div className="form-check">
@@ -1899,7 +2041,7 @@ Number of Subjects: ${termSubjects.length}`;
     
     {/* Show auto-generated overall remark when auto is selected */}
     {!scores?.useCustomOverallRemark && (
-      <h4>Auto Teacher's Remark: {scores?.overallRemarkFromDb || overallRemark(studentClassFilter)}</h4>
+      <p className="res-auto-remark">Auto Teacher&apos;s Remark: {scores?.overallRemarkFromDb || overallRemark(studentClassFilter)}</p>
     )}
     
     {/* Show custom overall remark input when custom is selected */}
@@ -1917,8 +2059,8 @@ Number of Subjects: ${termSubjects.length}`;
   </div>
   
   {/* Principal's Remark Section */}
-  <div className="d-flex flex-column gap-2 mt-4">
-    <h3>Principal's Remark:</h3>
+  <div className="res-remark">
+    <h5>Principal&apos;s Remark</h5>
     {/* Radio buttons to choose between auto-generated and custom principal remark */}
     <div className="d-flex gap-3">
       <div className="form-check">
@@ -1951,7 +2093,7 @@ Number of Subjects: ${termSubjects.length}`;
     
     {/* Show auto-generated principal remark when auto is selected */}
     {!scores?.useCustomPrincipalRemark && (
-      <h4>Auto Principal's Remark: {scores?.overallPrincipalRemarkFromDb || overallPrincipalRemark(studentClassFilter)}</h4>
+      <p className="res-auto-remark">Auto Principal&apos;s Remark: {scores?.overallPrincipalRemarkFromDb || overallPrincipalRemark(studentClassFilter)}</p>
     )}
     
     {/* Show custom principal remark input when custom is selected */}
@@ -1968,95 +2110,63 @@ Number of Subjects: ${termSubjects.length}`;
     )}
   </div>
   {/* Enhanced Additional Evaluation Section */}
-  <div className="additional-evaluation mt-4" style={{ marginTop: "20px" }}>
-    <h3
-      style={{
-        textAlign: "center",
-        fontSize: "1.5rem",
-        fontWeight: "bold",
-        color: "#2d89ef",
-        marginBottom: "20px",
-        borderBottom: "2px solid #ccc",
-        paddingBottom: "10px",
-      }}
-    >
-      Additional Evaluation
-    </h3>
+  <div className="res-additional">
+    <div className="res-card-head">
+      <RiStarLine /> Additional Evaluation
+      <span className="res-hint-inline">Instruction: Rate each trait from 1 to 5</span>
+    </div>
 
     {/* Attendance Section */}
-    <div className="attendance-section" style={{ marginBottom: "30px" }}>
-      <h4
-        style={{
-          fontSize: "1.3rem",
-          fontWeight: "600",
-          marginBottom: "15px",
-          color: "#2d89ef",
-        }}
-      >
-        Attendance
-      </h4>
-      <div className="form-group" style={{ marginBottom: "20px" }}>
-        <label htmlFor="daysPresent" style={{ fontWeight: "500", fontSize: "1rem" }}>
-          Days Present:
-        </label>
-        <input
-          id="daysPresent"
-          type="number"
-          className="form-control shadow elegant-input"
-          value={scores?.daysPresent?.value ?? ""}
-          placeholder="Enter number of days present"
-          onChange={(e) => handleInputChange("daysPresent", "value", e.target.value)}
-          style={{
-            padding: "10px",
-            fontSize: "1rem",
-            borderRadius: "5px",
-            border: "1px solid #ccc",
-          }}
-        />
-      </div>
-      <div className="form-group" style={{ marginBottom: "10px" }}>
-        <label htmlFor="daysAbsent" style={{ fontWeight: "500", fontSize: "1rem" }}>
-          Days Absent:
-        </label>
-        <input
-          id="daysAbsent"
-          type="number"
-          className="form-control shadow elegant-input"
-          value={scores?.daysAbsent?.value ?? ""}
-          placeholder="Enter number of days absent"
-          onChange={(e) => handleInputChange("daysAbsent", "value", e.target.value)}
-          style={{
-            padding: "10px",
-            fontSize: "1rem",
-            borderRadius: "5px",
-            border: "1px solid #ccc",
-          }}
-        />
-        <p
-          style={{
-            marginTop: "5px",
-            fontSize: "0.9rem",
-            color: "red",
-            fontStyle: "italic",
-          }}
-        >
-          (Instruction: Rate from 1 to 5)
-        </p>
+    <div className="res-eval">
+      <h5><span className="ic"><RiTimeLine /></span> Attendance</h5>
+      <p className="res-hint">
+        Auto-filled from the student&apos;s check-in records when the selected term matches the active term in Settings — you can still update it manually if needed.
+      </p>
+      {studentAttendance.length > 0 && (
+        <div className="res-attnd-box">
+          <div className="fw-bold">
+            Check-in history: {studentAttendance.length} day{studentAttendance.length > 1 ? "s" : ""} recorded this term
+          </div>
+          <div className="res-attnd-list">
+            {studentAttendance.map((a) => (
+              <div key={a.id} className="d-flex">
+                <span>{a.date}</span>
+                <span className="text-muted">{a.check_in_time ? new Date(a.check_in_time).toLocaleTimeString() : ""} ({a.method || "manual"})</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="res-grid2">
+        <div className="res-field">
+          <label htmlFor="daysPresent" className="res-label">Days Present</label>
+          <input
+            id="daysPresent"
+            type="number"
+            className="res-input"
+            value={scores?.daysPresent?.value ?? ""}
+            placeholder="Enter number of days present"
+            onChange={(e) => handleInputChange("daysPresent", "value", e.target.value)}
+          />
+        </div>
+        <div className="res-field">
+          <label htmlFor="daysAbsent" className="res-label">Days Absent</label>
+          <input
+            id="daysAbsent"
+            type="number"
+            className="res-input"
+            value={scores?.daysAbsent?.value ?? ""}
+            placeholder="Enter number of days absent"
+            onChange={(e) => handleInputChange("daysAbsent", "value", e.target.value)}
+          />
+        </div>
       </div>
     </div>
 
     {/* Affective Domain Section */}
-    <div className="affective-domain" style={{ marginBottom: "30px" }}>
-      <h4
-        style={{
-          fontSize: "1.3rem",
-          fontWeight: "600",
-          marginBottom: "15px",
-          color: "#2d89ef",
-        }}
-      >
-        Affective Domain
-      </h4>
+    <div className="res-eval">
+      <h5><span className="ic green"><RiEmotionHappyLine /></span> Affective Domain</h5>
+      <div className="res-rate-grid">
       {[
         "punctuality",
         "neatness",
@@ -2068,120 +2178,87 @@ Number of Subjects: ${termSubjects.length}`;
         "health",
         "attentiveness",
         "attitudeToSchoolWork",
-      ].map((option) => (        <div className="form-group" key={option} style={{ marginBottom: "20px" }}>
-          <label
-            htmlFor={option}
-            style={{ fontWeight: "500", fontSize: "1rem", textTransform: "capitalize" }}
-          >
-            {option.replace(/_/g, " ").toUpperCase()}:
+      ].map((option) => (
+        <div className="res-field" key={option}>
+          <label htmlFor={option} className="res-label">
+            {option.replace(/_/g, " ")}
           </label>
           <input
             id={option}
             type="number"
-            className="form-control shadow elegant-input"
+            className="res-input"
             value={scores?.[option]?.value ?? ""}
-            placeholder={`Rate ${option} from 1 to 5`}
+            placeholder={`Rate from 1 to 5`}
             onChange={(e) => handleInputChange(option, "value", e.target.value)}
-            style={{
-              padding: "10px",
-              fontSize: "1rem",
-              borderRadius: "5px",
-              border: "1px solid #ccc",
-            }}
           />
         </div>
       ))}
+      </div>
     </div>
 
     {/* Psychomotor Domain Section */}
-    <div className="psychomotor-domain" style={{ marginBottom: "30px" }}>
-      <h4
-        style={{
-          fontSize: "1.3rem",
-          fontWeight: "600",
-          marginBottom: "15px",
-          color: "#2d89ef",
-        }}
-      >
-        Psychomotor Domain
-      </h4>
+    <div className="res-eval">
+      <h5><span className="ic amber"><RiRunLine /></span> Psychomotor Domain</h5>
+      <div className="res-rate-grid">
       {[
-                "handWriting",
-                "verbalFrequency",
+        "handWriting",
+        "verbalFrequency",
         "games",
         "handlingTools",
         "drawingPainting",
         "musicalSkills",
       ].map((option) => (
-        <div className="form-group" key={option} style={{ marginBottom: "20px" }}>
-          <label
-            htmlFor={option}
-            style={{ fontWeight: "500", fontSize: "1rem", textTransform: "capitalize" }}
-          >
-            {option.replace(/_/g, " ").toUpperCase()}:
+        <div className="res-field" key={option}>
+          <label htmlFor={option} className="res-label">
+            {option.replace(/_/g, " ")}
           </label>
           <input
             id={option}
             type="number"
-            className="form-control shadow elegant-input"
+            className="res-input"
             value={scores?.[option]?.value ?? ""}
-            placeholder={`Rate ${option} from 1 to 5`}
+            placeholder={`Rate from 1 to 5`}
             onChange={(e) => handleInputChange(option, "value", e.target.value)}
-            style={{
-              padding: "10px",
-              fontSize: "1rem",
-              borderRadius: "5px",
-              border: "1px solid #ccc",
-            }}
           />
         </div>
       ))}
+      </div>
     </div>
     
     {/* Debit Amount Section - Only visible to jmis_userauth users */}
     {(userAuth && userAuth.some && userAuth.some(auth => auth.email === user?.user_metadata?.email)) && (
-      <div className="debit-amount" style={{ marginBottom: "30px" }}>
-        <h4
-          style={{
-            fontSize: "1.3rem",
-            fontWeight: "600",
-            marginBottom: "15px",
-            color: "#2d89ef",
-          }}
-        >
-          Debit Amount
-        </h4>
-        <div className="form-group" style={{ marginBottom: "20px" }}>
-          <label
-            htmlFor="debitAmount"
-            style={{ fontWeight: "500", fontSize: "1rem" }}
-          >
-            Amount:
-          </label>
-          <input
-            id="debitAmount"
-            type="number"
-            className="form-control shadow elegant-input"
-            value={scores?.debitAmount?.value ?? ""}
-            placeholder="Enter debit amount"
-            onChange={(e) => handleInputChange("debitAmount", "value", e.target.value)}
-            style={{
-              padding: "10px",
-              fontSize: "1rem",
-              borderRadius: "5px",
-              border: "1px solid #ccc",
-            }}
-          />
+      <div className="res-eval">
+        <h5><span className="ic red"><RiBankLine /></span> Debit Amount</h5>
+        <div className="res-grid2">
+          <div className="res-field">
+            <label htmlFor="debitAmount" className="res-label">
+              Amount
+            </label>
+            <input
+              id="debitAmount"
+              type="number"
+              className="res-input"
+              value={scores?.debitAmount?.value ?? ""}
+              placeholder="Enter debit amount"
+              onChange={(e) => handleInputChange("debitAmount", "value", e.target.value)}
+            />
+          </div>
         </div>
       </div>
     )}
   </div>
 </div>
-        <Modal show={showPreviewModal} onHide={handleClosePreviewModal} size="xl" centered>
-          <Modal.Header closeButton>
-            <Modal.Title>Result Preview</Modal.Title>
-          </Modal.Header>
-          <Modal.Body>
+        <Modal show={showPreviewModal} onHide={handleClosePreviewModal} size="xl" centered contentClassName="res-modal-content">
+          <div className="res-modal-head">
+            <div className="t"><RiEyeLine /> Result Preview</div>
+            <div className="s">
+              {selectedStudent || "Student"}
+              {studentClassFilter ? ` • ${studentClassFilter}` : ""}
+              {termFilter ? ` • ${termFilter}` : ""}
+              {purpose === "midterm" ? " • Midterm" : ""}
+            </div>
+          </div>
+          <Modal.Body className="res-modal-body">
             <PreviewResultComponent
               studentName={selectedStudent}
               studentClass={studentClassFilter}
@@ -2194,11 +2271,11 @@ Number of Subjects: ${termSubjects.length}`;
               purpose={purpose}
             />
           </Modal.Body>
-          <Modal.Footer>
-            <button className="btn btn-secondary" onClick={handleClosePreviewModal}>
+          <div className="res-modal-foot">
+            <button className="res-cancel" onClick={handleClosePreviewModal}>
               Close
             </button>
-          </Modal.Footer>
+          </div>
         </Modal>
       </div>
     </div>
@@ -2276,40 +2353,33 @@ const PreviewResultComponent = ({ studentName, studentClass, term, subjects, sco
     return determineGrade(average, classLevelGroup);
   };
   return (
-    <div style={{ padding: "20px", fontFamily: "Arial, sans-serif" }}>
-      <h2 style={{ textAlign: "center", color: "#2d89ef", marginBottom: "20px" }}>
+    <div className="res-pv">
+      <h2>
         {purpose === "midterm" ? "Midterm Result Preview" : "Result Preview"}
       </h2>
-      <div style={{ marginBottom: "20px" }}>
-        <p><strong>Student Name:</strong> {studentName}</p>
-        <p><strong>Class:</strong> {studentClass}</p>
-        <p><strong>Term:</strong> {term}</p>
+      <div className="res-pv-meta">
+        <span><strong>Student Name:</strong> {studentName}</span>
+        <span><strong>Class:</strong> {studentClass}</span>
+        <span><strong>Term:</strong> {term}</span>
       </div>
-      <table
-        style={{
-          width: "100%",
-          borderCollapse: "collapse",
-          marginBottom: "20px",
-          fontSize: "1rem",
-        }}
-      >
+      <table>
         <thead>
-          <tr style={{ backgroundColor: "var(--container-bg, #f8f9fa)", textAlign: "left" }}>
-            <th style={{ border: "1px solid #ddd", padding: "8px" }}>Subject</th>
+          <tr>
+            <th>Subject</th>
             {purpose === "midterm" ? (
               <>
-                <th style={{ border: "1px solid #ddd", padding: "8px" }}>Midterm Score (30)</th>
-                <th style={{ border: "1px solid #ddd", padding: "8px" }}>Grade</th>
-                <th style={{ border: "1px solid #ddd", padding: "8px" }}>Remark</th>
+                <th>Midterm Score (30)</th>
+                <th>Grade</th>
+                <th>Remark</th>
               </>
             ) : (
               <>
-                <th style={{ border: "1px solid #ddd", padding: "8px" }}>Test</th>
-                <th style={{ border: "1px solid #ddd", padding: "8px" }}>Project</th>
-                <th style={{ border: "1px solid #ddd", padding: "8px" }}>Examination</th>
-                <th style={{ border: "1px solid #ddd", padding: "8px" }}>Total (100)</th>
-                <th style={{ border: "1px solid #ddd", padding: "8px" }}>Grade</th>
-                <th style={{ border: "1px solid #ddd", padding: "8px" }}>Teacher's Remark</th>
+                <th>Test</th>
+                <th>Project</th>
+                <th>Examination</th>
+                <th>Total (100)</th>
+                <th>Grade</th>
+                <th>Teacher&apos;s Remark</th>
               </>
             )}
           </tr>
@@ -2321,21 +2391,21 @@ const PreviewResultComponent = ({ studentName, studentClass, term, subjects, sco
             const grade = determineGrade(total, classLevelGroup);
             return (
               <tr key={subject}>
-                <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subject}</td>
+                <td>{subject}</td>
                 {purpose === "midterm" ? (
                   <>
-                    <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.midtermScore || "0"}</td>
-                    <td style={{ border: "1px solid #ddd", padding: "8px" }}>{calculateMidtermGrade(subjScore.midtermScore)}</td>
-                    <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.remark || ""}</td>
+                    <td>{subjScore.midtermScore || "0"}</td>
+                    <td>{calculateMidtermGrade(subjScore.midtermScore)}</td>
+                    <td>{subjScore.remark || ""}</td>
                   </>
                 ) : (
                   <>
-                    <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.test || "0"}</td>
-                    <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.project || "0"}</td>
-                    <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.examination || "0"}</td>
-                    <td style={{ border: "1px solid #ddd", padding: "8px" }}>{total}</td>
-                    <td style={{ border: "1px solid #ddd", padding: "8px" }}>{grade}</td>
-                    <td style={{ border: "1px solid #ddd", padding: "8px" }}>{subjScore.remark || ""}</td>
+                    <td>{subjScore.test || "0"}</td>
+                    <td>{subjScore.project || "0"}</td>
+                    <td>{subjScore.examination || "0"}</td>
+                    <td><strong>{total}</strong></td>
+                    <td>{grade}</td>
+                    <td>{subjScore.remark || ""}</td>
                   </>
                 )}
               </tr>
@@ -2344,16 +2414,12 @@ const PreviewResultComponent = ({ studentName, studentClass, term, subjects, sco
         </tbody>
       </table>
       {purpose !== "midterm" && (
-        <div style={{ textAlign: "center", marginTop: "20px" }}>
-          <h3 style={{ color: "#2d89ef" }}>
-            Overall Total: {calculateOverallTotal()}
-          </h3>
-          <h3 style={{ color: "#2d89ef" }}>
-            Overall Grade: {validSubjects.length > 0 ? calculateOverallGrade() : "N/A"}
-          </h3>
-          <h3 style={{ color: "#2d89ef", marginTop: "20px" }}>
-            Principal's Comment: {useCustomPrincipalRemark ? (customPrincipalRemark || "N/A") : (overallPrincipalRemark ? overallPrincipalRemark(studentClass) : "N/A")}
-          </h3>
+        <div className="res-pv-foot">
+          <p className="line">Overall Total: {calculateOverallTotal()}</p>
+          <p className="line">Overall Grade: {validSubjects.length > 0 ? calculateOverallGrade() : "N/A"}</p>
+          <p className="line" style={{ marginTop: "12px" }}>
+            Principal&apos;s Comment: {useCustomPrincipalRemark ? (customPrincipalRemark || "N/A") : (overallPrincipalRemark ? overallPrincipalRemark(studentClass) : "N/A")}
+          </p>
         </div>
       )}
     </div>

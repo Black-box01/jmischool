@@ -7,7 +7,30 @@ import Button from 'react-bootstrap/Button';
 import Form from 'react-bootstrap/Form';
 import Modal from 'react-bootstrap/Modal';
 import { sendEmailNotification } from '../api/emailNotificationService';
+import { logAction } from '../api/auditLog';
 import { schoolSubjects } from '../utils/subjectUtils';
+import {
+  RiAddLine,
+  RiDownloadLine,
+  RiEditLine,
+  RiDeleteBin6Line,
+  RiSearchLine,
+  RiRefreshLine,
+  RiArchive2Line,
+  RiTimeLine,
+  RiStackLine,
+  RiBookOpenLine,
+  RiQuestionAnswerLine,
+  RiFileEditLine,
+  RiFileTextLine,
+  RiUploadCloud2Line,
+  RiCloseLine,
+  RiErrorWarningLine,
+  RiInboxLine,
+  RiFileListLine,
+  RiGraduationCapLine,
+} from 'react-icons/ri';
+import '../styles/CbtQuestions.css';
 // import * as mammoth from 'mammoth';
 // Mammoth removed for browser compatibility
 // Reference to the template file in the public directory
@@ -19,6 +42,21 @@ const cbtTemplate = '/CBT_Question.docx';
 const allSubjects = Array.from(new Set(
   Object.values(schoolSubjects).flat()
 )).sort();
+
+// A question set is "archived" once it hasn't been updated for 2 months
+const isArchivedSet = (q) => {
+  const updatedDate = new Date(q.updated_at || q.created_at);
+  const twoMonthsAgo = new Date();
+  twoMonthsAgo.setMonth(twoMonthsAgo.getMonth() - 2);
+  return updatedDate < twoMonthsAgo;
+};
+
+// Presentation metadata per session type (icons verified in react-icons/ri)
+const SESSION_TYPES = {
+  objective: { label: 'Objective', icon: RiQuestionAnswerLine },
+  completion: { label: 'Completion', icon: RiFileEditLine },
+  essay: { label: 'Essay', icon: RiFileTextLine },
+};
 
 // testing
 
@@ -56,6 +94,15 @@ const CbtQuestions = () => {
   // Get current user's email for audit trail
   const getCurrentUserEmail = () => {
     return user?.user_metadata?.email || 'Unknown User';
+  };
+
+  // Resolve the acting user's role for audit logging
+  const getAuditRole = () => {
+    const em = getCurrentUserEmail();
+    if ((devAuth || []).some((a) => a.email === em)) return "developer";
+    if ((userAuth || []).some((a) => a.email === em)) return "admin";
+    if ((teacherAuth || []).some((a) => a.email === em)) return "teacher";
+    return "";
   };
 
   // Safely initialize router
@@ -519,6 +566,15 @@ const CbtQuestions = () => {
     // Update the state to remove the deleted question
     setCbtQuestions(cbtQuestions.filter((question) => question.id !== questionId));
     toast.success("Question deleted successfully!");
+
+    // Audit: question deleted
+    logAction(supabase, {
+      email: getCurrentUserEmail(),
+      role: getAuditRole(),
+      action: "cbt_question_delete",
+      targetTable: targetTable,
+      recordId: questionId,
+    });
     
     // Send email notification with subject and class instead of ID
     try {
@@ -592,6 +648,16 @@ Class: ${questionData.class}`;
       setNewImage(null);
       setImageFile(null);
       toast.success("Question updated successfully!");
+
+      // Audit: question updated
+      logAction(supabase, {
+        email: getCurrentUserEmail(),
+        role: getAuditRole(),
+        action: "cbt_question_update",
+        targetTable: 'jmis_cbtQuestions',
+        recordId: currentQuestionId,
+        details: { questionText: updateData?.questionText },
+      });
       
       // Send email notification
       try {
@@ -703,6 +769,15 @@ ${questionsList}`;
         await fetchCbtQuestions();
       }
       toast.success("Question added successfully!");
+
+      // Audit: question added
+      logAction(supabase, {
+        email: getCurrentUserEmail(),
+        role: getAuditRole(),
+        action: "cbt_question_add",
+        targetTable: targetTable,
+        details: { questionText: newQuestionData?.questionText, sessionType },
+      });
       
       // Send email notification
       try {
@@ -893,348 +968,341 @@ ${questionsList}`;
   //   setShowModal(true);
   // }; // Unused
 
+  // ---- derived access + visible list (computed once for the whole render) ----
+  const userEmail = user?.user_metadata?.email;
+  const isAuthed = [teacherAuth, userAuth, devAuth].some(
+    (list) => list && list.some && list.some((auth) => auth.email === userEmail)
+  );
+  const isDevUser = !!(devAuth && devAuth.some && devAuth.some((auth) => auth.email === userEmail));
+
+  const visibleQuestions = (cbtQuestions || []).filter((q) => {
+    if (purposeFilter && q.purpose !== purposeFilter) return false;
+    if (classFilter && q.class !== classFilter) return false;
+    if (subjectFilter && !q.subject?.toLowerCase().includes(subjectFilter.toLowerCase())) return false;
+    if (termFilter && q.term !== termFilter) return false;
+    if (sessionTypeFilter && q.sessionType !== sessionTypeFilter) return false;
+    return showArchived ? isArchivedSet(q) : !isArchivedSet(q);
+  });
+  const archivedCount = (cbtQuestions || []).filter(isArchivedSet).length;
+
 
 
   return (
-    <div className="flex flex-col items-center justify-center" style={{ minHeight: '100vh', height: 'auto' }}>
-      <div className="flex flex-col items-center justify-center" style={{ width: '100%' }}>
-        {/* Show loading indicator while verifying credentials */}
-        {loading ? (
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'center',
-              alignItems: 'center',
-              height: '100vh',
-              backgroundColor: '#f0f2f5',
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'center',
-                alignItems: 'center',
-              }}
-            >
-              <div className="spinner-border" role="status" style={{ width: '3rem', height: '3rem', marginBottom: '1rem' }}>
-                <span className="visually-hidden">Loading...</span>
-              </div>
-              <div>Verifying credentials...</div>
-            </div>
+    <div>
+      <ToastContainer />
+      {loading ? (
+        <div className="cbtq-page" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '70vh' }}>
+          <div className="spinner-border" role="status" style={{ width: '3rem', height: '3rem', marginBottom: '1rem' }}>
+            <span className="visually-hidden">Loading...</span>
           </div>
-        ) : (teacherAuth && teacherAuth.some && teacherAuth.some(auth => auth.email === user?.user_metadata?.email)) ||
-            (userAuth && userAuth.some && userAuth.some(auth => auth.email === user?.user_metadata?.email)) ||
-            (devAuth && devAuth.some && devAuth.some(auth => auth.email === user?.user_metadata?.email)) ? (
-          <div>
-            {/* <NavbarComponent /> */
-}
-            <ToastContainer />
-            <div className="container md:pt-75 sm:pt-75 pt-75">
-              <div className="row">
-              <div className="col-12 text-center">
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px', marginBottom: '20px', flexWrap: 'wrap' }}>
-        {/* Session Type Selector for Templates */}
-        <Form.Select
-          value={sessionType}
-          onChange={(e) => setSessionType(e.target.value)}
-          style={{ width: '220px', fontWeight: '600' }}
-        >
-          <option value="objective">📝 Objective (Multiple Choice)</option>
-          <option value="completion">✍️ Completion (Fill-in-Blank)</option>
-          <option value="essay">📄 Essay (Free Text)</option>
-        </Form.Select>
-        
-        {/* Download Template Button */}
-        <Button
-          variant="info"
-          href={sessionType === 'objective' ? '/cbtTemplate.json' : sessionType === 'completion' ? '/completionTemplate.json' : '/essayTemplate.json'}
-          download={sessionType === 'objective' ? 'cbtTemplate.json' : sessionType === 'completion' ? 'completionTemplate.json' : 'essayTemplate.json'}
-          style={{ fontWeight: "600" }}
-        >
-          Download {sessionType === 'objective' ? 'Objective' : sessionType === 'completion' ? 'Completion' : 'Essay'} Template
-        </Button>
-        
-        {/* DOCX Template (only for objective) */}
-        {sessionType === 'objective' && (
-          <Button
-            variant="secondary"
-            href="/CBT_Question.docx"
-            download="CBT_Question_Template.docx"
-            style={{ fontWeight: "600" }}
-          >
-            Download DOCX Template
-          </Button>
-        )}
-      </div>
-    </div>
-                <div onClick={handleAddQuestion} style={{ cursor: 'pointer', marginBottom: '20px', padding: '10px', position: 'relative', zIndex: 1 }}>
-                  <div className="card-body d-flex justify-content-center align-items-center itemInput py-0" style={{borderRadius: '20px', minHeight: '100px'}}>
-                    <h1 className="text-primary" style={{fontSize: '80px', fontWeight: '700'}} >+</h1>
-                  </div>
-                </div>
-                <div className="col-12 mb-4">
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
-                    <Form.Select
-                      value={purposeFilter}
-                      onChange={(e) => setPurposeFilter(e.target.value)}
-                      style={{ width: '180px', fontWeight: '600' }}
-                    >
-                      <option value="">All Purposes</option>
-                      <option value="midterm">Midterm</option>
-                      <option value="exam">Exam</option>
-                      <option value="practice">Practice</option>
-                    </Form.Select>
-                    <Form.Select
-                      value={classFilter}
-                      onChange={(e) => setClassFilter(e.target.value)}
-                      style={{ width: '180px', fontWeight: '600' }}
-                    >
-                      <option value="">All Classes</option>
-                      <option value="Creche">Creche</option>
-                      <option value="PreNursery1">Pre-Nursery 1</option>
-                      <option value="PreNursery2">Pre-Nursery 2</option>
-                      <option value="Nursery1">Nursery 1</option>
-                      <option value="Nursery2">Nursery 2</option>
-                      <option value="Year 1">Year 1</option>
-                      <option value="Year 2">Year 2</option>
-                      <option value="Year 3">Year 3</option>
-                      <option value="Year 4">Year 4</option>
-                      <option value="Year 5">Year 5</option>
-                      <option value="Year 6">Year 6</option>
-                      <option value="Year 7">Year 7</option>
-                      <option value="Year 8">Year 8</option>
-                      <option value="Year 9">Year 9</option>
-                    </Form.Select>
-                    <Form.Control
-                      type="text"
-                      placeholder="Filter by subject"
-                      value={subjectFilter}
-                      onChange={(e) => setSubjectFilter(e.target.value)}
-                      style={{ width: '220px', fontWeight: '600' }}
-                    />
-                    <Form.Select
-                      value={termFilter}
-                      onChange={(e) => setTermFilter(e.target.value)}
-                      style={{ width: '180px', fontWeight: '600' }}
-                    >
-                      <option value="">All Terms</option>
-                      <option value="First Term">First Term</option>
-                      <option value="Second Term">Second Term</option>
-                      <option value="Third Term">Third Term</option>
-                    </Form.Select>
-                    <Button
-                      variant="secondary"
-                      onClick={() => {
-                        setPurposeFilter('');
-                        setClassFilter('');
-                        setSubjectFilter('');
-                        setTermFilter('');
-                      }}
-                    >
-                      Clear Filters
-                    </Button>
-                  </div>
-                </div>
-                
-                {/* Archive toggle and count - Admin only */}
-                {devAuth && devAuth.some && devAuth.some(auth => auth.email === user?.user_metadata?.email) && (() => {
-                  const archivedCount = cbtQuestions.filter(q => {
-                    const updatedDate = new Date(q.updated_at || q.created_at);
-                    const twoMonthsAgo = new Date();
-                    twoMonthsAgo.setMonth(twoMonthsAgo.getMonth() - 2);
-                    return updatedDate < twoMonthsAgo;
-                  }).length;
-                  
-                  return (
-                    <div className="col-12 mb-3" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-                      <div style={{ fontSize: '14px', color: '#666' }}>
-                        Total: <strong>{cbtQuestions.length}</strong> question sets | 
-                        Showing: <strong>{cbtQuestions.filter(q => {
-                          const updatedDate = new Date(q.updated_at || q.created_at);
-                          const twoMonthsAgo = new Date();
-                          twoMonthsAgo.setMonth(twoMonthsAgo.getMonth() - 2);
-                          return showArchived ? updatedDate < twoMonthsAgo : updatedDate >= twoMonthsAgo;
-                        }).length}</strong> {showArchived ? '(Archived)' : '(Current)'}
-                      </div>
-                      <Button 
-                        variant={showArchived ? 'primary' : 'outline-secondary'} 
-                        size="sm"
-                        onClick={() => setShowArchived(!showArchived)}
-                        style={{ fontWeight: '600' }}
-                      >
-                        {showArchived ? '📂 Show Current' : `📦 Show Archive (${archivedCount})`}
-                      </Button>
-                    </div>
-                  );
-                })()}
-                
-                {devAuth && devAuth.some && devAuth.some(auth => auth.email === user?.user_metadata?.email) && (
-                  <div className="col-12 mb-3">
-                    <Button
-                      variant="danger"
-                      onClick={async () => {
-                        const confirmed = window.confirm('This will delete all CBT questions in the system. Continue?');
-                        if (!confirmed) {
-                          return;
-                        }
-                        try {
-                          const { error } = await supabase
-                            .from('jmis_cbtQuestions')
-                            .delete()
-                            .not('id', 'is', null);
-                          if (error) {
-                            throw error;
-                          }
-                          setCbtQuestions([]);
-                          const emailSubject = 'All CBT Questions Deleted';
-                          const currentUserEmail = getCurrentUserEmail();
-                          const emailMessage = `All CBT questions have been deleted by ${currentUserEmail}.`;
-                          await sendEmailNotification(supabase, emailSubject, emailMessage);
-                          toast.success('All CBT questions deleted successfully');
-                        } catch (error) {
-                          toast.error('Failed to delete all CBT questions');
-                        }
-                      }}
-                    >
-                      Delete All CBT Questions
-                    </Button>
-                  </div>
-                )}
-                {cbtQuestions
-                  ?.filter((q) => {
-                    if (purposeFilter && q.purpose !== purposeFilter) return false;
-                    if (classFilter && q.class !== classFilter) return false;
-                    if (subjectFilter && !q.subject?.toLowerCase().includes(subjectFilter.toLowerCase())) return false;
-                    if (termFilter && q.term !== termFilter) return false;
-                    
-                    // Calculate if question set is archived (older than 2 months) - using updated_at
-                    const updatedDate = new Date(q.updated_at || q.created_at);
-                    const twoMonthsAgo = new Date();
-                    twoMonthsAgo.setMonth(twoMonthsAgo.getMonth() - 2);
-                    const isArchived = updatedDate < twoMonthsAgo;
-                    
-                    // Show/hide based on archive toggle
-                    if (showArchived) {
-                      return isArchived;
-                    } else {
-                      return !isArchived;
-                    }
-                  })
-                  .map((question, index) => {
-                    // Check if archived for badge display
-                    const updatedDate = new Date(question.updated_at || question.created_at);
-                    const twoMonthsAgo = new Date();
-                    twoMonthsAgo.setMonth(twoMonthsAgo.getMonth() - 2);
-                    const isArchived = updatedDate < twoMonthsAgo;
-                    
-                    return (
-                    <div className="col-md-4 mb-4" key={index}>
-                      <div className="card itemInput" style={{ position: 'relative' }}>
-                        {/* Archive badge */}
-                        {isArchived && showArchived && (
-                          <div style={{
-                            position: 'absolute',
-                            top: '10px',
-                            right: '10px',
-                            backgroundColor: '#6c757d',
-                            color: 'white',
-                            padding: '4px 10px',
-                            borderRadius: '12px',
-                            fontSize: '12px',
-                            fontWeight: '600',
-                            zIndex: 10
-                          }}>
-                            📦 Archived
-                          </div>
-                        )}
-                        <img src={`${subjectImage}${question.image}`} className="card-img-top" alt={question.name} />
-                      <div className="card-body">
-                        <h5 className="card-title">{question.subject}</h5>
-                        <p className="card-text"><span className='text-primary' style={{ fontWeight: '600' }}>Class: </span>{question.class}</p>
-                        <p className="card-text"><span className='text-primary' style={{ fontWeight: '600' }}>Purpose: </span>{question.purpose || 'practice'}</p>
-                        <p className="card-text"><span className='text-primary' style={{ fontWeight: '600' }}>Duration: </span>{formatDuration(question.duration)}</p>
-                        <p className="card-text"><span className='text-primary' style={{ fontWeight: '600' }}>Questions: </span>{question.questions.length} question (s)</p>
-                        <Button variant="primary" onClick={() => handleEditQuestion(question)}>Edit</Button>
-                        <Button variant="secondary" onClick={() => handleExportDoc(question)} style={{ marginLeft: '10px' }}>Export as DOC</Button>
-                        <Button variant="danger" onClick={() => handleDeleteQuestion(question.id)} style={{ marginLeft: '10px' }}>Delete</Button>
-                      </div>
-                    </div>
-                  </div>
-                    );
-                  })}
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'center',
-              alignItems: 'center',
-              height: '100vh',
-              backgroundColor: '#f0f2f5',
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'center',
-                alignItems: 'center',
-                width: '60%',
-                padding: '40px',
-                backgroundColor: 'var(--card-bg, #fff)',
-                borderRadius: '10px',
-                boxShadow: '0 4px 8px var(--shadow-color, rgba(0, 0, 0, 0.1))',
-                textAlign: 'center',
-              }}
-            >
-              <h1 style={{ marginBottom: '20px', color: '#333' }}>
-                User not authorised
+          <div style={{ color: 'var(--text-secondary, #888)' }}>Verifying credentials…</div>
+        </div>
+      ) : isAuthed ? (
+        <div className="cbtq-page">
+          {/* Page header */}
+          <div className="cbtq-head">
+            <div>
+              <h1 className="cbtq-title">
+                <span className="cbtq-title-ic"><RiBookOpenLine /></span>
+                CBT Question Bank
               </h1>
-              <p style={{ marginBottom: '40px', color: 'red' }}>
-                Please login with proper credentials or check your internet connection.
-              </p>
-              <button
-                onClick={() => {
-                  if (isRouterAvailable) {
-                    router.push('/login');
-                  } else {
-                    // Fallback to window.location for cases where router is not available
-                    window.location.href = '/login';
-                  }
-                }}
-                className="btn btn-primary"
-                style={{
-                  padding: '10px 20px',
-                  fontSize: '16px',
-                  borderRadius: '5px',
-                  boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)',
-                }}
+              <p className="cbtq-sub">Upload, manage and export objective, completion and essay question sets.</p>
+            </div>
+            <div className="cbtq-pills">
+              <span className="cbtq-pill"><RiStackLine />&nbsp;Total:&nbsp;<strong>{(cbtQuestions || []).length}</strong>&nbsp;sets</span>
+              <span className="cbtq-pill"><RiInboxLine />&nbsp;Showing:&nbsp;<strong>{visibleQuestions.length}</strong>&nbsp;{showArchived ? 'archived' : 'current'}</span>
+            </div>
+          </div>
+
+          {/* Session type + template downloads */}
+          <div className="cbtq-tpl">
+            <p className="cbtq-tpl-label"><RiFileTextLine /> Session Type &amp; Templates</p>
+            <Form.Select
+              value={sessionType}
+              onChange={(e) => setSessionType(e.target.value)}
+              aria-label="Session type"
+            >
+              <option value="objective">Objective (Multiple Choice)</option>
+              <option value="completion">Completion (Fill-in-Blank)</option>
+              <option value="essay">Essay (Free Text)</option>
+            </Form.Select>
+            <Button
+              className="cbtq-btn blue"
+              href={sessionType === 'objective' ? '/cbtTemplate.json' : sessionType === 'completion' ? '/completionTemplate.json' : '/essayTemplate.json'}
+              download={sessionType === 'objective' ? 'cbtTemplate.json' : sessionType === 'completion' ? 'completionTemplate.json' : 'essayTemplate.json'}
+            >
+              <RiDownloadLine /> Download {sessionType === 'objective' ? 'Objective' : sessionType === 'completion' ? 'Completion' : 'Essay'} Template
+            </Button>
+            {sessionType === 'objective' && (
+              <Button
+                className="cbtq-btn soft"
+                href="/CBT_Question.docx"
+                download="CBT_Question_Template.docx"
               >
-                Go to Login
+                <RiFileTextLine /> Download DOCX Template
+              </Button>
+            )}
+          </div>
+
+          {/* Add new dropzone */}
+          <div className="cbtq-addnew" onClick={handleAddQuestion} role="button">
+            <span className="plus"><RiAddLine /></span>
+            Add New Question Set
+          </div>
+
+          {/* Filters toolbar */}
+          <div className="cbtq-filters">
+            <Form.Select
+              value={purposeFilter}
+              onChange={(e) => setPurposeFilter(e.target.value)}
+              aria-label="Purpose filter"
+            >
+              <option value="">All Purposes</option>
+              <option value="midterm">Midterm</option>
+              <option value="exam">Exam</option>
+              <option value="practice">Practice</option>
+            </Form.Select>
+            <Form.Select
+              value={classFilter}
+              onChange={(e) => setClassFilter(e.target.value)}
+              aria-label="Class filter"
+            >
+              <option value="">All Classes</option>
+              <option value="Creche">Creche</option>
+              <option value="PreNursery1">Pre-Nursery 1</option>
+              <option value="PreNursery2">Pre-Nursery 2</option>
+              <option value="Nursery1">Nursery 1</option>
+              <option value="Nursery2">Nursery 2</option>
+              <option value="Year 1">Year 1</option>
+              <option value="Year 2">Year 2</option>
+              <option value="Year 3">Year 3</option>
+              <option value="Year 4">Year 4</option>
+              <option value="Year 5">Year 5</option>
+              <option value="Year 6">Year 6</option>
+              <option value="Year 7">Year 7</option>
+              <option value="Year 8">Year 8</option>
+              <option value="Year 9">Year 9</option>
+            </Form.Select>
+            <Form.Select
+              value={termFilter}
+              onChange={(e) => setTermFilter(e.target.value)}
+              aria-label="Term filter"
+            >
+              <option value="">All Terms</option>
+              <option value="First Term">First Term</option>
+              <option value="Second Term">Second Term</option>
+              <option value="Third Term">Third Term</option>
+            </Form.Select>
+            <Form.Select
+              value={sessionTypeFilter}
+              onChange={(e) => setSessionTypeFilter(e.target.value)}
+              aria-label="Session type filter"
+            >
+              <option value="">All Session Types</option>
+              <option value="objective">Objective</option>
+              <option value="completion">Completion</option>
+              <option value="essay">Essay</option>
+            </Form.Select>
+            <div className="cbtq-search">
+              <RiSearchLine />
+              <Form.Control
+                type="text"
+                placeholder="Filter by subject"
+                value={subjectFilter}
+                onChange={(e) => setSubjectFilter(e.target.value)}
+              />
+            </div>
+            <button
+              type="button"
+              className="cbtq-btn soft"
+              onClick={() => {
+                setPurposeFilter('');
+                setClassFilter('');
+                setSubjectFilter('');
+                setTermFilter('');
+                setSessionTypeFilter('');
+              }}
+            >
+              <RiRefreshLine /> Clear Filters
+            </button>
+          </div>
+                
+          {/* Archive toggle and count — developer only */}
+          {isDevUser && (
+            <div className="cbtq-arcrow">
+              <div className="cbtq-arctext">
+                Total: <strong>{(cbtQuestions || []).length}</strong> question sets&nbsp;|&nbsp;
+                Showing: <strong>{visibleQuestions.length}</strong> {showArchived ? '(Archived)' : '(Current)'}&nbsp;|&nbsp;
+                Archived: <strong>{archivedCount}</strong>
+              </div>
+              <button
+                type="button"
+                className={`cbtq-btn ${showArchived ? 'green' : 'soft'}`}
+                onClick={() => setShowArchived(!showArchived)}
+              >
+                {showArchived ? (<><RiTimeLine /> Show Current</>) : (<><RiArchive2Line /> Show Archive ({archivedCount})</>)}
               </button>
             </div>
+          )}
+
+          {/* Delete all — developer only */}
+          {isDevUser && (
+            <div style={{ marginBottom: '14px' }}>
+              <Button
+                className="cbtq-btn red"
+                onClick={async () => {
+                  const confirmed = window.confirm('This will delete all CBT questions in the system. Continue?');
+                  if (!confirmed) {
+                    return;
+                  }
+                  try {
+                    const { error } = await supabase
+                      .from('jmis_cbtQuestions')
+                      .delete()
+                      .not('id', 'is', null);
+                    if (error) {
+                      throw error;
+                    }
+                    setCbtQuestions([]);
+                    const emailSubject = 'All CBT Questions Deleted';
+                    const currentUserEmail = getCurrentUserEmail();
+                    const emailMessage = `All CBT questions have been deleted by ${currentUserEmail}.`;
+                    await sendEmailNotification(supabase, emailSubject, emailMessage);
+                    toast.success('All CBT questions deleted successfully');
+
+                    // Audit: all questions deleted
+                    logAction(supabase, {
+                      email: currentUserEmail,
+                      role: getAuditRole(),
+                      action: "cbt_questions_delete_all",
+                      targetTable: 'jmis_cbtQuestions',
+                    });
+                  } catch (error) {
+                    toast.error('Failed to delete all CBT questions');
+                  }
+                }}
+              >
+                <RiDeleteBin6Line /> Delete All CBT Questions
+              </Button>
+            </div>
+          )}
+          {visibleQuestions.length === 0 ? (
+            <div className="cbtq-empty">
+              <RiInboxLine />
+              {showArchived
+                ? 'No archived question sets match the current filters.'
+                : 'No question sets found. Click "Add New Question Set" above to create one.'}
+            </div>
+          ) : (
+            <div className="cbtq-grid">
+              {visibleQuestions.map((question, index) => {
+                const typeMeta = SESSION_TYPES[question.sessionType] || SESSION_TYPES.objective;
+                const TypeIcon = typeMeta.icon;
+                return (
+                  <div className="cbtq-card" key={index}>
+                    <span className={`cbtq-type ${question.sessionType || 'objective'}`}>
+                      <TypeIcon /> {typeMeta.label}
+                    </span>
+                    {isArchivedSet(question) && (
+                      <span className="cbtq-archive"><RiArchive2Line /> Archived</span>
+                    )}
+                    {question.image ? (
+                      <img
+                        src={`${subjectImage}${question.image}`}
+                        className="cbtq-cover"
+                        alt={question.subject || 'CBT question set'}
+                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                      />
+                    ) : (
+                      <div className="cbtq-cover-fallback">{(question.subject || 'CBT').slice(0, 18)}</div>
+                    )}
+                    <div className="cbtq-cardbody">
+                      <h5 className="cbtq-cardtitle">{question.subject || 'Untitled'}</h5>
+                      <div className="cbtq-metas">
+                        <span className="cbtq-meta"><RiGraduationCapLine /> {question.class || '—'}</span>
+                        <span className="cbtq-meta cbtq-purpose"><RiBookOpenLine /> {question.purpose || 'practice'}</span>
+                        <span className="cbtq-meta"><RiTimeLine /> {formatDuration(question.duration)}</span>
+                        <span className="cbtq-meta"><RiFileListLine /> {question.questions?.length || 0} question(s)</span>
+                      </div>
+                    </div>
+                    <div className="cbtq-cardfoot">
+                      <Button className="cbtq-btn green cbtq-act" onClick={() => handleEditQuestion(question)}>
+                        <RiEditLine /> Edit
+                      </Button>
+                      <Button className="cbtq-btn blue cbtq-act" onClick={() => handleExportDoc(question)}>
+                        <RiDownloadLine /> Export DOC
+                      </Button>
+                      <Button
+                        className="cbtq-btn red"
+                        style={{ flex: '0 0 auto', padding: '8px 12px' }}
+                        title="Delete question set"
+                        onClick={() => handleDeleteQuestion(question.id)}
+                      >
+                        <RiDeleteBin6Line />
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '70vh', padding: '20px' }}>
+          <div
+            style={{
+              width: 'min(480px, 92%)',
+              padding: '36px 30px',
+              backgroundColor: 'var(--card-bg, #fff)',
+              border: '1px solid var(--card-border, #f0f2f5)',
+              borderRadius: '16px',
+              boxShadow: '0 10px 30px var(--shadow-color, rgba(0, 0, 0, 0.12))',
+              textAlign: 'center',
+            }}
+          >
+            <div style={{ fontSize: '40px', color: '#d64c5b', marginBottom: '10px' }}><RiErrorWarningLine /></div>
+            <h2 style={{ marginBottom: '12px', color: 'var(--text-primary, #222)', fontWeight: 800 }}>
+              User not authorised
+            </h2>
+            <p style={{ marginBottom: '28px', color: 'var(--text-secondary, #888)' }}>
+              Please login with proper credentials or check your internet connection.
+            </p>
+            <button
+              onClick={() => {
+                if (isRouterAvailable) {
+                  router.push('/login');
+                } else {
+                  // Fallback to window.location for cases where router is not available
+                  window.location.href = '/login';
+                }
+              }}
+              className="cbtq-btn green"
+              style={{ margin: '0 auto' }}
+            >
+              Go to Login
+            </button>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Add/Edit Question Modal */}
-      <Modal show={showModal} onHide={() => setShowModal(false)}>
-        <Modal.Header closeButton>
-          <Modal.Title style={{color: 'green', fontWeight: '700'}}>{isEditing ? 'Edit Question' : 'Add New Question'}</Modal.Title>
+      <Modal show={showModal} onHide={() => setShowModal(false)} size="lg" centered contentClassName="cbtq-modal-content">
+        <Modal.Header className="cbtq-modal-head" closeButton closeVariant="white">
+          <Modal.Title>
+            <div className="t">{isEditing ? 'Edit Question Set' : 'Add New Question Set'}</div>
+            <div className="s">{(SESSION_TYPES[sessionType] || SESSION_TYPES.objective).label} session · set the details, then build the questions</div>
+          </Modal.Title>
         </Modal.Header>
-        <Modal.Body>
+        <Modal.Body className="cbtq-modal-body">
           <Form>
             <div>
             <Form.Group controlId="formSessionType">
-              <Form.Label className="form-label elegant-label" style={{fontSize: '17px', color: 'rgba(11, 131, 244, 0.84)'}}>Session Type:</Form.Label>
+              <Form.Label className="form-label">Session Type:</Form.Label>
               <Form.Select
                 value={sessionType}
                 onChange={(e) => setSessionType(e.target.value)}
-                className="form-control elegant-input shadow-input"
-                style={{fontSize: '15px'}}
+                className="form-control"
+                
               >
                 <option value="objective">Objective (Multiple Choice)</option>
                 <option value="completion">Completion (Fill-in-the-Blank)</option>
@@ -1252,14 +1320,14 @@ ${questionsList}`;
               )}
             </Form.Group>
             <Form.Group controlId="formSubject">
-              <Form.Label className="form-label elegant-label" style={{fontSize: '17px', color: 'rgba(11, 131, 244, 0.84)'}}>Subject:</Form.Label>
+              <Form.Label className="form-label">Subject:</Form.Label>
               <Form.Control
                 type="text"
                 placeholder="Enter subject"
                 value={newSubject}
                 onChange={(e) => setNewSubject(e.target.value)}
-                className="form-control elegant-input shadow-input"
-                style={{fontSize: '15px'}}
+                className="form-control"
+                
                 list="subjectOptions"
               />
               <datalist id="subjectOptions">
@@ -1269,12 +1337,12 @@ ${questionsList}`;
               </datalist>
             </Form.Group>
             <Form.Group controlId="formClass">
-              <Form.Label  className="form-label elegant-label" style={{fontSize: '17px', color: 'rgba(11, 131, 244, 0.84)', marginTop: '13px'}}>Class:</Form.Label>
+              <Form.Label  className="form-label">Class:</Form.Label>
               <Form.Select
                 value={newClass}
                     onChange={(e) => setNewClass(e.target.value)}
-                    className="form-control elegant-input shadow-input"
-                style={{fontSize: '15px'}}
+                    className="form-control"
+                
               >
                 <option value="">Select class</option>
                 <option value="Creche">Creche</option>
@@ -1294,12 +1362,12 @@ ${questionsList}`;
               </Form.Select>
             </Form.Group>
             <Form.Group controlId="formTerm">
-              <Form.Label  className="form-label elegant-label" style={{fontSize: '17px', color: 'rgba(11, 131, 244, 0.84)', marginTop: '13px'}}>Term:</Form.Label>
+              <Form.Label  className="form-label">Term:</Form.Label>
               <Form.Select
                 value={newTerm}
                     onChange={(e) => setNewTerm(e.target.value)}
-                    className="form-control elegant-input shadow-input"
-                style={{fontSize: '15px'}}
+                    className="form-control"
+                
               >
                 <option value="">Select term</option>
                 <option value="First Term">First Term</option>
@@ -1308,23 +1376,23 @@ ${questionsList}`;
               </Form.Select>
             </Form.Group>
             <Form.Group controlId="formDuration">
-              <Form.Label  className="form-label elegant-label" style={{fontSize: '17px', color: 'rgba(11, 131, 244, 0.84)', marginTop: '13px'}}>Duration (in minutes):</Form.Label>
+              <Form.Label  className="form-label">Duration (in minutes):</Form.Label>
               <Form.Control
                 type="number"
                 placeholder="Enter duration"
                 value={newDuration}
                     onChange={(e) => setNewDuration(e.target.value)}
-                    className="form-control elegant-input shadow-input"
-                style={{fontSize: '15px'}}
+                    className="form-control"
+                
               />
             </Form.Group>
             <Form.Group controlId="formPurpose">
-              <Form.Label  className="form-label elegant-label" style={{fontSize: '17px', color: 'rgba(11, 131, 244, 0.84)', marginTop: '13px'}}>Purpose:</Form.Label>
+              <Form.Label  className="form-label">Purpose:</Form.Label>
               <Form.Select
                 value={newPurpose}
                 onChange={(e) => setNewPurpose(e.target.value)}
-                className="form-control elegant-input shadow-input"
-                style={{fontSize: '15px'}}
+                className="form-control"
+                
               >
                 <option value="practice">Practice</option>
                 <option value="midterm">Midterm</option>
@@ -1332,33 +1400,33 @@ ${questionsList}`;
               </Form.Select>
             </Form.Group>
             <Form.Group controlId="formImage">
-              <Form.Label  className="form-label elegant-label" style={{fontSize: '17px', color: 'rgba(11, 131, 244, 0.84)', marginTop: '13px'}}>Image:</Form.Label>
+              <Form.Label  className="form-label">Image:</Form.Label>
               <Form.Control
                 type="file"
                     onChange={handleImageChange}
-                    className="form-control elegant-input shadow-input"
-                style={{fontSize: '15px'}}
+                    className="form-control"
+                
               />
               {newImage && <img src={newImage} alt="" style={{ marginTop: '10px', maxHeight: '200px' }} />}
             </Form.Group>
             </div>
-                <div style={{border: '1px solid #ccc', borderRadius: '10px', padding: '10px', marginTop: '20px'}} className='itemInput'>
-                  <p style={{fontWeight: '600', color: 'rgba(11, 131, 244, 0.84)', fontSize: '15px'}}>Questions Session:</p>
+                <div className="cbtq-qbox">
+                  <p className="cbtq-qbox-head"><RiFileListLine /> Questions Session</p>
             {questionsData.map((question, questionIndex) => (
-              <div key={questionIndex}>
+              <div key={questionIndex} className="cbtq-qitem">
                 <Form.Group controlId={`formQuestion${questionIndex}`}>
-                  <Form.Label style={{ fontWeight: '600' }}>Question {questionIndex + 1}:</Form.Label>
-                  <div style={{display: 'flex', justifyContent: 'space-between', flexDirection: 'row', gap: '10px', marginBottom: '30px'}}>
+                  <Form.Label>Question {questionIndex + 1}</Form.Label>
+                  <div className="cbtq-qitem-row">
                   <Form.Control
                     type="text"
                     placeholder="Enter question"
                     value={question.questionText}
                     onChange={(e) => handleQuestionChange(questionIndex, 'questionText', e.target.value)}
-                    className="form-control elegant-input shadow-input"
-                style={{fontSize: '15px'}}
+                    className="form-control"
+                
                   />
-                  <Button variant="danger" onClick={() => deleteQuestion(questionIndex)}>
-                    Delete Question
+                  <Button className="cbtq-btn red cbtq-delq" onClick={() => deleteQuestion(questionIndex)}>
+                    <RiDeleteBin6Line /> Remove
                     </Button>
                     </div>
                 </Form.Group>
@@ -1368,18 +1436,18 @@ ${questionsList}`;
                   <>
                     {question.answerOptions.map((option, optionIndex) => (
                       <Form.Group controlId={`formOption${questionIndex}-${optionIndex}`} key={optionIndex}>
-                        <Form.Label style={{ color: 'green', fontWeight: '600' }}>Option {optionIndex + 1}:</Form.Label>
+                        <Form.Label className="cbtq-optlabel">Option {optionIndex + 1}:</Form.Label>
                         <div style={{justifyContent: 'center', alignItems: 'center', display: 'flex', flexDirection: 'column', gap: '10px'}}>
-                        <div style={{ display: 'flex', flexDirection: 'row', justifyContent: 'space-between', gap: '10px'}}>
+                        <div className="cbtq-optrow">
                         <Form.Control
                           type="text"
                           placeholder={`Enter option ${optionIndex + 1}`}
                           value={option.answerText}
                           onChange={(e) => handleOptionChange(questionIndex, optionIndex, 'answerText', e.target.value)}
-                          className='form-control elegant-input shadow-input'
+                          className='form-control'
                         />
-                        <Button variant="warning" onClick={() => deleteOption(questionIndex, optionIndex)}>
-                          Delete Option
+                        <Button className="cbtq-btn soft" style={{ color: '#d64c5b', flex: '0 0 auto' }} onClick={() => deleteOption(questionIndex, optionIndex)}>
+                          <RiCloseLine /> Remove
                         </Button>
                         </div>
                         <Form.Check
@@ -1392,8 +1460,8 @@ ${questionsList}`;
                         </div>
                       </Form.Group>
                     ))}
-                    <Button variant="primary" onClick={() => addNewOption(questionIndex)} style={{marginBottom: '30px'}}>
-                      Add Option
+                    <Button className="cbtq-btn blue" style={{marginBottom: '20px'}} onClick={() => addNewOption(questionIndex)}>
+                      <RiAddLine /> Add Option
                     </Button>
                   </>
                 )}
@@ -1401,49 +1469,49 @@ ${questionsList}`;
                 {sessionType === 'completion' && (
                   <>
                     <Form.Group controlId={`formExpectedAnswers${questionIndex}`}>
-                      <Form.Label style={{ color: 'green', fontWeight: '600' }}>Expected Answers (comma-separated):</Form.Label>
+                      <Form.Label className="cbtq-optlabel">Expected Answers (comma-separated):</Form.Label>
                       <Form.Control
                         type="text"
                         placeholder="e.g., Paris, paris, PARIS"
                         value={(question.expectedAnswers || []).join(', ')}
                         onChange={(e) => handleQuestionChange(questionIndex, 'expectedAnswers', e.target.value.split(',').map(s => s.trim()))}
-                        className='form-control elegant-input shadow-input'
+                        className='form-control'
                       />
                       <small className="text-muted">All acceptable exact answers</small>
                     </Form.Group>
                     
                     <Form.Group controlId={`formSynonyms${questionIndex}`} style={{marginTop: '15px'}}>
-                      <Form.Label style={{ color: 'green', fontWeight: '600' }}>Acceptable Synonyms (comma-separated):</Form.Label>
+                      <Form.Label className="cbtq-optlabel">Acceptable Synonyms (comma-separated):</Form.Label>
                       <Form.Control
                         type="text"
                         placeholder="e.g., city, capital, place"
                         value={(question.acceptableSynonyms || []).join(', ')}
                         onChange={(e) => handleQuestionChange(questionIndex, 'acceptableSynonyms', e.target.value.split(',').map(s => s.trim()))}
-                        className='form-control elegant-input shadow-input'
+                        className='form-control'
                       />
                       <small className="text-muted">Related words that should be accepted</small>
                     </Form.Group>
                     
                     <Form.Group controlId={`formKeywords${questionIndex}`} style={{marginTop: '15px'}}>
-                      <Form.Label style={{ color: 'green', fontWeight: '600' }}>Required Keywords (comma-separated):</Form.Label>
+                      <Form.Label className="cbtq-optlabel">Required Keywords (comma-separated):</Form.Label>
                       <Form.Control
                         type="text"
                         placeholder="e.g., france, europe, eiffel"
                         value={(question.requiredKeywords || []).join(', ')}
                         onChange={(e) => handleQuestionChange(questionIndex, 'requiredKeywords', e.target.value.split(',').map(s => s.trim()))}
-                        className='form-control elegant-input shadow-input'
+                        className='form-control'
                       />
                       <small className="text-muted">Keywords that must appear in the answer</small>
                     </Form.Group>
                     
                     <Form.Group controlId={`formPoints${questionIndex}`} style={{marginTop: '15px'}}>
-                      <Form.Label style={{ color: 'green', fontWeight: '600' }}>Points:</Form.Label>
+                      <Form.Label className="cbtq-optlabel">Points:</Form.Label>
                       <Form.Control
                         type="number"
                         placeholder="1"
                         value={question.points || 1}
                         onChange={(e) => handleQuestionChange(questionIndex, 'points', parseInt(e.target.value))}
-                        className='form-control elegant-input shadow-input'
+                        className='form-control'
                       />
                     </Form.Group>
                   </>
@@ -1452,127 +1520,115 @@ ${questionsList}`;
                 {sessionType === 'essay' && (
                   <>
                     <Form.Group controlId={`formExpectedAnswer${questionIndex}`}>
-                      <Form.Label style={{ color: 'green', fontWeight: '600' }}>Expected Answer (model answer):</Form.Label>
+                      <Form.Label className="cbtq-optlabel">Expected Answer (model answer):</Form.Label>
                       <Form.Control
                         as="textarea"
                         rows={3}
                         placeholder="Enter the ideal/model answer..."
                         value={question.expectedAnswer || ''}
                         onChange={(e) => handleQuestionChange(questionIndex, 'expectedAnswer', e.target.value)}
-                        className='form-control elegant-input shadow-input'
+                        className='form-control'
                       />
                       <small className="text-muted">The ideal answer for comparison</small>
                     </Form.Group>
                     
                     <Form.Group controlId={`formKeywords${questionIndex}`} style={{marginTop: '15px'}}>
-                      <Form.Label style={{ color: 'green', fontWeight: '600' }}>Required Keywords (comma-separated):</Form.Label>
+                      <Form.Label className="cbtq-optlabel">Required Keywords (comma-separated):</Form.Label>
                       <Form.Control
                         type="text"
                         placeholder="e.g., photosynthesis, chlorophyll, sunlight, glucose"
                         value={(question.requiredKeywords || []).join(', ')}
                         onChange={(e) => handleQuestionChange(questionIndex, 'requiredKeywords', e.target.value.split(',').map(s => s.trim()))}
-                        className='form-control elegant-input shadow-input'
+                        className='form-control'
                       />
                       <small className="text-muted">Important concepts that should be mentioned</small>
                     </Form.Group>
                     
                     <Form.Group controlId={`formSynonyms${questionIndex}`} style={{marginTop: '15px'}}>
-                      <Form.Label style={{ color: 'green', fontWeight: '600' }}>Acceptable Synonyms (comma-separated):</Form.Label>
+                      <Form.Label className="cbtq-optlabel">Acceptable Synonyms (comma-separated):</Form.Label>
                       <Form.Control
                         type="text"
                         placeholder="e.g., energy, power, fuel"
                         value={(question.acceptableSynonyms || []).join(', ')}
                         onChange={(e) => handleQuestionChange(questionIndex, 'acceptableSynonyms', e.target.value.split(',').map(s => s.trim()))}
-                        className='form-control elegant-input shadow-input'
+                        className='form-control'
                       />
                       <small className="text-muted">Alternative terms that are acceptable</small>
                     </Form.Group>
                     
                     <Form.Group controlId={`formMinWords${questionIndex}`} style={{marginTop: '15px'}}>
-                      <Form.Label style={{ color: 'green', fontWeight: '600' }}>Minimum Word Count:</Form.Label>
+                      <Form.Label className="cbtq-optlabel">Minimum Word Count:</Form.Label>
                       <Form.Control
                         type="number"
                         placeholder="50"
                         value={question.minWords || 50}
                         onChange={(e) => handleQuestionChange(questionIndex, 'minWords', parseInt(e.target.value))}
-                        className='form-control elegant-input shadow-input'
+                        className='form-control'
                       />
-                      <small className="text-muted">Minimum words required in student's answer</small>
+                      <small className="text-muted">Minimum words required in the student&apos;s answer</small>
                     </Form.Group>
                     
                     <Form.Group controlId={`formPoints${questionIndex}`} style={{marginTop: '15px'}}>
-                      <Form.Label style={{ color: 'green', fontWeight: '600' }}>Points:</Form.Label>
+                      <Form.Label className="cbtq-optlabel">Points:</Form.Label>
                       <Form.Control
                         type="number"
                         placeholder="10"
                         value={question.points || 10}
                         onChange={(e) => handleQuestionChange(questionIndex, 'points', parseInt(e.target.value))}
-                        className='form-control elegant-input shadow-input'
+                        className='form-control'
                       />
                     </Form.Group>
                   </>
                 )}
               </div>
             ))}
-              <Button variant="info" onClick={addNewQuestion} style={{ marginTop: '20px' }}>
-                  Add Question
+              <Button className="cbtq-btn green" style={{ marginTop: '16px' }} onClick={addNewQuestion}>
+                  <RiAddLine /> Add Question
                 </Button>
                 </div>
             </Form>
           </Modal.Body>
-          <Modal.Footer style={{ paddingBottom: '120px' }}>
-            <Button variant="secondary" onClick={() => setShowModal(false)}>
-              Close
-            </Button>
-            <Button variant="primary" onClick={isEditing ? handleSaveEditQuestion : handleSaveQuestion}>
-              {buttonText}
+          <Modal.Footer className="cbtq-modal-foot">
+            <button type="button" className="cbtq-cancel" onClick={() => setShowModal(false)}>
+              <RiCloseLine /> Close
+            </button>
+            <Button className="cbtq-btn green" onClick={isEditing ? handleSaveEditQuestion : handleSaveQuestion}>
+              {isEditing ? <RiEditLine /> : <RiAddLine />} {buttonText}
             </Button>
           </Modal.Footer>
         </Modal>
 
-        {/* Custom Alert Modal */}
-        <Modal show={showCustomAlert} onHide={() => setShowCustomAlert(false)} centered>
-  <Modal.Header closeButton>
-    <Modal.Title style={{ color: 'green', fontWeight: '700' }}>Select Question Entry Method</Modal.Title>
-  </Modal.Header>
-  <Modal.Body>
-    {sessionType === 'objective' ? (
-      <>
-        <p style={{ fontSize: '16px', fontWeight: '500', color: '#333' }}>
-          How would you like to add objective questions?
-        </p>
-        <div style={{ display: 'flex', justifyContent: 'space-around', marginTop: '20px' }}>
-          <Button variant="primary" onClick={handleManualEntry} style={{ width: '45%' }}>
-            Insert Questions Manually
-          </Button>
-          <Button variant="success" onClick={handleDocumentUpload} style={{ width: '45%' }}>
-            Upload from File
-          </Button>
-        </div>
-      </>
-    ) : (
-      <>
-        <p style={{ fontSize: '16px', fontWeight: '500', color: '#333' }}>
-          How would you like to add {sessionType} questions?
-        </p>
-        <div style={{ display: 'flex', justifyContent: 'space-around', marginTop: '20px' }}>
-          <Button variant="primary" onClick={handleManualEntry} style={{ width: '45%' }}>
-            Add Manually
-          </Button>
-          <Button variant="success" onClick={handleDocumentUpload} style={{ width: '45%' }}>
-            Upload JSON File
-          </Button>
-        </div>
-        <small className="text-muted" style={{display: 'block', marginTop: '15px', textAlign: 'center'}}>
-          {sessionType === 'completion'
-            ? '💡 Manual: Enter question, expected answers, synonyms, and keywords'
-            : '💡 Manual: Enter question, expected answer, keywords, and minimum words'
-          }
-        </small>
-      </>
-    )}
-  </Modal.Body>
-</Modal>
+        {/* Custom Alert Modal — entry method chooser */}
+        <Modal show={showCustomAlert} onHide={() => setShowCustomAlert(false)} centered contentClassName="cbtq-modal-content">
+          <Modal.Header className="cbtq-modal-head" closeButton closeVariant="white">
+            <Modal.Title>
+              <div className="t">Select Question Entry Method</div>
+              <div className="s">
+                {(SESSION_TYPES[sessionType] || SESSION_TYPES.objective).label} session — how would you like to add questions?
+              </div>
+            </Modal.Title>
+          </Modal.Header>
+          <Modal.Body className="cbtq-modal-body" style={{ paddingBottom: '20px' }}>
+            <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
+              <button type="button" className="cbtq-choice manual" onClick={handleManualEntry}>
+                <span className="ic"><RiFileEditLine /></span>
+                {sessionType === 'objective' ? 'Insert Questions Manually' : 'Add Manually'}
+                <span className="hint">
+                  {sessionType === 'objective'
+                    ? 'Type the question and its answer options inline'
+                    : sessionType === 'completion'
+                      ? 'Enter question, expected answers, synonyms and keywords'
+                      : 'Enter question, expected answer, keywords and minimum words'}
+                </span>
+              </button>
+              <button type="button" className="cbtq-choice upload" onClick={handleDocumentUpload}>
+                <span className="ic"><RiUploadCloud2Line /></span>
+                {sessionType === 'objective' ? 'Upload from File' : 'Upload JSON File'}
+                <span className="hint">Use the downloaded template as a guide</span>
+              </button>
+            </div>
+          </Modal.Body>
+        </Modal>
     </div>
   );
 };

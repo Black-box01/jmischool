@@ -6,6 +6,8 @@ import { supabase } from '../supabaseClient';
 import '../styles/settings.css';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import Modal from 'react-bootstrap/Modal';
+import { logAction } from '../api/auditLog';
 // import XLSX from 'xlsx'; // Unused import removed
 
 // Main Settings Component
@@ -260,11 +262,156 @@ const processImages = async (contentArray) => {
       }
 
     toast.success('Settings saved successfully!');
+    
+    // Audit: settings saved
+    logAction(supabase, {
+      email: user?.user_metadata?.email,
+      role: 'admin',
+      action: 'settings_save',
+      targetTable: 'jmis_settings',
+      details: { session, term },
+    });
   } catch (e) {
     console.error('Error saving settings:', e);
     toast.error('Failed to save settings. Please try again.');
   } finally {
       setLoading(false); // Set loading state to false
+  }
+};
+
+// ---------- F3/F5: Start New Session (archive results + optional promotion) ----------
+const CLASS_SEQUENCE = [
+  'Creche', 'PreNursery1', 'PreNursery2', 'Nursery 1', 'Nursery 2',
+  'Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5',
+  'JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3',
+];
+
+const [showSessionModal, setShowSessionModal] = useState(false);
+const [newSessionLabel, setNewSessionLabel] = useState('');
+const [promoteStudents, setPromoteStudents] = useState(true);
+const [promotionPreview, setPromotionPreview] = useState([]);
+const [runningSession, setRunningSession] = useState(false);
+
+const normalizeCls = (v) => (v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+const buildPromotionPreview = async () => {
+  try {
+    const { data, error } = await supabase.from('jmis_student').select('id, name, class');
+    if (error) throw error;
+    setPromotionPreview((data || []).map((s) => {
+      const idx = CLASS_SEQUENCE.findIndex((c) => normalizeCls(c) === normalizeCls(s.class));
+      const next = idx >= 0 && idx < CLASS_SEQUENCE.length - 1 ? CLASS_SEQUENCE[idx + 1] : null;
+      return { id: s.id, name: s.name, from: s.class, to: next || s.class, held: !next };
+    }));
+  } catch (e) {
+    console.error('Promotion preview failed:', e);
+    toast.error('Failed to build promotion preview');
+  }
+};
+
+// Copy all jmis_result rows into jmis_result_history (paged, raw passthrough).
+// Deletes the source rows ONLY after the inserted count matches the source count.
+const archiveResultsToHistory = async () => {
+  let from = 0;
+  let sourceCount = 0;
+  let insertedOk = 0;
+  for (;;) {
+    const { data, error } = await supabase.from('jmis_result').select('*').range(from, from + 999);
+    if (error) throw error;
+    const rows = data || [];
+    if (rows.length === 0) break;
+    sourceCount += rows.length;
+    for (let i = 0; i < rows.length; i += 500) {
+      // drop id so the history table assigns fresh keys; keep every other column raw
+      const chunk = rows.slice(i, i + 500).map(({ id, ...rest }) => ({ ...rest, archived_session: session }));
+      const { error: insErr } = await supabase.from('jmis_result_history').insert(chunk);
+      if (insErr) throw insErr;
+      insertedOk += chunk.length;
+    }
+    if (rows.length < 1000) break;
+    from += 1000;
+  }
+  if (insertedOk !== sourceCount) {
+    throw new Error(`Archive verification failed (${insertedOk}/${sourceCount} rows copied) — nothing was deleted`);
+  }
+  if (sourceCount > 0) {
+    const { error: delErr } = await supabase.from('jmis_result').delete().not('id', 'is', null);
+    if (delErr) throw delErr;
+  }
+  return sourceCount;
+};
+
+// Bulk class upgrade, one query per transition, highest class first so no
+// student is promoted twice in the same run. Top class (SS3) is held back.
+const promoteAllStudents = async () => {
+  let moved = 0;
+  for (let i = CLASS_SEQUENCE.length - 2; i >= 0; i--) {
+    const fromCls = CLASS_SEQUENCE[i];
+    const toCls = CLASS_SEQUENCE[i + 1];
+    const { data, error } = await supabase
+      .from('jmis_student')
+      .update({ class: toCls })
+      .eq('class', fromCls)
+      .select('id');
+    if (error) throw error;
+    moved += (data || []).length;
+  }
+  return moved;
+};
+
+const handleStartNewSession = async () => {
+  if (!newSessionLabel.trim()) {
+    toast.warn('Enter the new session label first');
+    return;
+  }
+  const previousSession = session;
+  setRunningSession(true);
+  try {
+    // 1. Archive current results (abort-safe: delete only after verified copy)
+    const archived = await archiveResultsToHistory();
+    logAction(supabase, {
+      email: user?.user_metadata?.email,
+      role: 'admin',
+      action: 'results_archive',
+      targetTable: 'jmis_result_history',
+      details: { previousSession, rowsArchived: archived },
+    });
+
+    // 2. Optional class promotion
+    let moved = 0;
+    if (promoteStudents) {
+      moved = await promoteAllStudents();
+      logAction(supabase, {
+        email: user?.user_metadata?.email,
+        role: 'admin',
+        action: 'student_promotion',
+        targetTable: 'jmis_student',
+        details: { previousSession, studentsPromoted: moved },
+      });
+    }
+
+    // 3. Update settings: new session, reset term, append session history
+    const { data: cur } = await supabase.from('jmis_settings').select('session_history').eq('user_id', user.id).maybeSingle();
+    const history = Array.isArray(cur?.session_history) ? cur.session_history : [];
+    history.push({ session: previousSession, endedAt: new Date().toISOString(), resultsArchived: archived });
+    const { error: setErr } = await supabase
+      .from('jmis_settings')
+      .update({ session: newSessionLabel.trim(), term: '1st Term', session_history: history })
+      .eq('user_id', user.id);
+    if (setErr) throw setErr;
+
+    setSession(newSessionLabel.trim());
+    setTerm('1st Term');
+
+    toast.success(`New session started — ${archived} result rows archived, ${moved} students promoted`);
+    setShowSessionModal(false);
+    setNewSessionLabel('');
+    setPromotionPreview([]);
+  } catch (e) {
+    console.error('New session run failed:', e);
+    toast.error('New session failed: ' + e.message);
+  } finally {
+    setRunningSession(false);
   }
 };
 
@@ -494,6 +641,80 @@ const handleRemoveDetail = (index) => {
                                     <button className="btn" disabled>Only For Admins</button>
                                 )}
               </div>
+
+              {/* F3/F5: Academic Session Manager */}
+              {userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email) && (
+              <div className="settings-section" style={{ border: '1px solid #e0a800', borderRadius: 8, padding: 16, marginBottom: 24 }}>
+                <h2 className="settings-subheading">Academic Session Manager</h2>
+                <p>
+                  Starting a new session copies <b>all results</b> into the result history (viewable later by
+                  session &amp; term), optionally <b>promotes every student</b> to the next class
+                  (SS3 students are held back) and resets the term to <b>1st Term</b>.
+                  Download a backup from Data Tools first.
+                </p>
+                <button className="btn btn-warning" onClick={() => { setShowSessionModal(true); buildPromotionPreview(); }}>
+                  Start New Session…
+                </button>
+
+                <Modal show={showSessionModal} onHide={() => setShowSessionModal(false)} size="lg" centered>
+                  <Modal.Header closeButton>
+                    <Modal.Title className="fs-5">Confirm — Start New Session</Modal.Title>
+                  </Modal.Header>
+                  <Modal.Body>
+                    <div className="mb-3">
+                      <label className="form-label">New Session Label</label>
+                      <input
+                        type="text"
+                        className="settings-input"
+                        style={{ width: '100%' }}
+                        placeholder="e.g. 2026/2027"
+                        value={newSessionLabel}
+                        onChange={(e) => setNewSessionLabel(e.target.value)}
+                      />
+                    </div>
+                    <div className="form-check mb-3">
+                      <input
+                        className="form-check-input" type="checkbox" id="promoteCheck"
+                        checked={promoteStudents} onChange={(e) => setPromoteStudents(e.target.checked)}
+                      />
+                      <label className="form-check-label" htmlFor="promoteCheck">
+                        Promote all students to the next class
+                      </label>
+                    </div>
+
+                    <div className="mb-2 fw-bold">This will:</div>
+                    <ul className="mb-3">
+                      <li>Archive all current results for session <b>{session || '(current)'}</b> into history</li>
+                      {promoteStudents && <li>Upgrade every student one class (preview below)</li>}
+                      <li>Set session to <b>{newSessionLabel || '(new label)'}</b> and term to <b>1st Term</b></li>
+                    </ul>
+
+                    {promoteStudents && promotionPreview.length > 0 && (
+                      <div style={{ maxHeight: 220, overflowY: 'auto', border: '1px solid #ddd', borderRadius: 6, padding: 8, fontSize: 13 }}>
+                        <div className="fw-bold mb-1">Promotion preview ({promotionPreview.length} students):</div>
+                        {promotionPreview.slice(0, 50).map((p) => (
+                          <div key={p.id} className="d-flex justify-content-between">
+                            <span>{p.name}</span>
+                            <span>{p.from} → {p.to}{p.held ? ' (held back — top class)' : ''}</span>
+                          </div>
+                        ))}
+                        {promotionPreview.length > 50 && <div className="text-muted">…and {promotionPreview.length - 50} more</div>}
+                      </div>
+                    )}
+                  </Modal.Body>
+                  <Modal.Footer>
+                    <button className="btn btn-secondary" onClick={() => setShowSessionModal(false)} disabled={runningSession}>Cancel</button>
+                    <button
+                      className="btn btn-warning"
+                      disabled={runningSession || !newSessionLabel.trim()}
+                      onClick={handleStartNewSession}
+                    >
+                      {runningSession ? 'Running… (do not close this page)' : 'Confirm & Start New Session'}
+                    </button>
+                  </Modal.Footer>
+                </Modal>
+              </div>
+              )}
               
               {/* Class-Specific Fees Section */}
               <div className="settings-section">

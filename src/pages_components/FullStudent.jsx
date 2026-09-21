@@ -1,28 +1,58 @@
 import * as XLSX from "xlsx";
-import React, { useEffect, useState } from "react";
-import { createClient } from "@supabase/supabase-js";
+import React, { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/router";
-import { NavbarComponent } from "../components/Navbar.jsx";
 import { supabase } from "../supabaseClient.js";
-import { ToastContainer, toast } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
-import emailjs from '@emailjs/browser';
-import { sendEmailNotification } from '../api/emailNotificationService';
-// import { sendEmailNotification } from '../api/emailClient';
+import { ToastContainer, toast } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
+import { Modal } from "react-bootstrap";
+import { sendEmailNotification } from "../api/emailNotificationService";
+import { logAction } from "../api/auditLog";
+import { DEV_EMAILS } from "../utils/authUtils";
+import {
+  RiSearchLine,
+  RiDownloadLine,
+  RiEdit2Line,
+  RiDeleteBin6Line,
+  RiGraduationCapLine,
+  RiInboxLine,
+  RiCameraLine,
+  RiUploadLine,
+  RiSaveLine,
+  RiCloseLine,
+  RiKey2Line,
+} from "react-icons/ri";
+import "../styles/FullStudent.css";
 // EMAIL FUNCTIONALITY COMMENTED OUT FOR VERCEL DEPLOYMENT
+
+const PASSPORT_PLACEHOLDER = "placeholder.png";
+const passportUrl = "https://btnatydmfunhwgoeguus.supabase.co/storage/v1/object/public/passport/";
+
+const genderBadge = (sex) => {
+  const s = (sex || "").toLowerCase();
+  if (s.startsWith("m")) return "male";
+  if (s.startsWith("f")) return "female";
+  return "neutral";
+};
 
 export default function FullStudent() {
   const [user, setUser] = useState();
   const [teacherAuth, setTeacherAuth] = useState([]);
-  const [students, setStudents] = useState([]); // {{ edit_1 }}
-  const [editingStudent, setEditingStudent] = useState(null); // {{ edit_2 }}
-  const [updatedData, setUpdatedData] = useState({}); // {{ edit_3 }}
-  const [filter, setFilter] = useState(""); // {{ edit_1 }}
+  const [students, setStudents] = useState([]);
+  const [editingStudent, setEditingStudent] = useState(null); // student row open in the edit modal
+  const [updatedData, setUpdatedData] = useState({});
+  const [filter, setFilter] = useState("");
   const [enlargedImage, setEnlargedImage] = useState(null); // State for enlarged image view
   const [loading, setLoading] = useState(true); // Add loading state
+  const [saving, setSaving] = useState(false);
   const [userauth, setUserAuth] = useState([]); // State for userauth
+  const [newPassportFile, setNewPassportFile] = useState(null); // F2: new passport image to upload
+  const [passportRemoved, setPassportRemoved] = useState(false); // F2: flag to reset passport to placeholder
   const [devAuth, setDevAuth] = useState([]); // State for devauth
   const [studentResults, setStudentResults] = useState([]); // State for student results tokens
+  // Live camera capture (passport photo) — getUserMedia stream shown in a modal
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
   // Safely initialize router
     let router;
     let isRouterAvailable = false;
@@ -70,7 +100,6 @@ export default function FullStudent() {
         if (devData.error) {
           console.error('Dev Auth Error:', devData.error);
         } else {
-          console.log('Dev Auth Data:', devData.data);
           setDevAuth(devData.data || []);
         }
         
@@ -120,8 +149,21 @@ export default function FullStudent() {
     initializeData();
   }, [router]);
 
-  const handleEditClick = (student) => { // {{ edit_5 }}
+  const isAdminUser = !!(userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email));
+  // Dev emails are hard-coded fallbacks (authUtils) so token columns work even if devauth is empty
+  const isDevUser = !!(
+    DEV_EMAILS.includes((user?.user_metadata?.email || "").toLowerCase()) ||
+    DEV_EMAILS.includes((user?.email || "").toLowerCase()) ||
+    (devAuth && devAuth.some && (
+      devAuth.some(auth => auth.email === user?.user_metadata?.email) ||
+      devAuth.some(auth => auth.email === user?.email)
+    ))
+  );
+
+  const handleEditClick = (student) => {
     setEditingStudent(student);
+    setNewPassportFile(null);
+    setPassportRemoved(false);
     const studentResult = studentResults.find(r => String(r.studentId) === String(student.id)) || {};
     setUpdatedData({ 
       id: student.id, 
@@ -134,8 +176,105 @@ export default function FullStudent() {
     });
   };
 
-  const handleSaveClick = async () => { 
+  const closeEditor = () => {
+    setEditingStudent(null);
+    setNewPassportFile(null);
+    setPassportRemoved(false);
+    closeCamera();
+  };
+
+  // ---- live camera capture (real device camera, not a file picker) ----
+  const stopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+  };
+
+  const closeCamera = () => {
+    setCameraOpen(false);
+    stopCamera();
+  };
+
+  const openCamera = async () => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      toast.error("Camera not available in this browser — use Upload instead");
+      return;
+    }
     try {
+      // prefers the rear camera on phones, falls back to any available camera
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+      } catch (err) {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
+      streamRef.current = stream;
+      setCameraOpen(true);
+    } catch (err) {
+      console.error("Camera start error:", err);
+      toast.error("Camera unavailable or permission denied — use Upload instead");
+    }
+  };
+
+  // attach the stream to the <video> once the modal is rendered
+  useEffect(() => {
+    if (cameraOpen && videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+      videoRef.current.play().catch(() => { /* autoplay blocked — srcObject still shows */ });
+    }
+  }, [cameraOpen]);
+
+  // never leave the camera lamp on after leaving the page
+  useEffect(() => stopCamera, []);
+
+  const capturePhoto = () => {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth) {
+      toast.error("Camera is not ready yet — hold on a second");
+      return;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d")?.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) {
+          toast.error("Could not capture photo");
+          return;
+        }
+        const file = new File([blob], `passport-capture-${Date.now()}.jpg`, { type: "image/jpeg" });
+        setNewPassportFile(file);
+        setPassportRemoved(false);
+        toast.success("Photo captured — save to upload");
+        closeCamera();
+      },
+      "image/jpeg",
+      0.9
+    );
+  };
+
+  // F2: upload a new passport image to the 'passport' bucket, returns filename
+  const uploadNewPassport = async (file, studentId) => {
+    const fileExt = file.name.split('.').pop();
+    const fileName = `${Date.now()}_${studentId}.${fileExt}`;
+    const { error } = await supabase.storage.from('passport').upload(fileName, file);
+    if (error) throw error;
+    return fileName; // store filename only (display prepends passportUrl)
+  };
+
+  const handleSaveClick = async () => { 
+    setSaving(true);
+    try {
+      // F2: resolve passport value (new upload > removal to placeholder > unchanged)
+      let passportValue;
+      if (newPassportFile) {
+        passportValue = await uploadNewPassport(newPassportFile, updatedData.id);
+      } else if (passportRemoved) {
+        passportValue = PASSPORT_PLACEHOLDER;
+      }
+
       // Update jmis_student (only token)
       const { error: studentError } = await supabase
         .from('jmis_student')
@@ -144,7 +283,8 @@ export default function FullStudent() {
           class: updatedData.class, 
           sex: updatedData.sex, 
           parentcontact: updatedData.parentcontact,
-          token: updatedData.token 
+          token: updatedData.token,
+          ...(passportValue !== undefined && { passport: passportValue })
         })
         .eq('id', updatedData.id);
 
@@ -180,7 +320,23 @@ Token Count: ${updatedData.tokenCount || 0}`;
         console.error('Error sending email notification:', error);
       }
 
-      setEditingStudent(null);
+      closeEditor();
+
+      // Audit: student edited (+ optional passport change)
+      logAction(supabase, {
+        email: user?.user_metadata?.email,
+        role: 'admin',
+        action: 'student_edit',
+        targetTable: 'jmis_student',
+        recordId: updatedData.id,
+        details: {
+          name: updatedData.name,
+          class: updatedData.class,
+          passportUpdated: !!newPassportFile,
+          passportRemoved: !!passportRemoved,
+        },
+      });
+
       // Re-fetch data to get updated values
       const [newStudentData, newResultData] = await Promise.all([
         supabase.from('jmis_student').select('*'),
@@ -189,15 +345,17 @@ Token Count: ${updatedData.tokenCount || 0}`;
       
       setStudents(newStudentData.data || []);
       setStudentResults(newResultData.data || []);
-      toast.success('Student Info Edited Successfully');
+      toast.success('Student info updated successfully');
     } catch (error) {
       console.error('Error saving student info:', error);
       toast.error('Failed to update student info');
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleDeleteClick = async (id) => { // {{ edit_7 }}
-    // First, get the student details before deleting
+  const handleDeleteClick = async (id) => {
+    // Confirm before removing a student and their results
     const { data: studentData, error: fetchError } = await supabase
       .from('jmis_student')
       .select('*')
@@ -207,6 +365,10 @@ Token Count: ${updatedData.tokenCount || 0}`;
     if (fetchError) {
       console.error('Error fetching student data:', fetchError);
       toast.error('Error fetching student data');
+      return;
+    }
+
+    if (!window.confirm(`Delete ${studentData.name} (${studentData.class}) and all of their results? This cannot be undone.`)) {
       return;
     }
 
@@ -253,280 +415,350 @@ Student Class: ${studentData.class}`;
       const { data } = await supabase.from('jmis_student').select('*');
       setStudents(data);
       toast.success('Student and associated results deleted successfully');
+
+      logAction(supabase, {
+        email: user?.user_metadata?.email,
+        role: 'admin',
+        action: 'student_delete',
+        targetTable: 'jmis_student',
+        recordId: id,
+        details: { name: studentData.name, class: studentData.class },
+      });
     }
   };
 
-  const exportToExcel = () => { // {{ edit_2 }}
+  const exportToExcel = () => {
     const ws = XLSX.utils.json_to_sheet(students); // Convert students data to a worksheet
     const wb = XLSX.utils.book_new(); // Create a new workbook
     XLSX.utils.book_append_sheet(wb, ws, "Students"); // Append the worksheet to the workbook
     XLSX.writeFile(wb, "students_data.xlsx"); // Export the workbook as an Excel file
   };
 
-  const passportUrl = 'https://btnatydmfunhwgoeguus.supabase.co/storage/v1/object/public/passport/'
+  const filtered = students.filter(student =>
+    (student.name || "").toLowerCase().includes(filter.toLowerCase()) || // Filter by name
+    (student.class || "").toLowerCase().includes(filter.toLowerCase()) // Filter by class
+  );
+
+  // Passport src shown in the editor, reflecting pending upload/remove
+  const editorPassportSrc =
+    passportRemoved ? `${passportUrl}${PASSPORT_PLACEHOLDER}`
+      : newPassportFile ? URL.createObjectURL(newPassportFile)
+        : `${passportUrl}${editingStudent?.passport || PASSPORT_PLACEHOLDER}`;
+
+  if (loading) {
+    return (
+      <div className="fs-page" style={{ textAlign: "center", padding: "90px 16px", color: "var(--text-secondary, #888)" }}>
+        <div className="spinner-border" role="status" style={{ width: "3rem", height: "3rem" }}>
+          <span className="visually-hidden">Loading...</span>
+        </div>
+        <div style={{ marginTop: 14, fontSize: 14 }}>Verifying credentials…</div>
+      </div>
+    );
+  }
+
+  // Same access model as before: admins only (dev emails included via fallback)
+  if (!isAdminUser && !isDevUser) {
+    return (
+      <div className="fs-page" style={{ display: "flex", justifyContent: "center", paddingTop: 70 }}>
+        <div style={{
+          width: "min(560px, 92vw)",
+          padding: 36,
+          backgroundColor: "var(--card-bg, #fff)",
+          border: "1px solid var(--card-border, #eee)",
+          borderRadius: 14,
+          boxShadow: "0 4px 16px var(--shadow-color, rgba(0,0,0,.1))",
+          textAlign: "center",
+        }}>
+          <h2 style={{ marginBottom: 12, color: "var(--text-primary, #222)", fontWeight: 800 }}>User not authorised</h2>
+          <p style={{ marginBottom: 26, color: "#d64550" }}>
+            Please login with proper credentials or check your internet connection.
+          </p>
+          <button
+            onClick={() => { isRouterAvailable ? router.push('/login') : (window.location.href = '/login'); }}
+            className="fs-export"
+            style={{ margin: "0 auto" }}
+          >
+            Go to Login
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="flex flex-col items-center justify-start min-h-screen py-5 w-full">
-      <div className="flex flex-col items-center justify-center">
-        {/* Show loading indicator while verifying credentials */}
-        {loading ? (
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'center',
-              alignItems: 'center',
-              height: '100vh',
-              backgroundColor: '#f0f2f5',
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'center',
-                alignItems: 'center',
-              }}
-            >
-              <div className="spinner-border" role="status" style={{ width: '3rem', height: '3rem', marginBottom: '1rem' }}>
-                <span className="visually-hidden">Loading...</span>
+    <div className="fs-page">
+      <ToastContainer />
+
+      {/* Header */}
+      <div className="fs-head">
+        <div>
+          <h1 className="fs-title">Full Student Records</h1>
+          <p className="fs-sub">Browse, edit and export every enrolled student.</p>
+        </div>
+        <div className="fs-pills">
+          <span className="fs-pill"><RiGraduationCapLine /> <span className="k">Total</span> {students.length}</span>
+          <span className="fs-pill"><span className="k">Showing</span> {filtered.length}</span>
+        </div>
+      </div>
+
+      {/* Toolbar */}
+      <div className="fs-toolbar">
+        <div className="fs-search">
+          <span className="fs-search-ic"><RiSearchLine /></span>
+          <input
+            type="text"
+            placeholder="Search by name or class…"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            aria-label="Filter students"
+          />
+        </div>
+        {isAdminUser ? (
+          <button onClick={exportToExcel} className="fs-export">
+            <RiDownloadLine /> Export to Excel
+          </button>
+        ) : (
+          <button className="fs-export" disabled>Only For Admins</button>
+        )}
+      </div>
+
+      {/* Table */}
+      <div className="fs-card">
+        <div className="fs-tablewrap">
+          <table className="fs-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Passport</th>
+                <th>Name</th>
+                <th>Class</th>
+                <th>Gender</th>
+                <th>Parent Contact</th>
+                {isDevUser && (
+                  <>
+                    <th>Token</th>
+                    <th>Token Count</th>
+                  </>
+                )}
+                <th style={{ textAlign: "right" }}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((student, index) => {
+                const studentResult = studentResults.find(r => String(r.studentId) === String(student.id));
+                return (
+                  <tr key={student.id}>
+                    <td>{index + 1}</td>
+                    <td>
+                      <img
+                        src={`${passportUrl}${student.passport || PASSPORT_PLACEHOLDER}`}
+                        alt={`${student.name}'s passport`}
+                        className="fs-avatar"
+                        onClick={() => setEnlargedImage(`${passportUrl}${student.passport || PASSPORT_PLACEHOLDER}`)}
+                      />
+                    </td>
+                    <td className="fs-name">{student.name}</td>
+                    <td>{student.class}</td>
+                    <td><span className={`fs-badge ${genderBadge(student.sex)}`}>{student.sex || "—"}</span></td>
+                    <td className="fs-muted">{student.parentcontact || "—"}</td>
+                    {isDevUser && (
+                      <>
+                        <td>{student.token || studentResult?.token || "N/A"}</td>
+                        <td>{studentResult?.tokenCount ?? 0}</td>
+                      </>
+                    )}
+                    <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                      {isAdminUser ? (
+                        <>
+                          <button onClick={() => handleEditClick(student)} className="fs-btn edit">
+                            <RiEdit2Line /> Edit
+                          </button>{" "}
+                          <button onClick={() => handleDeleteClick(student.id)} className="fs-btn del">
+                            <RiDeleteBin6Line />
+                          </button>
+                        </>
+                      ) : (
+                        <span className="fs-muted">—</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+              {filtered.length === 0 && (
+                <tr>
+                  <td colSpan={isDevUser ? 9 : 7}>
+                    <div className="fs-empty">
+                      <span className="fs-empty-ic"><RiInboxLine /></span>
+                      {students.length === 0 ? "No students registered yet." : "No students match your search."}
+                    </div>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* ---------- Edit student modal (replaces inline row editing, which let fields
+              slide behind the fixed sidebar when the row stretched) ---------- */}
+      <Modal
+        show={!!editingStudent}
+        onHide={closeEditor}
+        size="lg"
+        centered
+        contentClassName="fs-modal-content"
+      >
+        <Modal.Header className="fs-modal-head" closeButton closeVariant="white">
+          <Modal.Title>
+            <div className="t">Edit Student</div>
+            <div className="s">{editingStudent?.name} · {editingStudent?.class}</div>
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body className="fs-modal-body">
+          {/* Passport block */}
+          <div className="fs-passport">
+            <img
+              src={editorPassportSrc}
+              alt="Student passport"
+              style={{ cursor: "pointer" }}
+              onClick={() => setEnlargedImage(editorPassportSrc)}
+            />
+            <div>
+              <div className="lbl">Passport Photo</div>
+              <div className="hint">
+                {newPassportFile ? "New photo selected — save to upload." : passportRemoved ? "Will be reset to the default placeholder." : "Upload a new photo or remove the current one."}
               </div>
-              <div>Verifying credentials...</div>
+              <div className="fs-passport-actions">
+                <label className="fs-mini-btn" style={{ marginBottom: 0 }}>
+                  <RiUploadLine /> Upload
+                  <input type="file" accept="image/*" style={{ display: "none" }}
+                    onChange={(e) => { if (e.target.files?.[0]) { setNewPassportFile(e.target.files[0]); setPassportRemoved(false); } }} />
+                </label>
+                <button type="button" className="fs-mini-btn" style={{ marginBottom: 0 }} onClick={openCamera}>
+                  <RiCameraLine /> Camera
+                </button>
+                <button type="button" className="fs-mini-btn danger"
+                  onClick={() => { setPassportRemoved(true); setNewPassportFile(null); }}>
+                  <RiDeleteBin6Line /> Remove
+                </button>
+              </div>
             </div>
           </div>
-        ) : (userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email)) ? (
-            <div>
-            {/* <NavbarComponent /> */}
-                  <ToastContainer />
-              <div className="m-5">
-              <h2>All Student Information</h2>
-              {userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email) ? (
-                <button onClick={exportToExcel} className="btn btn-success mt-3">Export to Excel</button> 
-                ) : (
-                                <button className="btn" disabled>Only For Admins</button>
-                              )}
-                <div className="table-responsive"> 
-                  <br />
-                  <input // {{ edit_2 }}
+
+          {/* Fields */}
+          <div className="fs-grid">
+            <div className="fs-field">
+              <label>Full Name</label>
+              <input
+                type="text"
+                className="form-control"
+                value={updatedData.name || ""}
+                onChange={(e) => setUpdatedData({ ...updatedData, name: e.target.value })}
+              />
+            </div>
+            <div className="fs-field">
+              <label>Class</label>
+              <input
+                type="text"
+                className="form-control"
+                value={updatedData.class || ""}
+                onChange={(e) => setUpdatedData({ ...updatedData, class: e.target.value })}
+              />
+            </div>
+            <div className="fs-field">
+              <label>Gender</label>
+              <input
+                type="text"
+                className="form-control"
+                list="fs-sex-options"
+                value={updatedData.sex || ""}
+                onChange={(e) => setUpdatedData({ ...updatedData, sex: e.target.value })}
+              />
+              <datalist id="fs-sex-options">
+                <option value="Male" />
+                <option value="Female" />
+              </datalist>
+            </div>
+            <div className="fs-field">
+              <label>Parent Contact</label>
+              <input
+                type="text"
+                className="form-control"
+                value={updatedData.parentcontact || ""}
+                onChange={(e) => setUpdatedData({ ...updatedData, parentcontact: e.target.value })}
+              />
+            </div>
+          </div>
+
+          {/* Dev-only token fields */}
+          {isDevUser && (
+            <div className="fs-devbox">
+              <div className="cap"><RiKey2Line /> Access Token (developer only)</div>
+              <div className="fs-grid">
+                <div className="fs-field">
+                  <label>Token</label>
+                  <input
                     type="text"
-                    placeholder="Filter by name or class"
-                    value={filter}
-                    onChange={(e) => setFilter(e.target.value)}
-                    style={{
-                      padding: 10,
-                      borderRadius: 5,
-                      borderWidth: 1,
-                      width: '60%',
-                      marginLeft: '20%',
-                    }}
-                    className="home-input"
+                    className="form-control"
+                    value={updatedData.token || ""}
+                    onChange={(e) => setUpdatedData({ ...updatedData, token: e.target.value })}
                   />
-                  <table className="table table-striped mt-4">
-                    <thead>
-                      <tr>
-                        <th>Serial No</th>
-                        <th>Passport</th>
-                        <th>Name</th>
-                        <th>Class</th>
-                        <th>Gender</th>
-                        <th>Parent Contact</th>
-                        {(() => {
-                          const isDev = devAuth && devAuth.some(auth => 
-                            auth.email === user?.email || 
-                            auth.email === user?.user_metadata?.email
-                          );
-                          console.log('Is Dev User:', isDev);
-                          if (isDev) {
-                            return (
-                              <>
-                                <th>Token</th>
-                                <th>Token Count</th>
-                              </>
-                            );
-                          }
-                          return null;
-                        })()}
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {students
-                        .filter(student => 
-                          student.name.toLowerCase().includes(filter.toLowerCase()) || // Filter by name
-                          student.class.toLowerCase().includes(filter.toLowerCase()) // Filter by class
-                        )
-                        .map((student, index) => ( // {{ edit_8 }}
-                          <tr key={student.id}>
-                            <td>{index + 1}</td>
-                            <td>
-        <img
-          src={`${passportUrl}${student.passport}`}
-          alt={`${student.name}'s passport`}
-          style={{ width: '70px', height: '50px', borderRadius: '50%', cursor: 'pointer' }}
-          onClick={() => setEnlargedImage(`${passportUrl}${student.passport}`)}
-        />
-      </td>
-                            <td>
-                              {editingStudent?.id === student.id ? (
-                                <input
-                                  type="text"
-                                  value={updatedData.name}
-                                  onChange={(e) => setUpdatedData({ ...updatedData, name: e.target.value })}
-                                />
-                              ) : (
-                                student.name
-                              )}
-                            </td>
-                            <td>
-                              {editingStudent?.id === student.id ? (
-                                <input
-                                  type="text"
-                                  value={updatedData.class}
-                                  onChange={(e) => setUpdatedData({ ...updatedData, class: e.target.value })}
-                                />
-                              ) : (
-                                student.class
-                              )}
-                            </td>
-                            <td>
-                              {editingStudent?.id === student.id ? (
-                                <input
-                                  type="text"
-                                  value={updatedData.sex}
-                                  onChange={(e) => setUpdatedData({ ...updatedData, sex: e.target.value })}
-                                />
-                              ) : (
-                                student.sex
-                              )}
-                            </td>
-                            <td>
-                              {editingStudent?.id === student.id ? (
-                                <input
-                                  type="text"
-                                  value={updatedData.parentcontact}
-                                  onChange={(e) => setUpdatedData({ ...updatedData, parentcontact: e.target.value })}
-                                />
-                              ) : (
-                                student.parentcontact
-                              )}
-                            </td>
-                            {(() => {
-                              const isDev = devAuth && devAuth.some(auth => 
-                                auth.email === user?.email || 
-                                auth.email === user?.user_metadata?.email
-                              );
-                              if (isDev) {
-                                return (
-                                  <>
-                                    <td>
-                                      {editingStudent?.id === student.id ? (
-                                        <input
-                                          type="text"
-                                          value={updatedData.token}
-                                          onChange={(e) => setUpdatedData({ ...updatedData, token: e.target.value })}
-                                        />
-                                      ) : (() => {
-                                        const studentResult = studentResults.find(r => String(r.studentId) === String(student.id));
-                                        return student.token || studentResult?.token || "N/A";
-                                      })()}
-                                    </td>
-                                    <td>
-                                      {editingStudent?.id === student.id ? (
-                                        <input
-                                          type="number"
-                                          value={updatedData.tokenCount}
-                                          onChange={(e) => setUpdatedData({ ...updatedData, tokenCount: parseInt(e.target.value) || 0 })}
-                                        />
-                                      ) : (() => {
-                                        const studentResult = studentResults.find(r => String(r.studentId) === String(student.id));
-                                        console.log(`Matching student ${student.id}:`, studentResult);
-                                        const count = studentResult ? studentResult.tokenCount : 0;
-                                        return count !== null && count !== undefined ? count : 0;
-                                      })()}
-                                    </td>
-                                  </>
-                                );
-                              }
-                              return null;
-                            })()}
-                            <td>
-                              {userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email) ? (
-                                editingStudent?.id === student.id ? (
-                                  <div className="d-flex gap-2">
-                                    <button onClick={handleSaveClick} className="btn btn-success">Save</button>
-                                    <button onClick={() => setEditingStudent(null)} className="btn btn-secondary">Cancel</button>
-                                  </div>
-                                ) : (
-                                  <div className="d-flex gap-2">
-                                    <button onClick={() => handleEditClick(student)} className="btn btn-primary">Edit</button>
-                                    <button onClick={() => handleDeleteClick(student.id)} className="btn btn-danger">Delete</button>
-                                  </div>
-                                )
-                              ) : (
-                                <button className="btn" disabled>Only For Admins</button>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                    </tbody>
-                  </table>
+                </div>
+                <div className="fs-field">
+                  <label>Token Count</label>
+                  <input
+                    type="number"
+                    className="form-control"
+                    value={updatedData.tokenCount || 0}
+                    onChange={(e) => setUpdatedData({ ...updatedData, tokenCount: parseInt(e.target.value) || 0 })}
+                  />
                 </div>
               </div>
             </div>
-        ) : (
-          <div
-          style={{
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
-            height: '100vh',
-            backgroundColor: '#f0f2f5',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'center',
-              alignItems: 'center',
-              width: '60%',
-              padding: '40px',
-              backgroundColor: 'var(--card-bg, #fff)',
-              borderRadius: '10px',
-              boxShadow: '0 4px 8px var(--shadow-color, rgba(0, 0, 0, 0.1))',
-              textAlign: 'center',
-            }}
-          >
-            <h1 style={{ marginBottom: '20px', color: '#333' }}>
-              User not authorised
-            </h1>
-            <p style={{ marginBottom: '40px', color: 'red' }}>
-              Please login with proper credentials or check your internet connection.
-            </p>
-            <button
-              onClick={() => {
-                if (isRouterAvailable) {
-                  router.push('/login');
-                } else {
-                  // Fallback to window.location for cases where router is not available
-                  window.location.href = '/login';
-                }
-              }}
-              className="btn btn-primary"
-              style={{
-                padding: '10px 20px',
-                fontSize: '16px',
-                borderRadius: '5px',
-                boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)',
-              }}
-            >
-              Go to Login
-            </button>
-          </div>
-        </div>
-        )}
-      </div>
-      
-      {/* Add the enlarged image modal component */}
+          )}
+        </Modal.Body>
+        <Modal.Footer className="fs-modal-foot">
+          <button className="fs-cancel" onClick={closeEditor}>
+            <RiCloseLine className="me-1" /> Cancel
+          </button>
+          <button className="fs-save" onClick={handleSaveClick} disabled={saving}>
+            {saving ? <span className="spinner-border spinner-border-sm" role="status" /> : <RiSaveLine />}
+            {saving ? "Saving…" : "Save Changes"}
+          </button>
+        </Modal.Footer>
+      </Modal>
+
+      {/* ---------- Live camera capture (stacks above the edit modal) ---------- */}
+      <Modal
+        show={cameraOpen}
+        onHide={closeCamera}
+        centered
+        contentClassName="fs-modal-content"
+        dialogClassName="fs-camera-modal"
+      >
+        <Modal.Header className="fs-modal-head" closeButton closeVariant="white">
+          <Modal.Title>
+            <div className="t">Take Photo</div>
+            <div className="s">Position the student in frame, then capture</div>
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body className="fs-modal-body text-center">
+          <video ref={videoRef} autoPlay playsInline muted className="fs-camera-video" />
+          <p className="fs-muted" style={{ marginTop: 10, marginBottom: 0 }}>
+            The photo is attached to the form — press Save Changes to upload it.
+          </p>
+        </Modal.Body>
+        <Modal.Footer className="fs-modal-foot">
+          <button className="fs-cancel" onClick={closeCamera}>
+            <RiCloseLine className="me-1" /> Cancel
+          </button>
+          <button className="fs-save" onClick={capturePhoto}>
+            <RiCameraLine /> Capture Photo
+          </button>
+        </Modal.Footer>
+      </Modal>
+
+      {/* Enlarged passport lightbox (kept above the modal) */}
       {enlargedImage && (
         <div 
           style={{
@@ -539,7 +771,7 @@ Student Class: ${studentData.class}`;
             display: 'flex',
             justifyContent: 'center',
             alignItems: 'center',
-            zIndex: 1000,
+            zIndex: 2000,
           }}
           onClick={() => setEnlargedImage(null)} // Close when clicking outside
         >
@@ -558,7 +790,7 @@ Student Class: ${studentData.class}`;
                 maxWidth: '550px',
                 maxHeight: '550px',
                 objectFit: 'contain',
-                borderRadius: '8px',
+                borderRadius: '12px',
               }}
             />
             <button
@@ -586,5 +818,5 @@ Student Class: ${studentData.class}`;
         </div>
       )}
     </div>
-  )
+  );
 }
