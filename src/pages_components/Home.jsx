@@ -11,6 +11,7 @@ import {
   RiTrophyLine,
   RiScanLine,
   RiArrowRightLine,
+  RiCustomerService2Line,
 } from "react-icons/ri";
 import CardComponent from "../components/Card";
 import GraphComponent from "../components/GraphComponent";
@@ -118,6 +119,40 @@ export const Home = () => {
   const [totalStudents, setTotalStudents] = useState(0);
   const [attendance, setAttendance] = useState({ studentsToday: 0, staffToday: 0, studentsTerm: 0, staffTerm: 0 });
   const [recents, setRecents] = useState({ attendance: [], students: [], cbtResults: [], cbtQuestions: [] });
+  const [enquiryStats, setEnquiryStats] = useState({ newCount: 0, overdue: 0, recent: [] });
+
+  // Website enquiries widget — new leads + overdue follow-ups (Phase 3b).
+  // Tolerates a missing jmis_enquiries table (SQL not run yet) by staying 0/empty.
+  useEffect(() => {
+    const loadEnquiries = async () => {
+      try {
+        const today = new Date().toISOString().slice(0, 10);
+        const [fresh, overdue, recent] = await Promise.all([
+          supabase.from("jmis_enquiries").select("*", { count: "exact", head: true }).eq("status", "new"),
+          supabase
+            .from("jmis_enquiries")
+            .select("*", { count: "exact", head: true })
+            .lt("next_follow_up", today)
+            .not("status", "in", "(closed,resolved)"),
+          supabase
+            .from("jmis_enquiries")
+            .select("name, email, enquiry_type, created_at")
+            .eq("status", "new")
+            .order("created_at", { ascending: false })
+            .limit(5),
+        ]);
+        if (fresh.error) return; // table probably missing — widget stays silent
+        setEnquiryStats({
+          newCount: fresh.count || 0,
+          overdue: overdue.error ? 0 : overdue.count || 0,
+          recent: recent.error ? [] : recent.data || [],
+        });
+      } catch (e) {
+        console.warn("Enquiry stats unavailable:", e);
+      }
+    };
+    loadEnquiries();
+  }, []);
 
   // Attendance tracking widgets: count-only queries, no row fetches
   useEffect(() => {
@@ -550,6 +585,49 @@ export const Home = () => {
           </Panel>
         </Col>
       </Row>
+
+      {/* Admin-only: website enquiries follow-up widget */}
+      {!isTeacher && (
+        <Panel
+          className="mb-4"
+          title="Parent Enquiries"
+          icon={<RiCustomerService2Line size={18} />}
+          tone="#e74a3b"
+          chipBg="#fdecea"
+          action={
+            <Link href="/enquiries" className="panel-link">
+              Follow-up pipeline <RiArrowRightLine />
+            </Link>
+          }
+        >
+          <Row className="g-4">
+            <Col sm={4}>
+              <div className="att-big">{enquiryStats.newCount}</div>
+              <div className="stat-sub">new, awaiting reply</div>
+            </Col>
+            <Col sm={4}>
+              <div className="att-big" style={{ color: enquiryStats.overdue ? "#e74a3b" : undefined }}>
+                {enquiryStats.overdue}
+              </div>
+              <div className="stat-sub">overdue follow-ups</div>
+            </Col>
+            <Col sm={4}>
+              <div className="mini-list-title">
+                <RiHistoryLine /> Latest enquiries
+              </div>
+              {enquiryStats.recent.length === 0 ? (
+                <div className="mini-sub">No new enquiries right now.</div>
+              ) : (
+                enquiryStats.recent.slice(0, 2).map((q, i) => (
+                  <div key={`${q.email}-${i}`} className="mini-sub text-truncate">
+                    {q.name} · {q.enquiry_type || "general"}
+                  </div>
+                ))
+              )}
+            </Col>
+          </Row>
+        </Panel>
+      )}
 
       {/* Admin-only: payments analytics */}
       {!isTeacher && (

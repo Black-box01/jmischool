@@ -1,0 +1,88 @@
+// Server-only helpers for privileged API routes (staff/student account
+// provisioning). The service-role key MUST NEVER reach the browser — it is
+// read from process.env here and used exclusively inside route handlers that
+// first verify the caller is a signed-in admin/developer.
+import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
+
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+
+// Mirrors DEV_EMAILS in src/utils/authUtils.js (server copy — keep in sync)
+const DEV_EMAILS = ['blackboxinfo01@gmail.com', 'rhemaexpertsolutions@gmail.com'];
+
+export function anonClient(): SupabaseClient {
+  return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+export function serviceClient(): SupabaseClient {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) {
+    throw new Error('SUPABASE_SERVICE_ROLE_KEY is not configured on the server');
+  }
+  return createClient(SUPABASE_URL, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+// Resolve the caller from the Authorization bearer token the browser app
+// sends (fetch with headers: { Authorization: `Bearer ${session.access_token}` }).
+export async function getCaller(request: Request): Promise<User | null> {
+  const authHeader = request.headers.get('authorization') || '';
+  const token = authHeader.replace(/^Bearer\s+/i, '');
+  if (!token) return null;
+  const client = anonClient();
+  // getUser(jwt) validates an explicit token server-side (no session storage)
+  const { data, error } = await client.auth.getUser(token);
+  if (error || !data?.user) return null;
+  return data.user;
+}
+
+export interface CallerCheck {
+  user: User;
+  email: string;
+  isAdmin: boolean;
+  isDev: boolean;
+}
+
+// Admin or developer only — used by staff/student account provisioning routes.
+export async function requireAdminCaller(request: Request): Promise<CallerCheck | null> {
+  const user = await getCaller(request);
+  if (!user) return null;
+  const email = (user.email || user.user_metadata?.email || '').toLowerCase();
+  if (!email) return null;
+
+  const client = anonClient();
+  const isDev = DEV_EMAILS.includes(email);
+
+  let isAdmin = false;
+  if (!isDev) {
+    const { data } = await client.from('jmis_userauth').select('email');
+    isAdmin = !!data?.some((r: { email?: string }) => (r.email || '').toLowerCase() === email);
+    if (!isAdmin) {
+      // devauth table may also hold additional developers (never fatal)
+      try {
+        const { data: dev } = await client.from('devauth').select('email');
+        isAdmin = !!dev?.some((r: { email?: string }) => (r.email || '').toLowerCase() === email);
+      } catch {
+        /* ignore */
+      }
+    }
+  } else {
+    isAdmin = true; // developers oversee everything
+  }
+
+  if (!isAdmin) return null;
+  return { user, email, isAdmin, isDev: isDev || isAdmin };
+}
+
+// Simple unguessable one-time password: Jmi- + 8 chars from an unambiguous set.
+export function generateTempPassword(): string {
+  const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  let suffix = '';
+  for (const b of bytes) suffix += alphabet[b % alphabet.length];
+  return `Jmi-${suffix}`;
+}

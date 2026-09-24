@@ -842,3 +842,110 @@ html[data-theme="dark"] .ap-modal-foot {
 html[data-theme="dark"] .ap-divider {
   background: #2a2f3a !important;
 }
+
+/* ---------- Small utilities (StaffAccounts) ---------- */
+.ap-btn.sm {
+  padding: 5px 9px;
+  font-size: 0.85rem;
+}
+
+.spin {
+  animation: ap-spin 0.9s linear infinite;
+}
+
+.ap-modal-lg {
+  max-width: 800px;
+  width: 100%;
+}
+
+/* ---------- Enquiries page (Phase 3b) ---------- */
+.ap-muted {
+  color: var(--muted, #6b7280);
+  font-size: 0.85rem;
+}
+
+.grow-1 { flex: 1 1 auto; }
+
+.enq-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 4px;
+}
+
+.enq-chip {
+  border: 1px solid var(--card-border, #e5e7eb);
+  background: var(--card-bg, #fff);
+  color: inherit;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.enq-chip b { margin-left: 4px; }
+.enq-chip:hover { border-color: #4e9f38; }
+.enq-chip.on { background: #1e5128; border-color: #1e5128; color: #fff; }
+.enq-chip.tone-ok.on { background: #1cc88a; border-color: #1cc88a; color: #0b3d29; }
+.enq-chip.tone-warn.on { background: #f6a623; border-color: #f6a623; color: #4a3200; }
+.enq-chip.tone-info.on { background: #36b9cc; border-color: #36b9cc; color: #083344; }
+.enq-chip.tone-danger.on { background: #e74a3b; border-color: #e74a3b; color: #fff; }
+
+tr.enq-row { cursor: pointer; }
+
+.enq-name { font-weight: 700; }
+.enq-msg { max-width: 260px; white-space: normal; font-size: 0.85rem; }
+.enq-overdue { color: #e74a3b; font-weight: 700; }
+
+.enq-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px 18px;
+}
+
+.enq-detail-grid p { margin: 0; }
+
+.enq-message {
+  background: rgba(127, 127, 127, 0.08);
+  border: 1px solid var(--card-border, #e5e7eb);
+  border-radius: 10px;
+  padding: 12px 14px;
+  white-space: pre-wrap;
+  font-size: 0.92rem;
+}
+
+.enq-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.enq-note {
+  border-left: 3px solid #4e9f38;
+  background: rgba(127, 127, 127, 0.06);
+  border-radius: 0 10px 10px 0;
+  padding: 8px 12px;
+  font-size: 0.9rem;
+}
+
+.enq-note-meta {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted, #6b7280);
+  margin-bottom: 2px;
+}
+
+html[data-theme="dark"] .enq-chip {
+  background: #151a24;
+  border-color: #2a2f3a;
+}
+
+html[data-theme="dark"] .enq-message,
+html[data-theme="dark"] .enq-note {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: #2a2f3a;
+}

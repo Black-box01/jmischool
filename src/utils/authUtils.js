@@ -1,6 +1,7 @@
 // Shared role helpers for new feature pages.
 // Existing pages keep their inline checks; new pages should use these.
-// Tables: jmis_userauth (admin), jmis_teacherauth (teacher), devauth (developer).
+// Tables: jmis_userauth (admin), jmis_teacherauth (teacher), devauth (developer),
+// jmis_secretaryauth (secretary — read-only dashboard access).
 
 // Built-in developer accounts — always treated as developer even if the
 // devauth table is missing or does not contain them yet.
@@ -12,10 +13,13 @@ export const DEV_EMAILS = [
 const norm = (e) => (e || '').toLowerCase();
 
 export async function fetchAuthRoles(supabase) {
-  const [adminRes, teacherRes, devRes] = await Promise.allSettled([
+  const [adminRes, teacherRes, devRes, secretaryRes] = await Promise.allSettled([
     supabase.from('jmis_userauth').select('email'),
     supabase.from('jmis_teacherauth').select('email'),
     supabase.from('devauth').select('email'),
+    // table may not exist until platform_staff_management_setup.sql runs —
+    // allSettled keeps a failure here harmless (resolves to [])
+    supabase.from('jmis_secretaryauth').select('email'),
   ]);
 
   const unwrap = (res) =>
@@ -25,6 +29,7 @@ export async function fetchAuthRoles(supabase) {
   return {
     adminEmails: unwrap(adminRes).map((r) => r.email),
     teacherEmails: unwrap(teacherRes).map((r) => r.email),
+    secretaryEmails: unwrap(secretaryRes).map((r) => r.email),
     // merge fallback developer emails (deduped, case-insensitive)
     devEmails: [...new Set([...devEmails, ...DEV_EMAILS].map(norm))],
   };
@@ -35,6 +40,9 @@ export const isAdmin = (email, adminEmails = []) =>
 
 export const isTeacher = (email, teacherEmails = []) =>
   !!email && teacherEmails.includes(email);
+
+export const isSecretary = (email, secretaryEmails = []) =>
+  !!email && secretaryEmails.map(norm).includes(norm(email));
 
 export const isDev = (email, devEmails = []) =>
   !!email && (DEV_EMAILS.map(norm).includes(norm(email)) || devEmails.map(norm).includes(norm(email)));

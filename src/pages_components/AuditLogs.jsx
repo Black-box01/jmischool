@@ -28,6 +28,9 @@ const AuditLogs = () => {
   const [fTable, setFTable] = useState("");
   const [fFrom, setFFrom] = useState("");
   const [fTo, setFTo] = useState("");
+  // staff drill-down (requirement 6): jump straight to one staff member's activity
+  const [fStaff, setFStaff] = useState("");
+  const [staffOptions, setStaffOptions] = useState([]);
 
   useEffect(() => {
     const init = async () => {
@@ -43,6 +46,14 @@ const AuditLogs = () => {
   const email = user?.user_metadata?.email;
   const allowed = isAdmin(email, roles.adminEmails) || isDev(email, roles.devEmails);
 
+  useEffect(() => {
+    if (!allowed) return;
+    // never fatal: staff directory may be empty before the SQL migration
+    Promise.resolve(supabase.from("jmis_staff").select("name, email").order("name"))
+      .then(({ data }) => setStaffOptions((data || []).filter((s) => s.email)))
+      .catch(() => setStaffOptions([]));
+  }, [allowed]);
+
   const load = useCallback(async () => {
     if (!allowed) return;
     setLoading(true);
@@ -53,6 +64,7 @@ const AuditLogs = () => {
         .order("created_at", { ascending: false })
         .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1);
       if (fEmail) q = q.ilike("email", `%${fEmail}%`);
+      if (fStaff) q = q.eq("email", fStaff);
       if (fAction) q = q.eq("action", fAction);
       if (fTable) q = q.eq("target_table", fTable);
       if (fFrom) q = q.gte("created_at", new Date(fFrom).toISOString());
@@ -69,7 +81,7 @@ const AuditLogs = () => {
     } finally {
       setLoading(false);
     }
-  }, [allowed, page, fEmail, fAction, fTable, fFrom, fTo]);
+  }, [allowed, page, fEmail, fStaff, fAction, fTable, fFrom, fTo]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -89,6 +101,14 @@ const AuditLogs = () => {
       <h3 className="mb-3">Audit Logs</h3>
 
       <Form className="row g-2 mb-3">
+        <Form.Group as={Col3} controlId="fStaff">
+          <Form.Select size="sm" value={fStaff} onChange={(e) => { setFStaff(e.target.value); setPage(0); }}>
+            <option value="">All staff (drill down by person…)</option>
+            {staffOptions.map((s) => (
+              <option key={s.email} value={s.email}>{s.name} — {s.email}</option>
+            ))}
+          </Form.Select>
+        </Form.Group>
         <Form.Group as={Col3} controlId="fEmail">
           <Form.Control size="sm" placeholder="Filter email" value={fEmail} onChange={(e) => setFEmail(e.target.value)} />
         </Form.Group>
@@ -105,7 +125,7 @@ const AuditLogs = () => {
           <Form.Control size="sm" type="date" value={fTo} onChange={(e) => setFTo(e.target.value)} />
         </Form.Group>
         <Form.Group as={Col3}>
-          <Button size="sm" variant="secondary" onClick={() => { setFEmail(""); setFAction(""); setFTable(""); setFFrom(""); setFTo(""); setPage(0); }}>Clear</Button>
+          <Button size="sm" variant="secondary" onClick={() => { setFEmail(""); setFStaff(""); setFAction(""); setFTable(""); setFFrom(""); setFTo(""); setPage(0); }}>Clear</Button>
         </Form.Group>
       </Form>
 

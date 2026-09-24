@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useEffect, useState, useCallback, useRef } from "react";
+import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { supabase } from "../supabaseClient.js";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { Container, Row, Col, Card, Button, Form, Spinner, Modal } from "react-bootstrap";
-import { fetchAuthRoles, isDev } from "../utils/authUtils";
+import { fetchAuthRoles, isDev, isAdmin } from "../utils/authUtils";
 
 const SCHOOL_NAME = "Jeshurun Montessori International School";
 const PAGE_SIZE = 100;
@@ -64,6 +64,7 @@ const IdCards = () => {
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [schoolSettings, setSchoolSettings] = useState({ session: "", contact: {} });
+  const [searchTerm, setSearchTerm] = useState("");
 
   // sid -> QR data URL
   const [qrMap, setQrMap] = useState({});
@@ -74,7 +75,8 @@ const IdCards = () => {
   const exportRefs = useRef({}); // student id -> { front, back } DOM nodes
 
   const email = user?.user_metadata?.email;
-  const allowed = isDev(email, roles.devEmails);
+  // Requirement 6: admins see everything — ID cards open to admin OR dev
+  const allowed = isAdmin(email, roles.adminEmails) || isDev(email, roles.devEmails);
 
   useEffect(() => {
     const init = async () => {
@@ -116,7 +118,8 @@ const IdCards = () => {
       const entries = await Promise.all(
         rows.map(async (s) => {
           const payload = JSON.stringify({ sid: s.id, name: s.name, class: s.class });
-          const url = await QRCode.toDataURL(payload, { margin: 0, width: 400 });
+          // 1000px + 1-module quiet zone — scannable at the printed 24mm size
+          const url = await QRCode.toDataURL(payload, { margin: 1, width: 1000 });
           return [String(s.id), url];
         })
       );
@@ -162,9 +165,9 @@ const IdCards = () => {
   const CardFront = ({ s, innerRef }) => (
     <div style={styles.card} ref={innerRef}>
       <div style={styles.frontHeader}>
-        <img src="/logo.jpg" alt="logo" crossOrigin="anonymous" style={{ height: "8mm" }} />
+        <img src="/logo.jpg" alt="logo" crossOrigin="anonymous" style={{ height: "10mm", borderRadius: "50%", objectFit: "cover", background: "#fff" }} />
         <div style={{ fontSize: "2.6mm", fontWeight: "bold", marginTop: "1mm", lineHeight: 1.2 }}>{SCHOOL_NAME}</div>
-        <div style={{ fontSize: "2mm", marginTop: "0.6mm" }}>STUDENT ID CARD {schoolSettings.session ? `· ${schoolSettings.session}` : ""}</div>
+        <div style={{ fontSize: "2mm", marginTop: "0.6mm" }}>STUDENT ID CARD</div>
       </div>
       <div style={styles.body}>
         <img
@@ -174,13 +177,12 @@ const IdCards = () => {
           style={{ width: "22mm", height: "24mm", objectFit: "cover", borderRadius: "1.5mm", border: "0.4mm solid #1e5128" }}
         />
         <div style={{ fontSize: "3mm", fontWeight: "bold", marginTop: "1.5mm", textAlign: "center", wordBreak: "break-word" }}>{s.name}</div>
-        <div style={{ fontSize: "2.4mm", marginTop: "0.8mm" }}>Class: <b>{s.class}</b></div>
         <div style={{ fontSize: "2.4mm" }}>Gender: {s.sex || "—"}</div>
         <div style={{ marginTop: "auto", display: "flex", alignItems: "center", gap: "1.5mm", width: "100%", justifyContent: "center" }}>
           {qrMap[String(s.id)] ? (
-            <img src={qrMap[String(s.id)]} alt="QR" style={{ width: "16mm", height: "16mm" }} />
+            <img src={qrMap[String(s.id)]} alt="QR" style={{ width: "24mm", height: "24mm" }} />
           ) : (
-            <div style={{ width: "16mm", height: "16mm", border: "1px dashed #999" }} />
+            <div style={{ width: "24mm", height: "24mm", border: "1px dashed #999" }} />
           )}
         </div>
       </div>
@@ -201,7 +203,7 @@ const IdCards = () => {
         </div>
       </div>
       <div style={styles.backFooter}>
-        <img src="/logo.png" alt="logo" crossOrigin="anonymous" style={{ height: "5mm", background: "#fff", borderRadius: "1mm", padding: "0.4mm" }} />
+        <img src="/logo.png" alt="logo" crossOrigin="anonymous" style={{ height: "5mm", background: "#fff", borderRadius: "50%", padding: "0.4mm", objectFit: "cover" }} />
         <div style={{ fontSize: "1.8mm", lineHeight: 1.35 }}>
           <div>Developed by Rhema Expert Solutions</div>
           <div>{DEV_SUPPORT_EMAIL}</div>
@@ -249,12 +251,18 @@ const IdCards = () => {
 
   const selectedList = students.filter((s) => selected[s.id]);
 
+  // Client-side name search over the loaded pages (load-more pagination unchanged)
+  const visibleStudents = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    return q ? students.filter((s) => (s.name || "").toLowerCase().includes(q)) : students;
+  }, [students, searchTerm]);
+
   if (!ready) return <div className="p-5 text-center"><Spinner animation="border" /></div>;
   if (!allowed) {
     return (
       <div className="p-5 text-center">
         <h4>Access denied</h4>
-        <p className="text-muted">This page is reserved for the developer account.</p>
+        <p className="text-muted">This page is reserved for administrators and the developer account.</p>
       </div>
     );
   }
@@ -267,7 +275,15 @@ const IdCards = () => {
           <h3 className="mb-0">Student ID Cards</h3>
           <span className="text-muted">{students.length} students{hasMore ? " (more available)" : ""}</span>
         </div>
-        <div className="d-flex gap-2 flex-wrap">
+        <div className="d-flex gap-2 flex-wrap align-items-center">
+          <Form.Control
+            type="text"
+            size="sm"
+            placeholder="Search student by name..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            style={{ width: 220 }}
+          />
           <Button variant="outline-primary" size="sm" onClick={toggleAll}>
             {allChecked ? "Deselect All" : "Select All"}
           </Button>
@@ -281,7 +297,7 @@ const IdCards = () => {
       </div>
 
       <Row xs={2} md={3} lg={4} className="g-3">
-        {students.map((s) => (
+        {visibleStudents.map((s) => (
           <Col key={s.id}>
             <Card
               className="text-center"
@@ -322,6 +338,12 @@ const IdCards = () => {
           </Col>
         ))}
       </Row>
+
+      {visibleStudents.length === 0 && (
+        <div className="text-center text-muted py-5">
+          No loaded student matches “{searchTerm}”. Keep typing or load more students below.
+        </div>
+      )}
 
       {hasMore && (
         <div className="text-center mt-4">

@@ -285,6 +285,8 @@ html[data-theme="dark"] .tone-red { background: rgba(240, 83, 94, 0.16); color: 
 .attnd-badge.manual { background: rgba(246, 166, 35, 0.16); color: #c07d0a; }
 .attnd-badge.active { background: rgba(28, 200, 138, 0.14); color: #0f9d6b; }
 .attnd-badge.inactive { background: rgba(127, 127, 127, 0.14); color: var(--text-secondary, #888); }
+.attnd-badge.in { background: rgba(28, 200, 138, 0.14); color: #0f9d6b; }
+.attnd-badge.out { background: rgba(217, 83, 79, 0.13); color: #a13834; }
 
 html[data-theme="dark"] .attnd-badge.qr { background: rgba(66, 175, 248, 0.16); color: #42aff8; }
 html[data-theme="dark"] .attnd-badge.manual { background: rgba(246, 166, 35, 0.16); color: #f6a623; }

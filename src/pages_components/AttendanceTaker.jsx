@@ -5,7 +5,7 @@ import { supabase } from "../supabaseClient.js";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { Button, Form, Spinner } from "react-bootstrap";
-import { fetchAuthRoles, isAdmin, isTeacher, isDev } from "../utils/authUtils";
+import { fetchAuthRoles, isAdmin, isTeacher, isDev, isSecretary } from "../utils/authUtils";
 import { logAction } from "../api/auditLog";
 import {
   RiScan2Line,
@@ -20,6 +20,8 @@ import {
   RiTimeLine,
   RiInboxLine,
   RiArrowLeftRightLine,
+  RiLogoutBoxRLine,
+  RiLoginBoxLine,
 } from "react-icons/ri";
 import "../styles/Attendance.css";
 
@@ -81,7 +83,7 @@ const EmptyRow = ({ cols, children }) => (
 
 const AttendanceTaker = () => {
   const [user, setUser] = useState(null);
-  const [roles, setRoles] = useState({ adminEmails: [], teacherEmails: [], devEmails: [] });
+  const [roles, setRoles] = useState({ adminEmails: [], teacherEmails: [], devEmails: [], secretaryEmails: [] });
   const [ready, setReady] = useState(false);
 
   const [tab, setTab] = useState("student"); // student | staff
@@ -108,9 +110,11 @@ const AttendanceTaker = () => {
   const [addingStaff, setAddingStaff] = useState(false);
 
   const email = user?.user_metadata?.email;
-  const allowed = isAdmin(email, roles.adminEmails) || isTeacher(email, roles.teacherEmails) || isDev(email, roles.devEmails);
-  const canSeeStaffTab = isAdmin(email, roles.adminEmails) || isDev(email, roles.devEmails);
-  const roleLabel = isAdmin(email, roles.adminEmails) ? "admin" : isDev(email, roles.devEmails) ? "developer" : "teacher";
+  const canWrite = isAdmin(email, roles.adminEmails) || isTeacher(email, roles.teacherEmails) || isDev(email, roles.devEmails);
+  // Secretary: read-only attendance view (requirement 7) — no check-in/record buttons
+  const allowed = canWrite || isSecretary(email, roles.secretaryEmails);
+  const canSeeStaffTab = (isAdmin(email, roles.adminEmails) || isDev(email, roles.devEmails)) && canWrite;
+  const roleLabel = isAdmin(email, roles.adminEmails) ? "admin" : isDev(email, roles.devEmails) ? "developer" : isSecretary(email, roles.secretaryEmails) ? "secretary" : "teacher";
 
   const refreshStaff = useCallback(async () => {
     // Directory shows every staff member; the check-in dropdown filters to active client-side
@@ -159,9 +163,54 @@ const AttendanceTaker = () => {
     if (allowed) refreshToday();
   }, [allowed, refreshToday]);
 
-  // Mark a student present (shared by QR + manual flows)
+  // Sign a student in OR out (shared by QR + manual flows, requirement 11):
+  // no row today → check in; in school → sign out; signed out → re-check in.
   const markStudentPresent = async ({ id, name, className }, method, opts = {}) => {
     const today = todayISO();
+    const { data: existing } = await supabase
+      .from("jmis_attendance")
+      .select("id, check_out_time")
+      .eq("student_name", name)
+      .eq("class", className)
+      .eq("date", today)
+      .maybeSingle();
+
+    if (existing && !existing.check_out_time) {
+      const { error } = await supabase
+        .from("jmis_attendance")
+        .update({ check_out_time: new Date().toISOString(), sign_out_method: method })
+        .eq("id", existing.id);
+      if (error) throw error;
+      toast.info(`${name} signed out (${method})`);
+      if (opts.audit) {
+        logAction(supabase, {
+          email, role: roleLabel, action: "attendance_signout", targetTable: "jmis_attendance",
+          recordId: existing.id,
+          details: { studentName: name, class: className, date: today, method },
+        });
+      }
+      await refreshToday();
+      return true;
+    }
+
+    if (existing) {
+      const { error } = await supabase
+        .from("jmis_attendance")
+        .update({ check_in_time: new Date().toISOString(), method, check_out_time: null, sign_out_method: null })
+        .eq("id", existing.id);
+      if (error) throw error;
+      toast.success(`${name} signed in again (${method})`);
+      if (opts.audit) {
+        logAction(supabase, {
+          email, role: roleLabel, action: "attendance_checkin", targetTable: "jmis_attendance",
+          recordId: existing.id,
+          details: { studentName: name, class: className, date: today, method, recheckIn: true },
+        });
+      }
+      await refreshToday();
+      return true;
+    }
+
     const { data, error } = await supabase
       .from("jmis_attendance")
       .insert([{
@@ -195,6 +244,26 @@ const AttendanceTaker = () => {
     }
     await refreshToday();
     return true;
+  };
+
+  // Table-row quick action: sign out a student still inside (requirement 11)
+  const signOutStudentRow = async (r) => {
+    try {
+      const { error } = await supabase
+        .from("jmis_attendance")
+        .update({ check_out_time: new Date().toISOString(), sign_out_method: "manual" })
+        .eq("id", r.id);
+      if (error) throw error;
+      toast.info(`${r.student_name} signed out`);
+      logAction(supabase, {
+        email, role: roleLabel, action: "attendance_signout", targetTable: "jmis_attendance",
+        recordId: r.id, details: { studentName: r.student_name, class: r.class, date: r.date, method: "manual" },
+      });
+      await refreshToday();
+    } catch (err) {
+      console.error(err);
+      toast.error("Sign-out failed: " + err.message);
+    }
   };
 
   // ---- QR scanner ----
@@ -290,6 +359,7 @@ const AttendanceTaker = () => {
     }
   };
 
+  // Staff check-in mirrors the student sign-in/sign-out toggle (requirement 11)
   const handleStaffCheckIn = async (e) => {
     e.preventDefault();
     if (!selectedStaff) {
@@ -300,26 +370,54 @@ const AttendanceTaker = () => {
     try {
       const staff = staffList.find((s) => s.id === selectedStaff);
       const today = todayISO();
-      const { data, error } = await supabase
+      const { data: existing } = await supabase
         .from("jmis_staff_attendance")
-        .insert([{ staff_id: staff.id, staff_name: staff.name, role: staff.role || "Staff", date: today }])
-        .select();
-      if (error) {
-        if (error.code === "23505" || /duplicate/i.test(error.message || "")) {
+        .select("id, check_out_time")
+        .eq("staff_id", staff.id)
+        .eq("date", today)
+        .maybeSingle();
+
+      if (existing && !existing.check_out_time) {
+        const { error } = await supabase
+          .from("jmis_staff_attendance")
+          .update({ check_out_time: new Date().toISOString(), sign_out_method: "manual" })
+          .eq("id", existing.id);
+        if (error) throw error;
+        toast.info(`${staff.name} signed out`);
+        logAction(supabase, {
+          email, role: roleLabel, action: "staff_attendance_signout", targetTable: "jmis_staff_attendance",
+          recordId: existing.id, details: { staffName: staff.name, date: today },
+        });
+      } else if (existing) {
+        const { error } = await supabase
+          .from("jmis_staff_attendance")
+          .update({ check_in_time: new Date().toISOString(), check_out_time: null, sign_out_method: null })
+          .eq("id", existing.id);
+        if (error) throw error;
+        toast.success(`${staff.name} signed in again`);
+        logAction(supabase, {
+          email, role: roleLabel, action: "staff_attendance_checkin", targetTable: "jmis_staff_attendance",
+          recordId: existing.id, details: { staffName: staff.name, date: today, recheckIn: true },
+        });
+      } else {
+        const { data, error } = await supabase
+          .from("jmis_staff_attendance")
+          .insert([{ staff_id: staff.id, staff_name: staff.name, role: staff.role || "Staff", date: today }])
+          .select();
+        if (error && !(error.code === "23505" || /duplicate/i.test(error.message || ""))) throw error;
+        if (error) {
           toast.info(`${staff.name} is already marked present today`);
         } else {
-          throw error;
+          toast.success(`${staff.name} checked in`);
+          logAction(supabase, {
+            email,
+            role: roleLabel,
+            action: "staff_attendance_checkin",
+            targetTable: "jmis_staff_attendance",
+            recordId: data?.[0]?.id,
+            details: { staffName: staff.name, date: today },
+          });
         }
-      } else {
-        toast.success(`${staff.name} checked in`);
-        logAction(supabase, {
-          email,
-          role: roleLabel,
-          action: "staff_attendance_checkin",
-          targetTable: "jmis_staff_attendance",
-          recordId: data?.[0]?.id,
-          details: { staffName: staff.name, date: today },
-        });
       }
       setSelectedStaff("");
       await refreshToday();
@@ -328,6 +426,25 @@ const AttendanceTaker = () => {
       toast.error("Staff check-in failed: " + err.message);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const signOutStaffRow = async (r) => {
+    try {
+      const { error } = await supabase
+        .from("jmis_staff_attendance")
+        .update({ check_out_time: new Date().toISOString(), sign_out_method: "manual" })
+        .eq("id", r.id);
+      if (error) throw error;
+      toast.info(`${r.staff_name} signed out`);
+      logAction(supabase, {
+        email, role: roleLabel, action: "staff_attendance_signout", targetTable: "jmis_staff_attendance",
+        recordId: r.id, details: { staffName: r.staff_name, date: r.date },
+      });
+      await refreshToday();
+    } catch (err) {
+      console.error(err);
+      toast.error("Sign-out failed: " + err.message);
     }
   };
 
@@ -426,7 +543,7 @@ const AttendanceTaker = () => {
     return (
       <div className="p-5 text-center">
         <h4 style={{ color: "var(--text-primary, #222)" }}>Access denied</h4>
-        <p className="text-muted">Only administrators and teachers can take attendance.</p>
+        <p className="text-muted">Only administrators, teachers and the secretary (read-only) can view attendance.</p>
       </div>
     );
   }
@@ -434,8 +551,13 @@ const AttendanceTaker = () => {
   const classesList = [...new Set(studentNames.map((s) => s.class))].filter(Boolean).sort();
   const namesForClass = manualClass ? studentNames.filter((s) => s.class === manualClass) : studentNames;
   const activeStaff = staffList.filter((s) => (s.status || "active") === "active");
-  const alreadyIn = new Set(todayList.map((r) => `${r.student_name}|${r.class}`));
-  const staffInToday = new Set(todayStaff.map((r) => r.staff_name));
+  // name|class -> "in" (still inside) | "out" (signed out) for today's rows
+  const studentState = {};
+  todayList.forEach((r) => { studentState[`${r.student_name}|${r.class}`] = r.check_out_time ? "out" : "in"; });
+  const staffState = {};
+  todayStaff.forEach((r) => { staffState[r.staff_name] = r.check_out_time ? "out" : "in"; });
+  const manualSelectedState = manualName && manualClass ? studentState[`${manualName}|${manualClass}`] : undefined;
+  const staffSelectedState = selectedStaff ? staffState[staffList.find((s) => s.id === selectedStaff)?.name] : undefined;
 
   return (
     <div className="attnd-page">
@@ -445,7 +567,7 @@ const AttendanceTaker = () => {
       <div className="attnd-head">
         <div>
           <h1 className="attnd-title">Attendance</h1>
-          <p className="attnd-sub">Daily sign-in for students and staff — QR or manual check-in.</p>
+          <p className="attnd-sub">Daily sign-in / sign-out for students and staff — QR or manual. Scanning a student who is already inside signs them out.</p>
         </div>
         <div className="attnd-pills">
           <span className="attnd-pill"><span className="k">Session</span>{settings.session || "—"}</span>
@@ -479,6 +601,7 @@ const AttendanceTaker = () => {
             />
           </div>
 
+          {canWrite && (
           <div className="attnd-grid2">
             <Card icon={<RiScan2Line />} tone="blue" title="QR Check-In">
               <div id="qr-reader" style={{ width: "100%", minHeight: qrActive ? 260 : 0 }} />
@@ -490,7 +613,7 @@ const AttendanceTaker = () => {
                 <Button variant="outline-danger" onClick={stopScanner}>Stop Camera</Button>
               )}
               <p className="attnd-hint">
-                Scan a student ID card QR code. The camera requires HTTPS on mobile devices.
+                Scan a student ID card QR code. Re-scanning a student who is inside signs them out. The camera requires HTTPS on mobile devices.
               </p>
             </Card>
 
@@ -518,19 +641,25 @@ const AttendanceTaker = () => {
                   <Form.Label>Student Name</Form.Label>
                   <Form.Select value={manualName} onChange={(e) => setManualName(e.target.value)}>
                     <option value="">Select student…</option>
-                    {namesForClass.map((s) => (
-                      <option key={s.id} value={s.name} disabled={alreadyIn.has(`${s.name}|${s.class}`)}>
-                        {s.name}{alreadyIn.has(`${s.name}|${s.class}`) ? " (present today)" : ""}
-                      </option>
-                    ))}
+                    {namesForClass.map((s) => {
+                      const st = studentState[`${s.name}|${s.class}`];
+                      return (
+                        <option key={s.id} value={s.name}>
+                          {s.name}{st === "in" ? " — in school (will sign out)" : st === "out" ? " (signed out earlier)" : ""}
+                        </option>
+                      );
+                    })}
                   </Form.Select>
                 </Form.Group>
-                <Button type="submit" variant="success" disabled={submitting}>
-                  {submitting ? <Spinner size="sm" animation="border" /> : <><RiUserReceivedLine className="me-1" /> Check In</>}
+                <Button type="submit" variant={manualSelectedState === "in" ? "warning" : "success"} disabled={submitting}>
+                  {submitting ? <Spinner size="sm" animation="border" /> : manualSelectedState === "in"
+                    ? <><RiLogoutBoxRLine className="me-1" /> Check Out</>
+                    : <><RiUserReceivedLine className="me-1" /> Check In</>}
                 </Button>
               </Form>
             </Card>
           </div>
+          )}
 
           <Card
             icon={<RiCalendarCheckLine />}
@@ -540,7 +669,7 @@ const AttendanceTaker = () => {
             <div className="attnd-tablewrap">
               <table className="attnd-table">
                 <thead>
-                  <tr><th>#</th><th>Name</th><th>Class</th><th>Time</th><th>Method</th></tr>
+                  <tr><th>#</th><th>Name</th><th>Class</th><th>Time In</th><th>Method</th><th>Check-out</th>{canWrite && <th></th>}</tr>
                 </thead>
                 <tbody>
                   {todayList.map((r, i) => (
@@ -550,10 +679,24 @@ const AttendanceTaker = () => {
                       <td>{r.class}</td>
                       <td>{fmtTime(r.check_in_time)}</td>
                       <td><span className={"attnd-badge " + (r.method === "qr" ? "qr" : "manual")}>{r.method || "manual"}</span></td>
+                      <td>
+                        {r.check_out_time
+                          ? <span>{fmtTime(r.check_out_time)} <span className="attnd-badge out">out</span></span>
+                          : <span className="attnd-badge in">Still in</span>}
+                      </td>
+                      {canWrite && (
+                        <td style={{ textAlign: "right" }}>
+                          {!r.check_out_time && (
+                            <button type="button" className="attnd-iconbtn" title="Sign out" onClick={() => signOutStudentRow(r)}>
+                              <RiLogoutBoxRLine />
+                            </button>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   ))}
                   {todayList.length === 0 && (
-                    <EmptyRow cols={5}>No check-ins yet today.</EmptyRow>
+                    <EmptyRow cols={canWrite ? 7 : 6}>No check-ins yet today.</EmptyRow>
                   )}
                 </tbody>
               </table>
@@ -588,15 +731,18 @@ const AttendanceTaker = () => {
                     <Form.Label>Staff Member</Form.Label>
                     <Form.Select value={selectedStaff} onChange={(e) => setSelectedStaff(e.target.value)}>
                       <option value="">Select staff…</option>
-                      {activeStaff.map((s) => (
-                        <option key={s.id} value={s.id} disabled={staffInToday.has(s.name)}>
-                          {s.name} {s.role ? `(${s.role})` : ""}{staffInToday.has(s.name) ? " — present" : ""}
-                        </option>
-                      ))}
+                      {activeStaff.map((s) => {
+                        const st = staffState[s.name];
+                        return (
+                          <option key={s.id} value={s.id}>
+                            {s.name} {s.role ? `(${s.role})` : ""}{st === "in" ? " — in school (will sign out)" : st === "out" ? " (signed out earlier)" : ""}
+                          </option>
+                        );
+                      })}
                     </Form.Select>
                   </Form.Group>
-                  <Button type="submit" variant="success" disabled={submitting}>
-                    {submitting ? <Spinner size="sm" animation="border" /> : "Check In"}
+                  <Button type="submit" variant={staffSelectedState === "in" ? "warning" : "success"} disabled={submitting}>
+                    {submitting ? <Spinner size="sm" animation="border" /> : staffSelectedState === "in" ? "Check Out" : "Check In"}
                   </Button>
                 </Form>
               )}
@@ -608,12 +754,27 @@ const AttendanceTaker = () => {
               ) : (
                 <div style={{ maxHeight: 210, overflowY: "auto" }}>
                   <table className="attnd-table">
+                    <thead>
+                      <tr><th>Name</th><th>Role</th><th>In</th><th>Check-out</th><th></th></tr>
+                    </thead>
                     <tbody>
                       {todayStaff.map((r) => (
                         <tr key={r.id}>
                           <td className="attnd-strong">{r.staff_name}</td>
                           <td>{r.role || "Staff"}</td>
                           <td style={{ whiteSpace: "nowrap" }}>{fmtTime(r.check_in_time)}</td>
+                          <td style={{ whiteSpace: "nowrap" }}>
+                            {r.check_out_time
+                              ? <span>{fmtTime(r.check_out_time)} <span className="attnd-badge out">out</span></span>
+                              : <span className="attnd-badge in">Still in</span>}
+                          </td>
+                          <td style={{ textAlign: "right" }}>
+                            {!r.check_out_time && (
+                              <button type="button" className="attnd-iconbtn" title="Sign out" onClick={() => signOutStaffRow(r)}>
+                                <RiLogoutBoxRLine />
+                              </button>
+                            )}
+                          </td>
                         </tr>
                       ))}
                     </tbody>

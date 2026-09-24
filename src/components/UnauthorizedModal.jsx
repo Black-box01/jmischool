@@ -62,7 +62,7 @@ const UnauthorizedModal = () => {
       >
         <h2
           style={{
-            marginBottom: "20px",
+            marginBottom: "12px",
             color: "#333",
             fontSize: "24px",
             fontWeight: "bold",
@@ -70,6 +70,12 @@ const UnauthorizedModal = () => {
         >
           You are not authorized to access the admin panel
         </h2>
+        <p style={{ marginBottom: "20px", color: "#666", fontSize: "15px" }}>
+          This dashboard is for administrators, the school secretary and developers.
+          {process.env.NEXT_PUBLIC_STAFF_PORTAL_URL
+            ? " Staff and teachers — please use the Staff Portal instead."
+            : " Staff and teachers will sign in through the dedicated Staff Portal (coming soon)."}
+        </p>
         <div
           style={{
             display: "flex",
@@ -78,6 +84,24 @@ const UnauthorizedModal = () => {
             flexWrap: "wrap",
           }}
         >
+          {process.env.NEXT_PUBLIC_STAFF_PORTAL_URL && (
+            <a
+              href={process.env.NEXT_PUBLIC_STAFF_PORTAL_URL}
+              style={{
+                padding: "12px 24px",
+                backgroundColor: "#1e5128",
+                color: "#fff",
+                border: "none",
+                borderRadius: "5px",
+                cursor: "pointer",
+                fontSize: "16px",
+                fontWeight: "500",
+                textDecoration: "none",
+              }}
+            >
+              Staff Portal
+            </a>
+          )}
           <button
             onClick={handleReturnHome}
             style={{

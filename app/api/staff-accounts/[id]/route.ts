@@ -1,0 +1,97 @@
+import { NextResponse } from 'next/server';
+import { requireAdminCaller, serviceClient, generateTempPassword } from '@/src/utils/serverAdminAuth';
+
+// PATCH /api/staff-accounts/[id] — admin actions on one staff member:
+//  { action: 'update', profile: {...} }              → edit profile fields
+//  { action: 'reset_password' }                      → new temp password (returned once)
+//  { action: 'set_status', status: 'active'|'suspended'|'blocked' }
+// 'blocked' also force-signs the user out of the staff portal.
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const caller = await requireAdminCaller(request);
+    if (!caller) {
+      return NextResponse.json({ error: 'Admin access required' }, { status: 401 });
+    }
+
+    const { id } = await params;
+    const { action, profile, status } = await request.json().catch(() => ({} as any));
+    if (!id || !action) {
+      return NextResponse.json({ error: 'Missing staff id or action' }, { status: 400 });
+    }
+
+    const admin = serviceClient();
+
+    const { data: staff, error: fetchErr } = await admin
+      .from('jmis_staff')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+    if (fetchErr || !staff) {
+      return NextResponse.json({ error: 'Staff member not found' }, { status: 404 });
+    }
+
+    if (action === 'update') {
+      const allowedFields = ['name', 'sex', 'address', 'class_assigned', 'designation', 'department', 'subjects', 'email', 'phone', 'profile_pic'];
+      const updates: Record<string, unknown> = {};
+      for (const key of allowedFields) {
+        if (profile && key in profile) updates[key] = profile[key];
+      }
+      if (Array.isArray(updates.subjects)) updates.subjects = updates.subjects; // TEXT[] passthrough
+      const { data: updated, error: updErr } = await admin
+        .from('jmis_staff')
+        .update(updates)
+        .eq('id', id)
+        .select('*')
+        .single();
+      if (updErr) {
+        return NextResponse.json({ error: 'Update failed: ' + updErr.message }, { status: 500 });
+      }
+      // keep auth metadata's name roughly in sync (best effort)
+      if (staff.auth_user_id && updates.name) {
+        try { await admin.auth.admin.updateUserById(staff.auth_user_id, { user_metadata: { full_name: updates.name } }); } catch { /* ignore */ }
+      }
+      return NextResponse.json({ staff: updated });
+    }
+
+    if (action === 'reset_password') {
+      if (!staff.auth_user_id) {
+        return NextResponse.json({ error: 'This staff member has no portal login yet — create it first' }, { status: 400 });
+      }
+      const tempPassword = generateTempPassword();
+      const { error: resetErr } = await admin.auth.admin.updateUserById(staff.auth_user_id, {
+        password: tempPassword,
+      });
+      if (resetErr) {
+        return NextResponse.json({ error: 'Password reset failed: ' + resetErr.message }, { status: 500 });
+      }
+      // force a fresh login with the new password
+      try { await admin.auth.admin.signOut(staff.auth_user_id); } catch { /* older API may not accept scope — ignore */ }
+      return NextResponse.json({ tempPassword });
+    }
+
+    if (action === 'set_status') {
+      if (!['active', 'suspended', 'blocked'].includes(status)) {
+        return NextResponse.json({ error: 'Invalid status' }, { status: 400 });
+      }
+      const { data: updated, error: stErr } = await admin
+        .from('jmis_staff')
+        .update({ status })
+        .eq('id', id)
+        .select('*')
+        .single();
+      if (stErr) {
+        return NextResponse.json({ error: 'Status update failed: ' + stErr.message }, { status: 500 });
+      }
+      // blocked/suspended staff must not keep a live portal session
+      if (status !== 'active' && staff.auth_user_id) {
+        try { await admin.auth.admin.signOut(staff.auth_user_id); } catch { /* ignore */ }
+      }
+      return NextResponse.json({ staff: updated });
+    }
+
+    return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
+  } catch (error: any) {
+    console.error('staff-accounts/[id] PATCH error:', error);
+    return NextResponse.json({ error: error.message || 'Request failed' }, { status: 500 });
+  }
+}

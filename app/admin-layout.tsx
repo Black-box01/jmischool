@@ -1,15 +1,23 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import SideNav from "../src/components/SideNav";
 import BottomNav from "../src/components/BottomNav";
 import { supabase } from "../src/supabaseClient";
 import UnauthorizedModal from "../src/components/UnauthorizedModal";
-import { DEV_EMAILS } from "../src/utils/authUtils";
+import { fetchAuthRoles, isAdmin, isDev, isSecretary } from "../src/utils/authUtils";
 import 'bootstrap/dist/css/bootstrap.min.css';
 
 const SIDEBAR_WIDTH_EXPANDED = 252; // keep in sync with SideNav.jsx
 const SIDEBAR_WIDTH_COLLAPSED = 76; // keep in sync with SideNav.jsx
+
+// Routes the secretary is allowed to open. Everything else bounces back to
+// the read-only view — individual pages also carry their own admin checks.
+const SECRETARY_ALLOWED_PATHS = ["/secretary", "/attendance"];
+
+const isAuthorizedSecretaryPath = (path: string | null) =>
+  !!path && SECRETARY_ALLOWED_PATHS.some((p) => path.startsWith(p));
 
 interface UserAuth {
   email: string;
@@ -23,8 +31,10 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
   const [loading, setLoading] = useState(true);
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [isTeacher, setIsTeacher] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [isAdminUser, setIsAdminUser] = useState(false);
+  const [isSecretaryUser, setIsSecretaryUser] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const pathname = usePathname();
 
   // Reactive mobile detection — follows window resizes so the sidebar and the
   // content offset always match (a one-off innerWidth check could leave page
@@ -55,34 +65,24 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
         }
         
         setUser(currentUser);
-        
-        // Fetch user authorization data
-        const { data: userData, error: userError } = await supabase
-          .from('jmis_userauth')
-          .select('email');
-        
-        if (userError) throw userError;
-        setUserAuth(userData || []);
-        
-        // Fetch teacher authorization data
-        const { data: teacherData, error: teacherError } = await supabase
-          .from('jmis_teacherauth')
-          .select('email');
-        
-        if (teacherError) throw teacherError;
-        setTeacherAuth(teacherData || []);
-        
-        // Check if user is authorized (either admin or teacher)
-        const isTeacher = teacherData && teacherData.some((auth: UserAuth) => auth.email === currentUser?.user_metadata?.email);
-        const isAdmin = userData && userData.some((auth: UserAuth) => auth.email === currentUser?.user_metadata?.email);
-        
-        // Store user roles in state
-        setIsTeacher(isTeacher);
-        setIsAdmin(isAdmin);
-        
-        // User is authorized if they are an admin, a teacher or a developer
-        const isDev = DEV_EMAILS.includes((currentUser?.user_metadata?.email || "").toLowerCase());
-        setIsAuthorized(isTeacher || isAdmin || isDev);
+
+        // Admin dashboard lockdown: only admin (jmis_userauth), developer
+        // (devauth + hard-coded fallback) and the secretary (jmis_secretaryauth)
+        // may enter. Teachers are no longer admitted — the Staff Portal
+        // (separate project) is their home. fetchAuthRoles tolerates the
+        // secretary table missing until the SQL migration has been run.
+        const email = currentUser?.user_metadata?.email;
+        const roles = await fetchAuthRoles(supabase);
+        setUserAuth(roles.adminEmails.map((e: string) => ({ email: e })));
+        setTeacherAuth(roles.teacherEmails.map((e: string) => ({ email: e })));
+
+        const admin = isAdmin(email, roles.adminEmails) || isDev(email, roles.devEmails);
+        const secretary = !admin && isSecretary(email, roles.secretaryEmails);
+
+        setIsTeacher(admin || secretary ? false : !!email && roles.teacherEmails.includes(email));
+        setIsAdminUser(admin);
+        setIsSecretaryUser(secretary);
+        setIsAuthorized(admin || secretary);
       } catch (error) {
         console.error('Error checking authorization:', error);
         setIsAuthorized(false);
@@ -93,6 +93,15 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
     
     checkAuthorization();
   }, []);
+
+  // Secretaries must not browse admin routes by typing a URL — bounce them
+  // back to their read-only view.
+  const router = useRouter();
+  useEffect(() => {
+    if (!loading && isSecretaryUser && !isAuthorizedSecretaryPath(pathname)) {
+      router.replace("/secretary");
+    }
+  }, [loading, isSecretaryUser, pathname, router]);
 
   if (loading) {
     return (
@@ -146,7 +155,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
       >
         {children}
       </main>
-      {isMobile && <BottomNav isTeacher={isTeacher} isAdmin={isAdmin} />}
+      {isMobile && <BottomNav isTeacher={isTeacher} isAdmin={isAdminUser} isSecretary={isSecretaryUser} />}
     </div>
   );
 };

@@ -126,7 +126,7 @@ const StaffAttendance = () => {
               <span className="ap-title-ic blue"><RiCalendar2Line /></span>
               Staff Attendance Records
             </h1>
-            <p className="ap-sub">Check-in history and days present per staff member.</p>
+            <p className="ap-sub">Check-in / check-out history and days present per staff member.</p>
           </div>
           <div className="ap-pills">
             <span className="ap-pill"><RiInboxLine /> {records.length} record(s)</span>
@@ -177,17 +177,22 @@ const StaffAttendance = () => {
             </div>
             <div className="ap-tablewrap">
               <table className="ap-table">
-                <thead><tr><th>Date</th><th>Name</th><th>Time</th></tr></thead>
+                <thead><tr><th>Date</th><th>Name</th><th>Check-in</th><th>Check-out</th></tr></thead>
                 <tbody>
                   {records.map((r) => (
                     <tr key={r.id}>
                       <td className="ap-num">{r.date}</td>
                       <td>{r.staff_name}</td>
                       <td className="ap-num">{r.check_in_time ? new Date(r.check_in_time).toLocaleTimeString() : "—"}</td>
+                      <td className="ap-num">
+                        {r.check_out_time
+                          ? new Date(r.check_out_time).toLocaleTimeString()
+                          : <span className="ap-badge ok">Still in</span>}
+                      </td>
                     </tr>
                   ))}
                   {records.length === 0 && (
-                    <tr><td colSpan={3} style={{ textAlign: 'center', color: 'var(--text-secondary, #6b7280)', padding: '22px 12px' }}>No records found.</td></tr>
+                    <tr><td colSpan={4} style={{ textAlign: 'center', color: 'var(--text-secondary, #6b7280)', padding: '22px 12px' }}>No records found.</td></tr>
                   )}
                 </tbody>
               </table>

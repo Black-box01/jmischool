@@ -2,31 +2,42 @@ import React from "react";
 import { useRouter } from "next/router";
 import { usePathname } from "next/navigation";
 import { supabase } from "../supabaseClient";
-import { FaHome, FaMoneyBill, FaUserGraduate, FaCalendarAlt, FaFileAlt, FaChalkboardTeacher, FaCreditCard, FaBook, FaUsers, FaChartBar, FaCog, FaSignOutAlt, FaClipboardList } from "react-icons/fa";
+import { FaHome, FaMoneyBill, FaUserGraduate, FaCalendarAlt, FaFileAlt, FaChalkboardTeacher, FaCreditCard, FaBook, FaUsers, FaChartBar, FaCog, FaSignOutAlt, FaClipboardList, FaUserShield, FaEnvelopeOpenText, FaClipboardCheck } from "react-icons/fa";
 
-const getNavItems = (isTeacher, isAdmin) => [
-  { path: "/home", icon: <FaHome />, label: "Home" },
-  // Show these items only if the user is NOT a teacher
-  ...(!isTeacher ? [
-    { path: "/payments", icon: <FaMoneyBill />, label: "New Payment" },
-    { path: "/student", icon: <FaUserGraduate />, label: "New Student" },
-    { path: "/termly_fees", icon: <FaCalendarAlt />, label: "Set Termly Fees" },
-    { path: "/receipt", icon: <FaFileAlt />, label: "Upload/View Receipts" }
-  ] : []),
-  { path: "/class_payment", icon: <FaChalkboardTeacher />, label: "Classes School Fees Record" },
-  { path: "/other_payment", icon: <FaCreditCard />, label: "Other Payments Record" },
-  // Show these items only if the user is NOT a teacher
-  ...(!isTeacher ? [
-    { path: "/full_payment", icon: <FaBook />, label: "Full Payment Record" },
-    { path: "/full_student", icon: <FaUsers />, label: "Full Student Record" },
-    { path: "/setting", icon: <FaCog />, label: "Settings" }
-  ] : []),
-  { path: "/CBTQuestions", icon: <FaClipboardList />, label: "CBT Questions" },
-  { path: "/result", icon: <FaChartBar />, label: "Results" },
-  { path: "/midterm_result", icon: <FaChartBar />, label: "Midterm Results" },
-];
+const getNavItems = (isTeacher, isAdmin, isSecretary) => {
+  // Secretary: read-only view + attendance only — never the admin toolset
+  if (isSecretary && !isAdmin) {
+    return [
+      { path: "/secretary", icon: <FaUserShield />, label: "My View" },
+      { path: "/attendance", icon: <FaClipboardCheck />, label: "Attendance" },
+    ];
+  }
+  return [
+    { path: "/home", icon: <FaHome />, label: "Home" },
+    // Show these items only if the user is NOT a teacher
+    ...(!isTeacher ? [
+      { path: "/payments", icon: <FaMoneyBill />, label: "New Payment" },
+      { path: "/student", icon: <FaUserGraduate />, label: "New Student" },
+      { path: "/termly_fees", icon: <FaCalendarAlt />, label: "Set Termly Fees" },
+      { path: "/receipt", icon: <FaFileAlt />, label: "Upload/View Receipts" }
+    ] : []),
+    { path: "/class_payment", icon: <FaChalkboardTeacher />, label: "Classes School Fees Record" },
+    { path: "/other_payment", icon: <FaCreditCard />, label: "Other Payments Record" },
+    // Show these items only if the user is NOT a teacher
+    ...(!isTeacher ? [
+      { path: "/full_payment", icon: <FaBook />, label: "Full Payment Record" },
+      { path: "/full_student", icon: <FaUsers />, label: "Full Student Record" },
+      { path: "/staff_accounts", icon: <FaUserShield />, label: "Staff Accounts" },
+      { path: "/enquiries", icon: <FaEnvelopeOpenText />, label: "Enquiries" },
+      { path: "/setting", icon: <FaCog />, label: "Settings" }
+    ] : []),
+    { path: "/CBTQuestions", icon: <FaClipboardList />, label: "CBT Questions" },
+    { path: "/result", icon: <FaChartBar />, label: "Results" },
+    { path: "/midterm_result", icon: <FaChartBar />, label: "Midterm Results" },
+  ];
+};
 
-const BottomNav = ({ isTeacher, isAdmin }) => {
+const BottomNav = ({ isTeacher, isAdmin, isSecretary }) => {
   // Safely initialize router
   let router;
   let isRouterAvailable = false;
@@ -65,7 +76,7 @@ const BottomNav = ({ isTeacher, isAdmin }) => {
         height: 75,
       }}
     >
-      {getNavItems(isTeacher, isAdmin).map((item) => (
+      {getNavItems(isTeacher, isAdmin, isSecretary).map((item) => (
         <button
           key={item.path}
           onClick={() => {
