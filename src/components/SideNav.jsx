@@ -33,6 +33,7 @@ import {
   RiSunLine,
   RiMoonLine,
   RiMessage2Line,
+  RiDraftLine,
 } from "react-icons/ri";
 import { getEffectiveTheme, toggleTheme } from "../utils/theme";
 
@@ -382,6 +383,7 @@ const SideNav = ({ collapsed, setCollapsed }) => {
               <SectionTitle title="Academics" collapsed={collapsed} />
               <NavItem href="/CBTQuestions" icon={RiComputerLine} label="CBT Questions" active={isActive("/CBTQuestions")} collapsed={collapsed} />
               <NavItem href="/result" icon={RiBarChart2Line} label="Results" active={isActive("/result")} collapsed={collapsed} />
+              <NavItem href="/lesson_plans" icon={RiDraftLine} label="Lesson Plans" active={isActive("/lesson_plans")} collapsed={collapsed} />
 
               {/* Staff attendance records, data tools and audit logs – admin/developer only */}
               {canManageStaff && (
