@@ -385,12 +385,12 @@ const SideNav = ({ collapsed, setCollapsed }) => {
               <NavItem href="/result" icon={RiBarChart2Line} label="Results" active={isActive("/result")} collapsed={collapsed} />
               <NavItem href="/lesson_plans" icon={RiDraftLine} label="Lesson Plans" active={isActive("/lesson_plans")} collapsed={collapsed} />
 
-              {/* Staff attendance records, data tools and audit logs – admin/developer only */}
+              {/* Student & staff attendance records, data tools and audit logs – admin/developer only */}
               {canManageStaff && (
                 <>
                   <SectionTitle title="Administration" collapsed={collapsed} />
                   <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
-                    <NavItem href="/staff_attendance" icon={RiBriefcaseLine} label="Staff Attendance" active={isActive("/staff_attendance")} collapsed={collapsed} />
+                    <NavItem href="/staff_attendance" icon={RiBriefcaseLine} label="Attendance Records" active={isActive("/staff_attendance")} collapsed={collapsed} />
                     <NavItem href="/data_tools" icon={RiDatabase2Line} label="Data Tools" active={isActive("/data_tools")} collapsed={collapsed} />
                     <NavItem href="/auditlogs" icon={RiShieldCheckLine} label="Audit Logs" active={isActive("/auditlogs")} collapsed={collapsed} />
                     {/* Student ID cards – admin + developer (admins oversee every feature) */}

@@ -13,6 +13,9 @@ import {
   RiUserLine,
   RiInboxLine,
   RiErrorWarningLine,
+  RiGroupLine,
+  RiUser3Line,
+  RiFilterLine,
 } from 'react-icons/ri';
 import '../styles/AdminPages.css';
 import { fetchAuthRoles, isAdmin, isDev } from "../utils/authUtils";
@@ -23,11 +26,18 @@ const PAGE_SIZE = 50;
 // current month as YYYY-MM for the month filter
 const currentMonth = () => new Date().toISOString().slice(0, 7);
 
-const StaffAttendance = () => {
+const fmtTime = (t) => (t ? new Date(t).toLocaleTimeString() : "—");
+
+const AttendanceRecords = () => {
   const [user, setUser] = useState(null);
   const [roles, setRoles] = useState({ adminEmails: [], teacherEmails: [], devEmails: [] });
   const [ready, setReady] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  // which population is being viewed: students (jmis_attendance) or staff (jmis_staff_attendance)
+  const [who, setWho] = useState("student");
+  const [classFilter, setClassFilter] = useState("");
+  const [classes, setClasses] = useState([]);
 
   const [records, setRecords] = useState([]);
   const [page, setPage] = useState(0);
@@ -35,8 +45,12 @@ const StaffAttendance = () => {
   const [day, setDay] = useState("");
 
   const email = user?.user_metadata?.email;
-  // admin/dev only (teachers must not access staff attendance management)
+  // admin/dev only (teachers must not access the attendance records view)
   const allowed = isAdmin(email, roles.adminEmails) || isDev(email, roles.devEmails);
+
+  const isStudent = who === "student";
+  const table = isStudent ? "jmis_attendance" : "jmis_staff_attendance";
+  const nameCol = isStudent ? "student_name" : "staff_name";
 
   useEffect(() => {
     const init = async () => {
@@ -49,12 +63,27 @@ const StaffAttendance = () => {
     init();
   }, []);
 
+  // distinct classes so the student view can be filtered by class
+  useEffect(() => {
+    if (!allowed) return;
+    let active = true;
+    (async () => {
+      try {
+        const { data } = await supabase.from("jmis_attendance").select("class").not("class", "is", null);
+        if (!active) return;
+        const uniq = Array.from(new Set((data || []).map((r) => r.class).filter(Boolean))).sort();
+        setClasses(uniq);
+      } catch (_) {/* best-effort filter list */}
+    })();
+    return () => { active = false; };
+  }, [allowed]);
+
   const load = useCallback(async () => {
     if (!allowed) return;
     setLoading(true);
     try {
       let q = supabase
-        .from("jmis_staff_attendance")
+        .from(table)
         .select("*")
         .order("date", { ascending: false })
         .order("check_in_time", { ascending: false })
@@ -65,32 +94,35 @@ const StaffAttendance = () => {
         // real last day of month — "-31" breaks short months (date out of range)
         q = q.gte("date", `${month}-01`).lte("date", endOfMonth(month));
       }
+      if (isStudent && classFilter) q = q.eq("class", classFilter);
       const { data, error } = await q;
       if (error) throw error;
       setRecords(data || []);
     } catch (e) {
       console.error(e);
-      toast.error("Failed to load staff attendance: " + e.message);
+      toast.error(`Failed to load ${who} attendance: ` + e.message);
     } finally {
       setLoading(false);
     }
-  }, [allowed, page, month, day]);
+  }, [allowed, who, isStudent, table, nameCol, page, month, day, classFilter]);
 
   useEffect(() => { load(); }, [load]);
 
-  // month summary: distinct days present per staff member
-  const monthSummary = React.useMemo(() => {
+  // summary: distinct days present per person on this page
+  const summary = React.useMemo(() => {
     const map = {};
     records.forEach((r) => {
-      if (!map[r.staff_name]) map[r.staff_name] = { role: r.role, days: new Set() };
-      map[r.staff_name].days.add(r.date);
+      const name = r[nameCol];
+      if (!name) return;
+      if (!map[name]) map[name] = { meta: isStudent ? r.class : r.role, days: new Set() };
+      if (r.date) map[name].days.add(r.date);
     });
     return Object.entries(map).map(([name, v]) => ({
       name,
-      role: v.role,
+      meta: v.meta,
       daysPresent: v.days.size,
     }));
-  }, [records]);
+  }, [records, nameCol, isStudent]);
 
   if (!ready) {
     return (
@@ -98,7 +130,7 @@ const StaffAttendance = () => {
         <ToastContainer />
         <div className="ap-loading">
           <div className="ap-spinner" />
-          <div>Loading staff attendance...</div>
+          <div>Loading attendance records...</div>
         </div>
       </>
     );
@@ -110,7 +142,7 @@ const StaffAttendance = () => {
         <div className="ap-denied">
           <RiErrorWarningLine />
           <h2>Access denied</h2>
-          <p>Only administrators can view staff attendance records.</p>
+          <p>Only administrators can view attendance records.</p>
         </div>
       </>
     );
@@ -124,14 +156,32 @@ const StaffAttendance = () => {
           <div>
             <h1 className="ap-title">
               <span className="ap-title-ic blue"><RiCalendar2Line /></span>
-              Staff Attendance Records
+              Attendance Records
             </h1>
-            <p className="ap-sub">Check-in / check-out history and days present per staff member.</p>
+            <p className="ap-sub">Check-in / check-out history and days present — switch between students and staff.</p>
           </div>
           <div className="ap-pills">
             <span className="ap-pill"><RiInboxLine /> {records.length} record(s)</span>
-            <span className="ap-pill blue"><RiUserLine /> {monthSummary.length} staff on this page</span>
+            <span className="ap-pill blue">
+              <RiUserLine /> {summary.length} {isStudent ? "students" : "staff"} on this page
+            </span>
           </div>
+        </div>
+
+        {/* students / staff segmented control */}
+        <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
+          <button
+            className={isStudent ? "ap-btn" : "ap-btn ghost"}
+            onClick={() => { setWho("student"); setPage(0); }}
+          >
+            <RiGroupLine /> Students
+          </button>
+          <button
+            className={!isStudent ? "ap-btn" : "ap-btn ghost"}
+            onClick={() => { setWho("staff"); setPage(0); }}
+          >
+            <RiUser3Line /> Staff
+          </button>
         </div>
 
         <div className="ap-toolbar">
@@ -145,7 +195,17 @@ const StaffAttendance = () => {
             <input type="month" className="ap-input" value={month} disabled={!!day}
               onChange={(e) => { setMonth(e.target.value); setPage(0); }} />
           </div>
-          <button className="ap-btn ghost" onClick={() => { setDay(""); setMonth(currentMonth()); setPage(0); }}>
+          {isStudent && (
+            <div className="ap-field">
+              <span className="ap-label"><RiFilterLine /> Class</span>
+              <select className="ap-input" value={classFilter}
+                onChange={(e) => { setClassFilter(e.target.value); setPage(0); }}>
+                <option value="">All classes</option>
+                {classes.map((c) => (<option key={c} value={c}>{c}</option>))}
+              </select>
+            </div>
+          )}
+          <button className="ap-btn ghost" onClick={() => { setDay(""); setMonth(currentMonth()); setClassFilter(""); setPage(0); }}>
             <RiRefreshLine /> Reset
           </button>
         </div>
@@ -158,12 +218,12 @@ const StaffAttendance = () => {
             </div>
             <div className="ap-tablewrap">
               <table className="ap-table">
-                <thead><tr><th>Staff</th><th>Role</th><th>Days</th></tr></thead>
+                <thead><tr><th>{isStudent ? "Student" : "Staff"}</th><th>{isStudent ? "Class" : "Role"}</th><th>Days</th></tr></thead>
                 <tbody>
-                  {monthSummary.map((s) => (
-                    <tr key={s.name}><td>{s.name}</td><td>{s.role || "—"}</td><td><span className="ap-badge ok">{s.daysPresent}</span></td></tr>
+                  {summary.map((s) => (
+                    <tr key={s.name}><td>{s.name}</td><td>{s.meta || "—"}</td><td><span className="ap-badge ok">{s.daysPresent}</span></td></tr>
                   ))}
-                  {monthSummary.length === 0 && (
+                  {summary.length === 0 && (
                     <tr><td colSpan={3} style={{ textAlign: 'center', color: 'var(--text-secondary, #6b7280)', padding: '22px 12px' }}>No records for this period.</td></tr>
                   )}
                 </tbody>
@@ -177,22 +237,33 @@ const StaffAttendance = () => {
             </div>
             <div className="ap-tablewrap">
               <table className="ap-table">
-                <thead><tr><th>Date</th><th>Name</th><th>Check-in</th><th>Check-out</th></tr></thead>
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Name</th>
+                    {isStudent ? <th>Class</th> : null}
+                    <th>Check-in</th>
+                    <th>Check-out</th>
+                    {isStudent ? <th>Method</th> : null}
+                  </tr>
+                </thead>
                 <tbody>
                   {records.map((r) => (
                     <tr key={r.id}>
                       <td className="ap-num">{r.date}</td>
-                      <td>{r.staff_name}</td>
-                      <td className="ap-num">{r.check_in_time ? new Date(r.check_in_time).toLocaleTimeString() : "—"}</td>
+                      <td>{r[nameCol]}</td>
+                      {isStudent ? <td>{r.class || "—"}</td> : null}
+                      <td className="ap-num">{fmtTime(r.check_in_time)}</td>
                       <td className="ap-num">
                         {r.check_out_time
-                          ? new Date(r.check_out_time).toLocaleTimeString()
+                          ? fmtTime(r.check_out_time)
                           : <span className="ap-badge ok">Still in</span>}
                       </td>
+                      {isStudent ? <td>{r.method || "—"}</td> : null}
                     </tr>
                   ))}
                   {records.length === 0 && (
-                    <tr><td colSpan={4} style={{ textAlign: 'center', color: 'var(--text-secondary, #6b7280)', padding: '22px 12px' }}>No records found.</td></tr>
+                    <tr><td colSpan={isStudent ? 6 : 4} style={{ textAlign: 'center', color: 'var(--text-secondary, #6b7280)', padding: '22px 12px' }}>No records found.</td></tr>
                   )}
                 </tbody>
               </table>
@@ -210,4 +281,4 @@ const StaffAttendance = () => {
   );
 };
 
-export default StaffAttendance;
+export default AttendanceRecords;
