@@ -1,0 +1,5 @@
+- Each feature route folder pairs a `layout.tsx` importing `../admin-layout.tsx` with a `page.jsx|tsx` that simply renders a component from `src/pages_components/`, keeping page shells minimal.
+- Server API route handlers wrap their body in try/catch and return JSON via `NextResponse.json` with explicit status codes (400/401/404/409/500) rather than throwing.
+- Mutating API endpoints gate access through `requireAdminCaller(request)` followed by `serviceClient()` instead of calling Supabase directly from the browser.
+- Dynamic segment handlers accept `params` typed as `Promise<{ id: string }>` and await them before use, matching Next.js 14+ route handler signatures.
+- Pages that need URL search params export `dynamic = 'force-dynamic'`, `fetchCache = 'force-no-store'`, and `revalidate = 0` to opt out of static generation.

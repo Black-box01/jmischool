@@ -1,0 +1,1 @@
+Next.js App Router (Route Handlers + Layouts), React Client Components (`"use client"`), Supabase (auth + RLS via service-role client), Bootstrap CSS, Google Fonts (Geist), Google AdSense.

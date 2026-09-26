@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: app_pages
+title: Next.js App Router Pages & Admin API Routes
+scope:
+    - app/
+source_files: []
+depends_on: []
+related_to:
+    - path: public_assets

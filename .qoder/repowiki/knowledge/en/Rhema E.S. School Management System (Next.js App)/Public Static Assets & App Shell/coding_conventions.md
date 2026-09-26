@@ -1,0 +1,2 @@
+- Static resources are referenced from `index.html` using the `%PUBLIC_URL%/...` placeholder so paths resolve correctly under both root and non-root deployment URLs.
+- Assessment question templates are stored as plain JSON arrays in `public/`, with each file type (CBT, completion, essay) defining its own schema of fields such as `question`, `options`, `correctAnswer`, `expectedAnswers`, `requiredKeywords`, `acceptableSynonyms`, `minWords`, and `points`.

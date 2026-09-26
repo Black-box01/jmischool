@@ -1,0 +1,70 @@
+# 知识卡导出索引文件
+schema_version: 1
+locale: en-US
+branch: main
+nodes_managed: true
+exported_at: "2026-09-26T06:08:49Z"
+modules:
+    "":
+        dir_name: Rhema E.S. School Management System (Next.js App)
+        title: Rhema E.S. School Management System (Next.js App)
+        scope:
+            - README.md
+            - .gitignore
+            - package.json
+            - package-lock.json
+            - next.config.mjs
+            - tsconfig.json
+            - eslint.config.mjs
+            - postcss.config.js
+            - vercel.json
+            - .npmrc
+            - .github/
+            - middleware.ts
+            - BEFORE_AFTER_COMPARISON.md
+            - CBT_COMPLETION_ESSAY_GUIDE.md
+            - CBT_COMPLETION_ESSAY_IMPLEMENTATION.md
+            - CBT_EMAIL_DEBUG_GUIDE.md
+            - CBT_EMAIL_TROUBLESHOOTING.md
+            - CBT_EXAM_IMPROVEMENTS.md
+            - COMPLETE_DEPLOYMENT_FIX.md
+            - DETAILED_RESULTS_FEATURE.md
+            - DETAILED_RESULTS_UPDATE.md
+            - EMAIL_AND_DOWNLOAD_FIXES.md
+            - EMAIL_NOTIFICATION_SETUP.md
+            - ENHANCED_CBT_FEATURES.md
+            - FINAL_DEPLOYMENT_READY.md
+            - FINAL_FIX_NEXTJS_16_BUILD.md
+            - FIX_GMAIL_AUTH_ERROR.md
+            - NEXTJS_16_BUILD_FIX.md
+            - QUICK_EMAIL_SETUP.md
+            - SECURITY_ACTION_REQUIRED.md
+            - VERCEL_DEPLOYMENT_FIX.md
+            - VISUAL_GUIDE_DETAILED_RESULTS.md
+            - bash.exe.stackdump
+        source_files: []
+        children:
+            - app_pages
+            - public_assets
+        depends_on: []
+        related_to: []
+    app_pages:
+        dir_name: Next.js App Router Pages & Admin API Routes
+        title: Next.js App Router Pages & Admin API Routes
+        scope:
+            - app/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: public_assets
+    public_assets:
+        dir_name: Public Static Assets & App Shell
+        title: Public Static Assets & App Shell
+        scope:
+            - public/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: app_pages

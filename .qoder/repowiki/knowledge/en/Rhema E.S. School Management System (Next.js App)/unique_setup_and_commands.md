@@ -1,0 +1,1 @@
+Run `npm run dev` / `npm run build` / `npm run start` via Next.js scripts; deploy to Vercel using the provided `vercel.json` which forces legacy peer deps resolution during install.

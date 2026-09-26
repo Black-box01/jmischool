@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: public_assets
+title: Public Static Assets & App Shell
+scope:
+    - public/
+source_files: []
+depends_on: []
+related_to:
+    - path: app_pages

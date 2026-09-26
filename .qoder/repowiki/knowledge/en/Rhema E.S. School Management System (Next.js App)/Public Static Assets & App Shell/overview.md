@@ -1,0 +1,1 @@
+Serves the React app's static entry point, PWA manifest, favicons/logos, robots/ads files, and JSON-based question templates for CBT, completion, and essay assessments.

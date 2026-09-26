@@ -1,0 +1,1 @@
+React create-react-app public folder convention using `%PUBLIC_URL%` placeholder resolution during build; PWA via Web App Manifest.

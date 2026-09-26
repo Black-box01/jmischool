@@ -1,0 +1,3 @@
+- Environment variables are exposed to the browser only through `next.config.mjs` `env` mappings prefixed with `NEXT_PUBLIC_`.
+- Route-level access control is declared centrally in `middleware.ts` using a pathname-prefix whitelist rather than per-page guards.
+- Static resources (manifest, favicons, question templates) live under `public/` and are referenced by absolute paths from App Router pages.

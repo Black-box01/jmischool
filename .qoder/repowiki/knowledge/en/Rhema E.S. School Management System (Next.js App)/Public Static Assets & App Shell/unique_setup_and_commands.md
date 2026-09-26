@@ -1,0 +1,1 @@
+Assets under `public/` are copied verbatim to the build output root and referenced via `%PUBLIC_URL%` in `index.html`; editing them requires a rebuild to reflect changes in production bundles.
