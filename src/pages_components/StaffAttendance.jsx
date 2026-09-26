@@ -171,13 +171,13 @@ const AttendanceRecords = () => {
         {/* students / staff segmented control */}
         <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
           <button
-            className={isStudent ? "ap-btn" : "ap-btn ghost"}
+            className={isStudent ? "ap-btn green" : "ap-btn ghost"}
             onClick={() => { setWho("student"); setPage(0); }}
           >
             <RiGroupLine /> Students
           </button>
           <button
-            className={!isStudent ? "ap-btn" : "ap-btn ghost"}
+            className={!isStudent ? "ap-btn green" : "ap-btn ghost"}
             onClick={() => { setWho("staff"); setPage(0); }}
           >
             <RiUser3Line /> Staff
