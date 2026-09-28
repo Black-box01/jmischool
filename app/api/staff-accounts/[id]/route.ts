@@ -50,6 +50,28 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       if (staff.auth_user_id && updates.name) {
         try { await admin.auth.admin.updateUserById(staff.auth_user_id, { user_metadata: { full_name: updates.name } }); } catch { /* ignore */ }
       }
+      // Role changes propagate to teacher access: Academic staff are kept on
+      // jmis_teacherauth (results/CBT pages); Non-Academic staff (minders,
+      // assistants, security, cleaners…) are removed from it.
+      const targetEmail = String(updates.email || staff.email || '').toLowerCase();
+      if (targetEmail && (updates.department || updates.email)) {
+        const dept = String(updates.department || staff.department || 'Academic').toLowerCase();
+        try {
+          if (dept === 'non-academic') {
+            await admin.from('jmis_teacherauth').delete().eq('email', targetEmail);
+          } else {
+            const oldEmail = String(staff.email || '').toLowerCase();
+            const { data: ta } = await admin.from('jmis_teacherauth').select('email').eq('email', targetEmail).maybeSingle();
+            if (!ta) {
+              const { data: oldRow } = oldEmail && oldEmail !== targetEmail
+                ? await admin.from('jmis_teacherauth').select('email').eq('email', oldEmail).maybeSingle()
+                : { data: null };
+              if (oldRow) await admin.from('jmis_teacherauth').update({ email: targetEmail }).eq('email', oldEmail);
+              else await admin.from('jmis_teacherauth').insert({ email: targetEmail });
+            }
+          }
+        } catch { /* access list sync is best effort */ }
+      }
       return NextResponse.json({ staff: updated });
     }
 

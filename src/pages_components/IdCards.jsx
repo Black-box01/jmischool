@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
+import React, { useEffect, useLayoutEffect, useState, useCallback, useMemo, useRef } from "react";
 import { supabase } from "../supabaseClient.js";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -18,6 +18,53 @@ const fileSafe = (n) =>
 // CR-80 ID card: 85.6 x 54 mm, printed portrait (54 wide x 85.6 tall)
 const CARD_W = "54mm";
 const CARD_H = "85.6mm";
+
+// CSS pixels per millimetre (96dpi) — used to size/floor the auto-fit name.
+const MM_PX = 96 / 25.4;
+
+// Renders the student name on ONE line. Instead of wrapping onto new lines
+// (which eats vertical space and pushes the QR off the fixed-height card, so it
+// gets clipped by overflow:hidden), it shrinks the font-size until the whole
+// name fits the card width. The size is applied inline so html2canvas captures
+// the reduced size in the exported PDF too — not just on screen.
+function AutoFitName({ text, maxMm = 3, minMm = 1.7 }) {
+  const ref = useRef(null);
+  const [px, setPx] = useState(maxMm * MM_PX);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !el.clientWidth) return;
+    const maxPx = maxMm * MM_PX;
+    const minPx = minMm * MM_PX;
+    let size = maxPx;
+    el.style.fontSize = `${size}px`;
+    // shrink in small steps until it fits on one line (or we hit the floor)
+    while (el.clientWidth > 0 && el.scrollWidth > el.clientWidth && size > minPx) {
+      size = Math.max(minPx, size - 0.25);
+      el.style.fontSize = `${size}px`;
+    }
+    setPx(size);
+  }, [text, maxMm, minMm]);
+
+  return (
+    <div
+      ref={ref}
+      style={{
+        width: "100%",
+        fontSize: `${px}px`,
+        fontWeight: "bold",
+        marginTop: "1.5mm",
+        marginBottom: "0.5mm",
+        textAlign: "center",
+        whiteSpace: "nowrap",
+        overflow: "hidden",
+        lineHeight: 1.2,
+      }}
+    >
+      {text}
+    </div>
+  );
+}
 
 const styles = {
   card: {
@@ -176,7 +223,7 @@ const IdCards = () => {
           crossOrigin="anonymous"
           style={{ width: "22mm", height: "24mm", objectFit: "cover", borderRadius: "1.5mm", border: "0.4mm solid #1e5128" }}
         />
-        <div style={{ fontSize: "3mm", fontWeight: "bold", marginTop: "1.5mm", textAlign: "center", wordBreak: "break-word" }}>{s.name}</div>
+        <AutoFitName text={s.name} />
         <div style={{ fontSize: "2.4mm" }}>Gender: {s.sex || "—"}</div>
         <div style={{ marginTop: "auto", display: "flex", alignItems: "center", gap: "1.5mm", width: "100%", justifyContent: "center" }}>
           {qrMap[String(s.id)] ? (

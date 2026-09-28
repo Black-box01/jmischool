@@ -578,7 +578,7 @@ export default function StaffAccounts() {
             <div className="ap-field">
               <label className="ap-label">Email *</label>
               <input className="ap-input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="staff@jmisschool.edu.ng" disabled={!!editing} />
-              {editing && <span className="ap-hint">Portal login email cannot be changed — create a new account to move logins.</span>}
+              {editing && <span className="ap-hint">Login email is fixed here — the staff member can replace it themselves on their portal Profile page. Staff can also always sign in with their full name.</span>}
             </div>
             <div className="ap-field">
               <label className="ap-label">Phone Number</label>

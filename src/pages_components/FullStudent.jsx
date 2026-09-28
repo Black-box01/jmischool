@@ -49,6 +49,7 @@ export default function FullStudent() {
   const [passportRemoved, setPassportRemoved] = useState(false); // F2: flag to reset passport to placeholder
   const [devAuth, setDevAuth] = useState([]); // State for devauth
   const [studentResults, setStudentResults] = useState([]); // State for student results tokens
+  const [exportingDocx, setExportingDocx] = useState(false); // dev-only token DOCX export busy flag
   // Live camera capture (passport photo) — getUserMedia stream shown in a modal
   const [cameraOpen, setCameraOpen] = useState(false);
   const videoRef = useRef(null);
@@ -434,6 +435,74 @@ Student Class: ${studentData.class}`;
     XLSX.writeFile(wb, "students_data.xlsx"); // Export the workbook as an Excel file
   };
 
+  // Developer-only: export every student's Name, Class and access Token as a
+  // Word (.docx) table — used to hand the token list to the school office.
+  const exportTokensDocx = async () => {
+    if (students.length === 0) { toast.warn("No students to export"); return; }
+    setExportingDocx(true);
+    try {
+      const {
+        Document, Table, TableRow, TableCell, Paragraph, TextRun, WidthType, AlignmentType, ShadingType, Packer,
+      } = await import("docx");
+
+      const headerCell = (text) => new TableCell({
+        shading: { type: ShadingType.CLEAR, fill: "1e5128" },
+        children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text, bold: true, color: "FFFFFF" })] })],
+      });
+      const bodyCell = (text, opts = {}) => new TableCell({
+        children: [new Paragraph({ alignment: opts.center ? AlignmentType.CENTER : AlignmentType.LEFT, children: [new TextRun({ text: text || "—", bold: !!opts.bold })] })],
+      });
+
+      const tokenFor = (s) => {
+        const r = studentResults.find((x) => String(x.studentId) === String(s.id));
+        return s.token || r?.token || "";
+      };
+
+      const rows = [
+        new TableRow({ tableHeader: true, children: [headerCell("#"), headerCell("Name"), headerCell("Class"), headerCell("Token")] }),
+        ...students
+          .slice()
+          .sort((a, b) => (a.class || "").localeCompare(b.class || "") || (a.name || "").localeCompare(b.name || ""))
+          .map((s, i) => new TableRow({
+            children: [
+              bodyCell(String(i + 1), { center: true }),
+              bodyCell(s.name),
+              bodyCell(s.class, { center: true }),
+              bodyCell(tokenFor(s), { center: true, bold: true }),
+            ],
+          })),
+      ];
+
+      const doc = new Document({
+        sections: [{
+          children: [
+            new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "Jeshurun Montessori International School", bold: true, size: 28 })] }),
+            new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "Student Access Tokens — Name, Class & Token", size: 22 })] }),
+            new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: `Generated ${new Date().toLocaleDateString()} · ${students.length} students`, italics: true, size: 18, color: "666666" })] }),
+            new Paragraph({ spacing: { after: 120 }, children: [] }),
+            new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows }),
+          ],
+        }],
+      });
+
+      const blob = await Packer.toBlob(doc);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `student-tokens-${new Date().toISOString().slice(0, 10)}.docx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success(`Exported ${students.length} student tokens to DOCX`);
+    } catch (e) {
+      console.error("DOCX export failed:", e);
+      toast.error("DOCX export failed: " + e.message);
+    } finally {
+      setExportingDocx(false);
+    }
+  };
+
   const filtered = students.filter(student =>
     (student.name || "").toLowerCase().includes(filter.toLowerCase()) || // Filter by name
     (student.class || "").toLowerCase().includes(filter.toLowerCase()) // Filter by class
@@ -519,6 +588,12 @@ Student Class: ${studentData.class}`;
           </button>
         ) : (
           <button className="fs-export" disabled>Only For Admins</button>
+        )}
+        {/* Developer-only: names + classes + tokens as a Word document */}
+        {isDevUser && (
+          <button onClick={exportTokensDocx} className="fs-export" disabled={exportingDocx}>
+            <RiKey2Line /> {exportingDocx ? "Exporting…" : "Export Tokens (DOCX)"}
+          </button>
         )}
       </div>
 

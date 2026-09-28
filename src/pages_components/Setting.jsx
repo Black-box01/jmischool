@@ -291,6 +291,8 @@ const [newSessionLabel, setNewSessionLabel] = useState('');
 const [promoteStudents, setPromoteStudents] = useState(true);
 const [promotionPreview, setPromotionPreview] = useState([]);
 const [runningSession, setRunningSession] = useState(false);
+// New sessions also hand out fresh result tokens (6 random uppercase letters) and reset Token Count to 5
+const [rotateTokens, setRotateTokens] = useState(true);
 
 const normalizeCls = (v) => (v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -359,6 +361,44 @@ const promoteAllStudents = async () => {
   return moved;
 };
 
+// Random 6-character uppercase token (letters only — unambiguous to read out
+// over the phone, and matches the "uppercase six characters" requirement).
+const genUpperToken = () => {
+  const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  let t = '';
+  for (let i = 0; i < 6; i++) t += ABC[Math.floor(Math.random() * ABC.length)];
+  return t;
+};
+
+// Give every student a brand-new token and reset every result-view counter to 5.
+// Runs BEFORE the archive step so jmis_result_history rows (and the fresh
+// jmis_result rows created during result entry, which copy the student token)
+// all line up with the new token.
+const rotateStudentTokens = async () => {
+  const { data: rows, error } = await supabase.from('jmis_student').select('id, name');
+  if (error) throw error;
+  const used = new Set();
+  let count = 0;
+  for (const s of rows || []) {
+    let t = genUpperToken();
+    while (used.has(t)) t = genUpperToken(); // keep tokens unique within this batch
+    used.add(t);
+    const { error: stErr } = await supabase.from('jmis_student').update({ token: t }).eq('id', s.id);
+    if (stErr) throw stErr;
+    // sync any existing result rows to the same new token + 5 remaining uses
+    const { error: rsErr } = await supabase
+      .from('jmis_result')
+      .update({ token: t, tokenCount: 5 })
+      .eq('studentId', s.id);
+    if (rsErr) throw rsErr;
+    count++;
+  }
+  // reset the counter on any result row whose student record no longer exists
+  const { error: bulkErr } = await supabase.from('jmis_result').update({ tokenCount: 5 }).neq('tokenCount', 5);
+  if (bulkErr) throw bulkErr;
+  return count;
+};
+
 const handleStartNewSession = async () => {
   if (!newSessionLabel.trim()) {
     toast.warn('Enter the new session label first');
@@ -367,7 +407,21 @@ const handleStartNewSession = async () => {
   const previousSession = session;
   setRunningSession(true);
   try {
-    // 1. Archive current results (abort-safe: delete only after verified copy)
+    // 1. Rotate student tokens + reset token counts (runs before the archive so
+    // archived history carries the new tokens too)
+    let rotated = 0;
+    if (rotateTokens) {
+      rotated = await rotateStudentTokens();
+      logAction(supabase, {
+        email: user?.user_metadata?.email,
+        role: 'admin',
+        action: 'student_token_rotation',
+        targetTable: 'jmis_student',
+        details: { previousSession, studentsRotated: rotated, tokenCountReset: 5 },
+      });
+    }
+
+    // 2. Archive current results (abort-safe: delete only after verified copy)
     const archived = await archiveResultsToHistory();
     logAction(supabase, {
       email: user?.user_metadata?.email,
@@ -377,7 +431,7 @@ const handleStartNewSession = async () => {
       details: { previousSession, rowsArchived: archived },
     });
 
-    // 2. Optional class promotion
+    // 3. Optional class promotion
     let moved = 0;
     if (promoteStudents) {
       moved = await promoteAllStudents();
@@ -390,7 +444,7 @@ const handleStartNewSession = async () => {
       });
     }
 
-    // 3. Update settings: new session, reset term, append session history
+    // 4. Update settings: new session, reset term, append session history
     const { data: cur } = await supabase.from('jmis_settings').select('session_history').eq('user_id', user.id).maybeSingle();
     const history = Array.isArray(cur?.session_history) ? cur.session_history : [];
     history.push({ session: previousSession, endedAt: new Date().toISOString(), resultsArchived: archived });
@@ -403,7 +457,7 @@ const handleStartNewSession = async () => {
     setSession(newSessionLabel.trim());
     setTerm('1st Term');
 
-    toast.success(`New session started — ${archived} result rows archived, ${moved} students promoted`);
+    toast.success(`New session started — ${rotated} student tokens rotated, ${archived} result rows archived, ${moved} students promoted`);
     setShowSessionModal(false);
     setNewSessionLabel('');
     setPromotionPreview([]);
@@ -649,7 +703,8 @@ const handleRemoveDetail = (index) => {
                 <p>
                   Starting a new session copies <b>all results</b> into the result history (viewable later by
                   session &amp; term), optionally <b>promotes every student</b> to the next class
-                  (SS3 students are held back) and resets the term to <b>1st Term</b>.
+                  (SS3 students are held back), hands out <b>fresh access tokens</b> and resets the term to
+                  <b> 1st Term</b>.
                   Download a backup from Data Tools first.
                 </p>
                 <button className="btn btn-warning" onClick={() => { setShowSessionModal(true); buildPromotionPreview(); }}>
@@ -681,11 +736,21 @@ const handleRemoveDetail = (index) => {
                         Promote all students to the next class
                       </label>
                     </div>
+                    <div className="form-check mb-3">
+                      <input
+                        className="form-check-input" type="checkbox" id="rotateTokenCheck"
+                        checked={rotateTokens} onChange={(e) => setRotateTokens(e.target.checked)}
+                      />
+                      <label className="form-check-label" htmlFor="rotateTokenCheck">
+                        Regenerate all student tokens — random 6-character uppercase, Token Count reset to 5
+                      </label>
+                    </div>
 
                     <div className="mb-2 fw-bold">This will:</div>
                     <ul className="mb-3">
                       <li>Archive all current results for session <b>{session || '(current)'}</b> into history</li>
                       {promoteStudents && <li>Upgrade every student one class (preview below)</li>}
+                      {rotateTokens && <li>Give every student a <b>new random 6-character uppercase token</b> and set every <b>Token Count to 5</b></li>}
                       <li>Set session to <b>{newSessionLabel || '(new label)'}</b> and term to <b>1st Term</b></li>
                     </ul>
 
