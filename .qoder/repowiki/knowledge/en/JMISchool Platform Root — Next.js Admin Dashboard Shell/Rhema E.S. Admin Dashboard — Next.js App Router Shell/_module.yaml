@@ -1,6 +1,6 @@
 schema_version: 1
 module_path: app_pages
-title: Next.js App Router Pages & Admin API Routes
+title: Rhema E.S. Admin Dashboard — Next.js App Router Shell
 scope:
     - app/
 source_files: []

@@ -1,1 +1,0 @@
-Next.js App Router shell for the Rhema E.S. school management system, providing admin dashboard pages, role-gated layouts, and server-side REST endpoints for staff/student account management.

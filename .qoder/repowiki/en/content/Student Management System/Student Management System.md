@@ -6,6 +6,8 @@
 - [AttendanceTaker.jsx](file://src/pages_components/AttendanceTaker.jsx)
 - [IdCards.jsx](file://src/pages_components/IdCards.jsx)
 - [Result.jsx](file://src/pages_components/Result.jsx)
+- [Setting.jsx](file://src/pages_components/Setting.jsx)
+- [FullStudent.jsx](file://src/pages_components/FullStudent.jsx)
 - [route.ts](file://app/api/student-accounts/route.ts)
 - [platform_student_portal_setup.sql](file://src/api/platform_student_portal_setup.sql)
 - [feature_expansion_setup.sql](file://src/api/feature_expansion_setup.sql)
@@ -13,16 +15,26 @@
 - [Home.jsx](file://src/pages_components/Home.jsx)
 </cite>
 
+## Update Summary
+**Changes Made**   
+- Added comprehensive documentation for the new student token rotation system in Setting.jsx
+- Documented the developer-only token export functionality in FullStudent.jsx
+- Updated academic session management workflow to include token rotation capabilities
+- Enhanced security features with random 6-character uppercase token generation
+- Added professional Word document export for student access tokens
+
 ## Table of Contents
 1. [Introduction](#introduction)
 2. [Project Structure](#project-structure)
 3. [Core Components](#core-components)
 4. [Architecture Overview](#architecture-overview)
 5. [Detailed Component Analysis](#detailed-component-analysis)
-6. [Dependency Analysis](#dependency-analysis)
-7. [Performance Considerations](#performance-considerations)
-8. [Troubleshooting Guide](#troubleshooting-guide)
-9. [Conclusion](#conclusion)
+6. [Token Rotation System](#token-rotation-system)
+7. [Developer Tools and Export Features](#developer-tools-and-export-features)
+8. [Dependency Analysis](#dependency-analysis)
+9. [Performance Considerations](#performance-considerations)
+10. [Troubleshooting Guide](#troubleshooting-guide)
+11. [Conclusion](#conclusion)
 
 ## Introduction
 This document explains the student management system implemented in the project. It covers:
@@ -31,6 +43,8 @@ This document explains the student management system implemented in the project.
 - Attendance tracking with QR scanning and manual entry
 - ID card generation with QR codes, preview, and PDF export
 - Academic history integration through results and attendance
+- **NEW**: Automated student token rotation during academic session transitions
+- **NEW**: Developer tools for exporting student access tokens to professional Word documents
 - Database schema and audit logging
 
 The content is written for school administrators to understand daily operations and for developers who need to extend or maintain the functionality.
@@ -45,6 +59,8 @@ NS["NewStudent.jsx"]
 AT["AttendanceTaker.jsx"]
 IC["IdCards.jsx"]
 RS["Result.jsx"]
+ST["Setting.jsx"]
+FS["FullStudent.jsx"]
 HM["Home.jsx"]
 end
 subgraph "API Routes"
@@ -59,6 +75,8 @@ NS --> |"Inserts jmis_student"| DB["Supabase Database"]
 AT --> |"Reads/Updates jmis_attendance"| DB
 IC --> |"Reads jmis_student + Storage"| DB
 RS --> |"Reads jmis_result / jmis_result_history / jmis_attendance"| DB
+ST --> |"Token rotation & session management"| DB
+FS --> |"Token export & student management"| DB
 SA --> |"Provisions portal login for existing student"| DB
 HM --> |"Dashboard links to attendance"| AT
 ```
@@ -68,6 +86,8 @@ HM --> |"Dashboard links to attendance"| AT
 - [AttendanceTaker.jsx:166-247](file://src/pages_components/AttendanceTaker.jsx#L166-L247)
 - [IdCards.jsx:133-153](file://src/pages_components/IdCards.jsx#L133-L153)
 - [Result.jsx:369-413](file://src/pages_components/Result.jsx#L369-L413)
+- [Setting.jsx:377-400](file://src/pages_components/Setting.jsx#L377-L400)
+- [FullStudent.jsx:440-504](file://src/pages_components/FullStudent.jsx#L440-L504)
 - [route.ts:4-34](file://app/api/student-accounts/route.ts#L4-L34)
 - [feature_expansion_setup.sql:27-67](file://src/api/feature_expansion_setup.sql#L27-L67)
 - [platform_attendance_signout_setup.sql:10-18](file://src/api/platform_attendance_signout_setup.sql#L10-L18)
@@ -78,6 +98,8 @@ HM --> |"Dashboard links to attendance"| AT
 - [AttendanceTaker.jsx:1-883](file://src/pages_components/AttendanceTaker.jsx#L1-L883)
 - [IdCards.jsx:1-394](file://src/pages_components/IdCards.jsx#L1-L394)
 - [Result.jsx:360-559](file://src/pages_components/Result.jsx#L360-L559)
+- [Setting.jsx:1-1238](file://src/pages_components/Setting.jsx#L1-L1238)
+- [FullStudent.jsx:1-898](file://src/pages_components/FullStudent.jsx#L1-L898)
 - [route.ts:1-34](file://app/api/student-accounts/route.ts#L1-L34)
 - [feature_expansion_setup.sql:1-123](file://src/api/feature_expansion_setup.sql#L1-L123)
 - [platform_attendance_signout_setup.sql:1-26](file://src/api/platform_attendance_signout_setup.sql#L1-L26)
@@ -86,9 +108,11 @@ HM --> |"Dashboard links to attendance"| AT
 
 ## Core Components
 - **Student Enrollment**: The NewStudent component handles single and bulk student registration, image upload, audit logging, and email notifications.
-- **Attendance Tracking**: The AttendanceTaker component supports QR-based check-in/check-out and manual selection, with today’s lists and role-based permissions.
+- **Attendance Tracking**: The AttendanceTaker component supports QR-based check-in/check-out and manual selection, with today's lists and role-based permissions.
 - **ID Card Generation**: The IdCards component generates scannable QR codes, previews front/back cards, and exports PDFs using html2canvas and jsPDF.
 - **Academic Integration**: The Result component integrates attendance history into academic records and reads archived result history.
+- **Session Management**: The Setting component provides academic session management with automated token rotation and student promotion.
+- **Student Records**: The FullStudent component offers comprehensive student management with developer-only token export capabilities.
 - **Portal Account Provisioning**: The student-accounts API route provisions a portal login for an existing student record.
 
 **Section sources**
@@ -96,6 +120,8 @@ HM --> |"Dashboard links to attendance"| AT
 - [AttendanceTaker.jsx:166-247](file://src/pages_components/AttendanceTaker.jsx#L166-L247)
 - [IdCards.jsx:115-153](file://src/pages_components/IdCards.jsx#L115-L153)
 - [Result.jsx:369-413](file://src/pages_components/Result.jsx#L369-L413)
+- [Setting.jsx:377-400](file://src/pages_components/Setting.jsx#L377-L400)
+- [FullStudent.jsx:440-504](file://src/pages_components/FullStudent.jsx#L440-L504)
 - [route.ts:4-34](file://app/api/student-accounts/route.ts#L4-L34)
 
 ## Architecture Overview
@@ -116,16 +142,13 @@ SB-->>UI : Success
 UI->>API : POST student-accounts (provision portal login)
 API->>SB : Read student by id
 API-->>UI : Temporary password once
-Admin->>UI : Open "Attendance"
-UI->>SB : Load settings + students
-Admin->>UI : Scan QR or select manually
-UI->>SB : Check-in / sign-out attendance
-SB-->>UI : Updated today list
-Admin->>UI : Open "ID Cards"
-UI->>SB : Load students (paginated)
-UI->>UI : Generate QR codes
-Admin->>UI : Download PDF
-UI->>UI : Render front/back cards and export
+Admin->>UI : Open "Settings - Start New Session"
+UI->>UI : Generate random 6-char tokens
+UI->>SB : Rotate all student tokens + reset counts
+SB-->>UI : Success
+Admin->>UI : Open "Full Student Records"
+UI->>UI : Export tokens to Word document
+UI->>UI : Generate professional DOCX with table formatting
 ```
 
 **Diagram sources**
@@ -136,6 +159,8 @@ UI->>UI : Render front/back cards and export
 - [AttendanceTaker.jsx:166-247](file://src/pages_components/AttendanceTaker.jsx#L166-L247)
 - [IdCards.jsx:115-153](file://src/pages_components/IdCards.jsx#L115-L153)
 - [IdCards.jsx:216-250](file://src/pages_components/IdCards.jsx#L216-L250)
+- [Setting.jsx:377-400](file://src/pages_components/Setting.jsx#L377-L400)
+- [FullStudent.jsx:440-504](file://src/pages_components/FullStudent.jsx#L440-L504)
 
 ## Detailed Component Analysis
 
@@ -182,7 +207,7 @@ Notify --> Done(["Success feedback"])
 The attendance interface provides:
 - QR code scanning via camera for fast check-ins and sign-outs
 - Manual check-in and sign-out by selecting class and student
-- Today’s attendance table with method badges and quick sign-out actions
+- Today's attendance table with method badges and quick sign-out actions
 - Staff attendance tab with directory management and check-in/sign-out
 - Role-based permissions: admin/teacher/dev can write; secretary can view read-only
 
@@ -320,6 +345,8 @@ jsonb term3Subjects
 jsonb overall1st
 jsonb overall2nd
 jsonb overall3rd
+text token
+int tokenCount
 }
 JMIS_RESULT_HISTORY {
 like_jmis_result
@@ -371,11 +398,133 @@ API-->>Admin : Temporary password (once)
 - [route.ts:1-34](file://app/api/student-accounts/route.ts#L1-L34)
 - [platform_student_portal_setup.sql:23-33](file://src/api/platform_student_portal_setup.sql#L23-L33)
 
+## Token Rotation System
+
+**Updated** The system now includes a comprehensive student token rotation mechanism that automatically manages student access tokens during academic session transitions.
+
+### Automated Token Generation
+The token rotation system generates secure, random 6-character uppercase tokens using the `genUpperToken()` function:
+
+```javascript
+const genUpperToken = () => {
+  const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  let t = '';
+  for (let i = 0; i < 6; i++) t += ABC[Math.floor(Math.random * ABC.length)];
+  return t;
+};
+```
+
+### Token Rotation Process
+When administrators start a new academic session, the system performs the following operations:
+
+1. **Generate Unique Tokens**: Creates random 6-character uppercase tokens for each student
+2. **Ensure Uniqueness**: Prevents duplicate tokens within the same rotation batch
+3. **Update Student Records**: Assigns new tokens to all students in `jmis_student`
+4. **Synchronize Results**: Updates corresponding `jmis_result` records with new tokens
+5. **Reset Usage Counters**: Sets `tokenCount` to 5 for all students
+6. **Handle Orphaned Records**: Resets counters for any result rows without matching student records
+
+### Administrative Control
+Administrators have full control over token rotation through the Settings interface:
+
+- **Optional Feature**: Token rotation is enabled by default but can be disabled via checkbox
+- **Visual Feedback**: Clear indication of what will happen during rotation
+- **Audit Logging**: All rotation activities are logged for security compliance
+- **Batch Processing**: Efficiently processes large numbers of students
+
+```mermaid
+flowchart TD
+Start(["Start New Session"]) --> CheckRotate{"Enable Token Rotation?"}
+CheckRotate --> |Yes| GenTokens["Generate random 6-char tokens"]
+CheckRotate --> |No| SkipRotation["Skip token rotation"]
+GenTokens --> EnsureUnique["Ensure tokens are unique"]
+EnsureUnique --> UpdateStudents["Update jmis_student tokens"]
+UpdateStudents --> SyncResults["Sync jmis_result tokens"]
+SyncResults --> ResetCounters["Reset tokenCount to 5"]
+ResetCounters --> LogActivity["Log rotation activity"]
+SkipRotation --> UpdateSession["Update session settings"]
+LogActivity --> UpdateSession
+UpdateSession --> Complete(["Session started successfully"])
+```
+
+**Diagram sources**
+- [Setting.jsx:377-400](file://src/pages_components/Setting.jsx#L377-L400)
+- [Setting.jsx:402-470](file://src/pages_components/Setting.jsx#L402-L470)
+- [Setting.jsx:741-753](file://src/pages_components/Setting.jsx#L741-L753)
+
+**Section sources**
+- [Setting.jsx:364-400](file://src/pages_components/Setting.jsx#L364-L400)
+- [Setting.jsx:402-470](file://src/pages_components/Setting.jsx#L402-L470)
+- [Setting.jsx:741-753](file://src/pages_components/Setting.jsx#L741-L753)
+
+## Developer Tools and Export Features
+
+**New** The FullStudent component now includes powerful developer tools for managing and exporting student access tokens.
+
+### Professional Word Document Export
+Developers can export student access tokens to professionally formatted Word documents using the `exportTokensDocx()` function:
+
+#### Key Features:
+- **Professional Formatting**: Creates branded documents with school name and headers
+- **Table Structure**: Organizes data in clean tables with proper styling
+- **Sorting**: Automatically sorts students by class and name
+- **Dynamic Content**: Includes generation date and student count
+- **Secure Access**: Only available to developers with proper authorization
+
+#### Document Structure:
+- **Header**: School branding with "Jeshurun Montessori International School"
+- **Title**: "Student Access Tokens — Name, Class & Token"
+- **Metadata**: Generation timestamp and total student count
+- **Table**: Four-column layout with #, Name, Class, and Token columns
+- **Styling**: Professional color scheme with green headers and centered alignment
+
+```mermaid
+sequenceDiagram
+participant Dev as "Developer"
+participant UI as "FullStudent.jsx"
+participant DOCX as "docx library"
+participant FS as "File System"
+Dev->>UI : Click "Export Tokens (DOCX)"
+UI->>UI : Validate student data
+UI->>DOCX : Import docx library
+DOCX-->>UI : Library ready
+UI->>DOCX : Create Document with branding
+UI->>DOCX : Build table with student data
+DOCX-->>UI : Generated document blob
+UI->>FS : Create downloadable file
+FS-->>Dev : DOCX file download
+```
+
+**Diagram sources**
+- [FullStudent.jsx:440-504](file://src/pages_components/FullStudent.jsx#L440-L504)
+
+### Developer Authorization
+The token export feature is restricted to developers through multiple authorization mechanisms:
+
+1. **Hard-coded Email Fallbacks**: Built-in developer email addresses
+2. **Database Authorization**: Checks against `devauth` table
+3. **User Metadata Validation**: Validates current user's email metadata
+4. **Fallback Authentication**: Multiple layers of authentication verification
+
+### Token Management Interface
+The FullStudent interface provides comprehensive token management:
+
+- **Display Columns**: Shows token and token count for authorized users
+- **Inline Editing**: Allows direct modification of tokens and usage counts
+- **Real-time Updates**: Synchronizes changes between student and result records
+- **Email Notifications**: Sends notifications when tokens are modified
+
+**Section sources**
+- [FullStudent.jsx:440-504](file://src/pages_components/FullStudent.jsx#L440-L504)
+- [FullStudent.jsx:153-162](file://src/pages_components/FullStudent.jsx#L153-L162)
+- [FullStudent.jsx:592-597](file://src/pages_components/FullStudent.jsx#L592-L597)
+- [FullStudent.jsx:768-793](file://src/pages_components/FullStudent.jsx#L768-L793)
+
 ## Dependency Analysis
 The student management modules depend on:
 - Supabase client for database queries and storage operations
 - Authentication utilities for role checks
-- External libraries: html5-qrcode for QR scanning, qrcode for generating QR data URLs, html2canvas and jsPDF for PDF export
+- External libraries: html5-qrcode for QR scanning, qrcode for generating QR data URLs, html2canvas and jsPDF for PDF export, docx for Word document generation
 - Shared styles and toast notifications for UX feedback
 
 ```mermaid
@@ -384,13 +533,18 @@ NS["NewStudent.jsx"] --> SB["supabaseClient.js"]
 AT["AttendanceTaker.jsx"] --> SB
 IC["IdCards.jsx"] --> SB
 RS["Result.jsx"] --> SB
+ST["Setting.jsx"] --> SB
+FS["FullStudent.jsx"] --> SB
 AT --> H5Q["html5-qrcode"]
 IC --> QR["qrcode"]
 IC --> H2C["html2canvas"]
 IC --> JSP["jspdf"]
+FS --> DOCX["docx"]
 AT --> AU["authUtils.js"]
 NS --> AU
 IC --> AU
+ST --> AU
+FS --> AU
 ```
 
 **Diagram sources**
@@ -398,11 +552,15 @@ IC --> AU
 - [IdCards.jsx:3-8](file://src/pages_components/IdCards.jsx#L3-L8)
 - [NewStudent.jsx:3-11](file://src/pages_components/NewStudent.jsx#L3-L11)
 - [Result.jsx:360-559](file://src/pages_components/Result.jsx#L360-L559)
+- [Setting.jsx:1-10](file://src/pages_components/Setting.jsx#L1-L10)
+- [FullStudent.jsx:1-24](file://src/pages_components/FullStudent.jsx#L1-L24)
 
 **Section sources**
 - [AttendanceTaker.jsx:3-9](file://src/pages_components/AttendanceTaker.jsx#L3-L9)
 - [IdCards.jsx:3-8](file://src/pages_components/IdCards.jsx#L3-L8)
 - [NewStudent.jsx:3-11](file://src/pages_components/NewStudent.jsx#L3-L11)
+- [Setting.jsx:1-10](file://src/pages_components/Setting.jsx#L1-L10)
+- [FullStudent.jsx:1-24](file://src/pages_components/FullStudent.jsx#L1-L24)
 
 ## Performance Considerations
 - Pagination: ID cards load students in batches of 100 to avoid large initial payloads.
@@ -410,8 +568,8 @@ IC --> AU
 - Parallel queries: Attendance initialization loads settings and students concurrently.
 - Indexes: Attendance tables include indexes on date, class, term, and student name to optimize filtering.
 - Storage: Passport photos are stored separately and referenced by URL to keep database rows lean.
-
-[No sources needed since this section provides general guidance]
+- **Token Rotation Efficiency**: Batch processing ensures efficient token generation and updates for large student populations.
+- **Lazy Loading**: DOCX library is dynamically imported only when needed to reduce initial bundle size.
 
 ## Troubleshooting Guide
 Common issues and resolutions:
@@ -421,6 +579,9 @@ Common issues and resolutions:
 - Access denied: Confirm user roles; admin/teacher/dev can write attendance; secretary has read-only access.
 - ID card PDF generation failure: Check browser permissions and network access for external libraries; ensure CORS is configured for images.
 - Portal account provisioning error: Ensure the student exists and an email is provided; verify admin caller validation.
+- **Token rotation failures**: Check database connectivity and permissions; verify student records exist before rotation.
+- **DOCX export issues**: Ensure developer authorization is properly configured; check browser compatibility with dynamic imports.
+- **Token mismatch**: Verify that both `jmis_student` and `jmis_result` tables are synchronized after rotation.
 
 **Section sources**
 - [AttendanceTaker.jsx:283-328](file://src/pages_components/AttendanceTaker.jsx#L283-L328)
@@ -428,6 +589,8 @@ Common issues and resolutions:
 - [AttendanceTaker.jsx:542-549](file://src/pages_components/AttendanceTaker.jsx#L542-L549)
 - [IdCards.jsx:216-250](file://src/pages_components/IdCards.jsx#L216-L250)
 - [route.ts:8-34](file://app/api/student-accounts/route.ts#L8-L34)
+- [Setting.jsx:464-470](file://src/pages_components/Setting.jsx#L464-L470)
+- [FullStudent.jsx:498-504](file://src/pages_components/FullStudent.jsx#L498-L504)
 
 ## Conclusion
 The student management system provides a comprehensive set of tools for school administrators:
@@ -435,8 +598,8 @@ The student management system provides a comprehensive set of tools for school a
 - Flexible attendance tracking with QR and manual options
 - Professional ID card generation with customizable templates and PDF export
 - Integrated academic history linking attendance and results
+- **Enhanced Security**: Automated token rotation system with secure random generation
+- **Professional Documentation**: Developer tools for exporting student access tokens to Word documents
 - Secure portal account provisioning for student access
 
-Developers can extend these features by adding new fields to the student profile, enhancing QR formats, customizing ID card templates, or integrating additional modules such as payments and messaging.
-
-[No sources needed since this section summarizes without analyzing specific files]
+The new token rotation system ensures that student access tokens remain secure and manageable during academic transitions, while the developer export tools provide professional documentation capabilities for administrative purposes. Developers can extend these features by adding new fields to the student profile, enhancing QR formats, customizing ID card templates, or integrating additional modules such as payments and messaging.

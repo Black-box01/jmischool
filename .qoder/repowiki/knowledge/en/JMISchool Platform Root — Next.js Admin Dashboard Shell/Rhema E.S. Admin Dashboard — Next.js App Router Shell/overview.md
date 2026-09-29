@@ -1,0 +1,1 @@
+Next.js App Router shell for the Rhema E.S. admin dashboard, providing role-gated layout shells, feature page folders, and server-side REST endpoints for staff/student account management.

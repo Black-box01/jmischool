@@ -1,0 +1,1 @@
+Root shell of the JMISchool platform that wires a Next.js App Router admin dashboard and its public static assets into one Vercel-deployed school management application backed by Supabase.

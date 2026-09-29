@@ -1,6 +1,6 @@
 schema_version: 1
 module_path: ""
-title: Rhema E.S. School Management System (Next.js App)
+title: JMISchool Platform Root — Next.js Admin Dashboard Shell
 scope:
     - README.md
     - .gitignore

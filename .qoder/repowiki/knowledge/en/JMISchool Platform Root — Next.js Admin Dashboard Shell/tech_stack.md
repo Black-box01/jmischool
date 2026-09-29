@@ -1,0 +1,1 @@
+Next.js 16 with React 19 (pinned via resolutions), Supabase JS + Auth UI for authentication, Nodemailer + EmailJS for email delivery, Chart.js for dashboards, Bootstrap/React-Bootstrap for styling across both page and asset layers.

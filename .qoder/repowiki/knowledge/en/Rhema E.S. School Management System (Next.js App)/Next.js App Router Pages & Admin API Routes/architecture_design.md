@@ -1,6 +1,0 @@
-Built on Next.js App Router under `app/`:
-- Root `layout.tsx` sets global fonts (Geist), Bootstrap CSS, Google AdSense, and a theme-init script; `page.tsx` redirects `/` to `/login`.
-- Every feature folder (`home`, `cbt`, `attendance`, `payments`, `staff_accounts`, etc.) follows a uniform two-file layout: a `layout.tsx` that imports `../admin-layout.tsx` as its root layout, and a `page.jsx|tsx` that is a thin client wrapper around a component from `src/pages_components/`.
-- `admin-layout.tsx` is the shared client-side shell: it fetches roles via Supabase (`fetchAuthRoles`), gates access to admins/devs/secretaries, renders `SideNav` + `BottomNav`, and redirects unauthorized secretaries out of admin routes.
-- Server APIs live in `app/api/` using Next.js Route Handlers (`route.ts`): CRUD-style handlers under `staff-accounts` and `student-accounts` (with `[id]` dynamic segments) plus `health` and `send-email`. All mutating endpoints call `requireAdminCaller` + `serviceClient()` from `@/src/utils/serverAdminAuth` to enforce admin-only access with the Supabase service-role key.
-- The module depends outward on `src/components/*`, `src/pages_components/*`, `src/supabaseClient`, and `src/utils/*`; nothing inside `app/` is imported by those utilities, keeping dependency direction one-way.

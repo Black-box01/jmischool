@@ -1,1 +1,0 @@
-Next.js 16 monorepo that wires Supabase-backed admin pages, server-side API routes, and public static assets into a single school management application deployed on Vercel.
