@@ -369,11 +369,40 @@ Token Count: ${updatedData.tokenCount || 0}`;
       return;
     }
 
-    if (!window.confirm(`Delete ${studentData.name} (${studentData.class}) and all of their results? This cannot be undone.`)) {
+    if (!window.confirm(`Remove ${studentData.name} (${studentData.class}) from the active student list? Their current results are archived first, so they stay viewable in Result Archive even after the student is removed.`)) {
       return;
     }
 
-    // Delete associated results first
+    // Archive the student's current results into jmis_result_history BEFORE deleting,
+    // so the admin can always access every child's past results even after removal.
+    const { data: liveResults, error: liveReadErr } = await supabase
+      .from('jmis_result')
+      .select('*')
+      .eq('studentId', id);
+
+    if (liveReadErr) {
+      console.error('Error reading student results:', liveReadErr);
+      toast.error('Could not read student results — nothing was deleted');
+      return;
+    }
+
+    if (liveResults && liveResults.length > 0) {
+      // Tag the archive with the current session for provenance.
+      const { data: st } = await supabase.from('jmis_settings').select('session').limit(1);
+      const sessionLabel = (st && st[0] && st[0].session) || 'unassigned';
+      const archiveRows = liveResults.map(({ id: _drop, ...rest }) => ({
+        ...rest,
+        archived_session: `${sessionLabel} (student departed)`,
+      }));
+      const { error: insErr } = await supabase.from('jmis_result_history').insert(archiveRows);
+      if (insErr) {
+        console.error('Error archiving student results:', insErr);
+        toast.error('Could not archive results — nothing was deleted');
+        return;
+      }
+    }
+
+    // Delete associated live results only after a verified archive copy
     const { error: resultError } = await supabase
       .from('jmis_result')
       .delete()
@@ -415,7 +444,7 @@ Student Class: ${studentData.class}`;
       // Re-fetch students to get updated data
       const { data } = await supabase.from('jmis_student').select('*');
       setStudents(data);
-      toast.success('Student and associated results deleted successfully');
+      toast.success(`${studentData.name} removed — their results were archived and remain viewable in Result Archive`);
 
       logAction(supabase, {
         email: user?.user_metadata?.email,
@@ -423,7 +452,7 @@ Student Class: ${studentData.class}`;
         action: 'student_delete',
         targetTable: 'jmis_student',
         recordId: id,
-        details: { name: studentData.name, class: studentData.class },
+        details: { name: studentData.name, class: studentData.class, resultsArchived: (liveResults || []).length },
       });
     }
   };

@@ -47,8 +47,20 @@ const getEmailRecipients = async (supabase) => {
         recipients.push(...additionalEmails);
       }
     }
+
+    // De-duplicate (case-insensitive, trimmed) so an address that is configured
+    // as BOTH the admin email and an additional email is not emailed twice.
+    const seen = new Set();
+    const unique = [];
+    for (const email of recipients) {
+      const key = email.trim().toLowerCase();
+      if (key && !seen.has(key)) {
+        seen.add(key);
+        unique.push(email.trim());
+      }
+    }
     
-    return recipients.length > 0 ? recipients : null;
+    return unique.length > 0 ? unique : null;
   } catch (error) {
     console.error('Error getting email recipients:', error);
     return null;

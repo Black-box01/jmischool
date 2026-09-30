@@ -28,6 +28,7 @@ import {
   RiCloseLine,
   RiDeleteBinLine,
   RiCameraLine,
+  RiUploadLine,
   RiFileCopyLine,
   RiLoader4Line,
 } from "react-icons/ri";
@@ -38,8 +39,8 @@ import { schoolSubjects } from "../utils/subjectUtils";
 
 const CLASS_OPTIONS = [
   "Creche", "PreNursery1", "PreNursery2", "Nursery 1", "Nursery 2",
-  "Year 1", "Year 2", "Year 3", "Year 4", "Year 5",
-  "JSS1", "JSS2", "JSS3", "SS1", "SS2", "SS3",
+  "Year 1", "Year 2", "Year 3", "Year 4", "Year 5", "Year 6",
+  "Year 7", "Year 8", "Year 9", "Year 10", "Year 11", "Year 12",
 ];
 
 const ALL_SUBJECTS = Array.from(new Set(Object.values(schoolSubjects).flat())).sort();
@@ -77,6 +78,7 @@ export default function StaffAccounts() {
   const [editing, setEditing] = useState(null); // staff row when editing
   const [form, setForm] = useState(emptyForm);
   const [picFile, setPicFile] = useState(null);
+  const [dragOver, setDragOver] = useState(false);
   const [saving, setSaving] = useState(false);
 
   // one-time password modal
@@ -85,6 +87,22 @@ export default function StaffAccounts() {
   // assignments modal
   const [assignModal, setAssignModal] = useState({ show: false, staffRow: null });
   const [newAssign, setNewAssign] = useState({ class: "", subject: "", type: "class_teacher" });
+
+  // custom confirmation modal — { show, title, message, confirmText, tone, action }
+  // tone: confirm button style (green | blue | red | amber); action runs on Confirm
+  const [confirm, setConfirm] = useState(null);
+
+  const askConfirm = ({ title, message, confirmText, tone = "green", action }) =>
+    setConfirm({ show: true, title, message, confirmText, tone, action });
+
+  const closeConfirm = () => setConfirm(null);
+
+  const runConfirm = async () => {
+    if (!confirm) return;
+    const action = confirm.action;
+    closeConfirm();
+    await action();
+  };
 
   const email = user?.user_metadata?.email;
   const allowed = isAdmin(email, roles.adminEmails) || isDev(email, roles.devEmails);
@@ -150,6 +168,16 @@ export default function StaffAccounts() {
     return json;
   };
 
+  // Validate a chosen/dropped image and stage it for upload on save.
+  const applyPicFile = (file) => {
+    if (!file) return;
+    if (!file.type || !file.type.startsWith("image/")) {
+      toast.error("Please choose an image file (JPG, PNG, etc.)");
+      return;
+    }
+    setPicFile(file);
+  };
+
   const uploadPic = async (file) => {
     const ext = file.name.split(".").pop();
     const fileName = `staff/${Date.now()}.${ext}`;
@@ -195,11 +223,7 @@ export default function StaffAccounts() {
     }));
   };
 
-  const handleSave = async () => {
-    if (!form.name.trim() || !form.email.trim()) {
-      toast.error("NAME and EMAIL are required");
-      return;
-    }
+  const doSave = async () => {
     setSaving(true);
     try {
       let picPath = form.profile_pic;
@@ -241,7 +265,23 @@ export default function StaffAccounts() {
     }
   };
 
-  const handleResetPassword = async (row) => {
+  const handleSave = () => {
+    if (!form.name.trim() || !form.email.trim()) {
+      toast.error("NAME and EMAIL are required");
+      return;
+    }
+    askConfirm({
+      title: editing ? "Save changes" : "Create staff account",
+      message: editing
+        ? `Update the profile for ${form.name.trim()}? Changes take effect immediately, including on the staff portal.`
+        : `Create the staff record for ${form.name.trim()} and a staff portal login? A system-generated password will be shown once after saving.`,
+      confirmText: editing ? "Yes, save changes" : "Yes, create account",
+      tone: "green",
+      action: doSave,
+    });
+  };
+
+  const doResetPassword = async (row) => {
     try {
       const { tempPassword } = await api(`/api/staff-accounts/${row.id}`, "PATCH", { action: "reset_password" });
       logAction(supabase, {
@@ -254,7 +294,17 @@ export default function StaffAccounts() {
     }
   };
 
-  const handleStatus = async (row, status) => {
+  const handleResetPassword = (row) => {
+    askConfirm({
+      title: "Reset password",
+      message: `Generate a new temporary password for ${row.name}? Their current password stops working immediately.`,
+      confirmText: "Yes, reset password",
+      tone: "amber",
+      action: () => doResetPassword(row),
+    });
+  };
+
+  const doStatus = async (row, status) => {
     try {
       const { staff: updated } = await api(`/api/staff-accounts/${row.id}`, "PATCH", { action: "set_status", status });
       setStaff((list) => list.map((s) => (s.id === row.id ? updated : s)));
@@ -268,11 +318,56 @@ export default function StaffAccounts() {
     }
   };
 
+  const handleStatus = (row, status) => {
+    const messages = {
+      suspended: `Suspend ${row.name}'s portal access? They will not be able to start new sessions until reactivated.`,
+      blocked: `Block ${row.name}? They will be signed out of the staff portal immediately and cannot sign back in until reactivated.`,
+      active: `Reactivate ${row.name}'s portal access?`,
+    };
+    askConfirm({
+      title: `${status.charAt(0).toUpperCase() + status.slice(1)} ${row.name}`,
+      message: messages[status] || `Change ${row.name}'s status to ${status}?`,
+      confirmText: `Yes, set to ${status}`,
+      tone: status === "blocked" ? "red" : status === "suspended" ? "amber" : "green",
+      action: () => doStatus(row, status),
+    });
+  };
+
   const copyPassword = () => {
     navigator.clipboard
       .writeText(pwModal.password)
       .then(() => toast.success("Copied to clipboard"))
       .catch(() => toast.error("Select and copy manually"));
+  };
+
+  const doDeleteStaff = async (row) => {
+    try {
+      await api(`/api/staff-accounts/${row.id}`, "DELETE");
+      setStaff((list) => list.filter((s) => s.id !== row.id));
+      setSelected((prev) => {
+        const next = { ...prev };
+        delete next[row.id];
+        return next;
+      });
+      setAssignments((list) => list.filter((a) => a.staff_id !== row.id));
+      logAction(supabase, {
+        email, role: actorRole, action: "staff_delete", targetTable: "jmis_staff",
+        recordId: row.id, details: { name: row.name, email: row.email, staff_no: row.staff_no },
+      });
+      toast.success(`${row.name} removed from the system`);
+    } catch (e) {
+      toast.error(e.message);
+    }
+  };
+
+  const handleDeleteStaff = (row) => {
+    askConfirm({
+      title: `Delete ${row.name}`,
+      message: `Permanently remove ${row.name}${row.staff_no ? ` (${row.staff_no})` : ""} from the system? Their staff record, class/subject assignments and portal login are all deleted. This cannot be undone — use Block instead if you only want to revoke access.`,
+      confirmText: "Yes, delete staff",
+      tone: "red",
+      action: () => doDeleteStaff(row),
+    });
   };
 
   const assignmentsFor = (staffId) => assignments.filter((a) => a.staff_id === staffId);
@@ -285,16 +380,8 @@ export default function StaffAccounts() {
     setNewAssign({ class: "", subject: "", type: "class_teacher" });
   };
 
-  const addAssignment = async () => {
+  const doAddAssignment = async () => {
     const row = assignModal.staffRow;
-    if (!row || !newAssign.class) {
-      toast.error("Pick a class for the assignment");
-      return;
-    }
-    if (newAssign.type === "subject_teacher" && !newAssign.subject) {
-      toast.error("Subject teachers need a subject");
-      return;
-    }
     const payload = {
       staff_id: row.id,
       class: newAssign.class,
@@ -320,7 +407,29 @@ export default function StaffAccounts() {
     setNewAssign({ class: "", subject: "", type: "class_teacher" });
   };
 
-  const removeAssignment = async (a) => {
+  const addAssignment = () => {
+    const row = assignModal.staffRow;
+    if (!row || !newAssign.class) {
+      toast.error("Pick a class for the assignment");
+      return;
+    }
+    if (newAssign.type === "subject_teacher" && !newAssign.subject) {
+      toast.error("Subject teachers need a subject");
+      return;
+    }
+    const what = newAssign.type === "class_teacher"
+      ? `class teacher for ${newAssign.class}`
+      : `subject teacher (${newAssign.subject}) in ${newAssign.class}`;
+    askConfirm({
+      title: "Add assignment",
+      message: `Assign ${row.name} as ${what} for ${session || "the current session"}? This grants them portal access to that class.`,
+      confirmText: "Yes, add assignment",
+      tone: "blue",
+      action: doAddAssignment,
+    });
+  };
+
+  const doRemoveAssignment = async (a) => {
     const { error } = await supabase.from("jmis_staff_assignments").delete().eq("id", a.id);
     if (error) {
       toast.error("Delete failed: " + error.message);
@@ -332,6 +441,16 @@ export default function StaffAccounts() {
       recordId: a.id, details: { staff: assignModal.staffRow?.name, class: a.class, subject: a.subject },
     });
     toast.success("Assignment removed");
+  };
+
+  const removeAssignment = (a) => {
+    askConfirm({
+      title: "Delete assignment",
+      message: `Remove the ${a.assignment_type === "class_teacher" ? "class teacher" : "subject teacher"} assignment (${a.class}${a.subject ? ` · ${a.subject}` : ""})? The staff member loses portal access tied to it.`,
+      confirmText: "Yes, delete",
+      tone: "red",
+      action: () => doRemoveAssignment(a),
+    });
   };
 
   const statusBadge = (status) => {
@@ -445,7 +564,7 @@ export default function StaffAccounts() {
                       <th>Class &amp; Subjects</th>
                       <th>Contact</th>
                       <th>Status</th>
-                      <th>Actions</th>
+                      <th style={{ minWidth: 320 }}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -495,30 +614,35 @@ export default function StaffAccounts() {
                         </td>
                         <td>{statusBadge(s.status)}</td>
                         <td>
-                          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                            <button className="ap-btn sm ghost" title="Edit profile" onClick={() => openEdit(s)}>
-                              <RiEditLine />
+                          {/* Grid keeps every action on one horizontal row (2 cols)
+                              instead of wrapping icons vertically in narrow columns */}
+                          <div style={{ display: "grid", gridTemplateColumns: "auto auto", gap: 6, justifyContent: "start", alignItems: "center" }}>
+                            <button className="ap-btn sm ghost" title="Edit this staff member's profile" onClick={() => openEdit(s)}>
+                              <RiEditLine /> Edit
                             </button>
-                            <button className="ap-btn sm ghost" title="Reset password" onClick={() => handleResetPassword(s)} disabled={!s.auth_user_id}>
-                              <RiKeyLine />
+                            <button className="ap-btn sm ghost" title="Generate a new temporary password" onClick={() => handleResetPassword(s)} disabled={!s.auth_user_id}>
+                              <RiKeyLine /> Reset Password
                             </button>
-                            <button className="ap-btn sm ghost" title="View assignments" onClick={() => openAssignments(s)}>
-                              <RiBookOpenLine />
+                            <button className="ap-btn sm ghost" title="Manage class and subject assignments" onClick={() => openAssignments(s)}>
+                              <RiBookOpenLine /> Assignments
                             </button>
                             {(s.status || "active") === "active" ? (
                               <>
-                                <button className="ap-btn sm ghost" title="Suspend" onClick={() => handleStatus(s, "suspended")}>
-                                  <RiPauseCircleLine />
+                                <button className="ap-btn sm ghost" title="Temporarily suspend portal access" onClick={() => handleStatus(s, "suspended")}>
+                                  <RiPauseCircleLine /> Suspend
                                 </button>
-                                <button className="ap-btn sm ghost" title="Block" style={{ color: "#a13834" }} onClick={() => handleStatus(s, "blocked")}>
-                                  <RiForbidLine />
+                                <button className="ap-btn sm ghost" style={{ color: "#a13834" }} title="Block portal access and force sign-out" onClick={() => handleStatus(s, "blocked")}>
+                                  <RiForbidLine /> Block
                                 </button>
                               </>
                             ) : (
-                              <button className="ap-btn sm ghost" title="Activate" style={{ color: "#0f5132" }} onClick={() => handleStatus(s, "active")}>
-                                <RiPlayCircleLine />
+                              <button className="ap-btn sm ghost" style={{ color: "#0f5132" }} title="Restore portal access" onClick={() => handleStatus(s, "active")}>
+                                <RiPlayCircleLine /> Activate
                               </button>
                             )}
+                            <button className="ap-btn sm ghost" style={{ color: "#a13834" }} title="Permanently remove this staff member and their portal login" onClick={() => handleDeleteStaff(s)}>
+                              <RiDeleteBinLine /> Delete
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -601,12 +725,23 @@ export default function StaffAccounts() {
             </div>
             <div className="ap-field" style={{ gridColumn: "1 / -1" }}>
               <label className="ap-label">Profile Picture</label>
-              <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-                <span style={{ position: "relative", width: 56, height: 56, borderRadius: "50%", overflow: "hidden", background: "#f1f5f9", display: "inline-flex" }}>
+              <div
+                onDragEnter={(e) => { e.preventDefault(); e.stopPropagation(); setDragOver(true); }}
+                onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); if (!dragOver) setDragOver(true); }}
+                onDragLeave={(e) => { e.preventDefault(); e.stopPropagation(); setDragOver(false); }}
+                onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setDragOver(false); applyPicFile(e.dataTransfer?.files?.[0]); }}
+                style={{ display: "flex", alignItems: "center", gap: 14, padding: 12, borderRadius: 10, border: `1.5px dashed ${dragOver ? "#1e5128" : "#cbd5e1"}`, background: dragOver ? "rgba(30,81,40,.06)" : "transparent", transition: "border-color .15s ease, background .15s ease" }}
+              >
+                <span style={{ position: "relative", width: 56, height: 56, borderRadius: "50%", overflow: "hidden", background: "#f1f5f9", display: "inline-flex", flex: "0 0 auto" }}>
                   <img src={picFile ? URL.createObjectURL(picFile) : picUrl(form.profile_pic)} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                   <RiCameraLine style={{ position: "absolute", right: 4, bottom: 4, background: "rgba(30,81,40,.85)", color: "#fff", borderRadius: "50%", padding: 3, width: 18, height: 18 }} />
                 </span>
-                <input type="file" accept="image/*" onChange={(e) => setPicFile(e.target.files?.[0] || null)} style={{ fontSize: "0.85rem" }} />
+                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                  <input type="file" accept="image/*" onChange={(e) => applyPicFile(e.target.files?.[0] || null)} style={{ fontSize: "0.85rem" }} />
+                  <span className="ap-hint" style={{ margin: 0, display: "inline-flex", alignItems: "center", gap: 5 }}>
+                    <RiUploadLine /> or drag &amp; drop an image here
+                  </span>
+                </div>
               </div>
             </div>
           </div>
@@ -669,8 +804,8 @@ export default function StaffAccounts() {
                       </td>
                       <td>{a.academic_session || "—"}</td>
                       <td style={{ textAlign: "right" }}>
-                        <button className="ap-btn sm ghost" title="Remove" style={{ color: "#a13834" }} onClick={() => removeAssignment(a)}>
-                          <RiDeleteBinLine />
+                        <button className="ap-btn sm ghost" title="Remove this assignment" style={{ color: "#a13834" }} onClick={() => removeAssignment(a)}>
+                          <RiDeleteBinLine /> Remove
                         </button>
                       </td>
                     </tr>
@@ -711,6 +846,28 @@ export default function StaffAccounts() {
         <Modal.Footer className="ap-modal-foot">
           <button className="ap-btn ghost" onClick={() => setAssignModal({ show: false, staffRow: null })}><RiCloseLine /> Close</button>
         </Modal.Footer>
+      </Modal>
+
+      {/* Custom confirmation modal — gates save/create/delete/reset/block-type actions */}
+      <Modal show={!!confirm} onHide={closeConfirm} centered contentClassName="ap-modal-content">
+        {confirm && (
+          <>
+            <Modal.Header
+              className={"ap-modal-head" + (confirm.tone === "red" ? " red" : confirm.tone === "amber" ? " amber" : confirm.tone === "blue" ? " blue" : "")}
+              closeButton
+              closeVariant="white"
+            >
+              <Modal.Title style={{ fontSize: "1.05rem", fontWeight: 800 }}>
+                <RiErrorWarningLine /> {confirm.title}
+              </Modal.Title>
+            </Modal.Header>
+            <Modal.Body className="ap-modal-body">{confirm.message}</Modal.Body>
+            <Modal.Footer className="ap-modal-foot">
+              <button className="ap-btn ghost" onClick={closeConfirm}><RiCloseLine /> Cancel</button>
+              <button className={`ap-btn ${confirm.tone}`} onClick={runConfirm}>{confirm.confirmText}</button>
+            </Modal.Footer>
+          </>
+        )}
       </Modal>
     </>
   );

@@ -415,12 +415,9 @@ Date: ${paymentData.date}`;
         "Year 7",
         "Year 8",
         "Year 9",
-        "JSS1",
-        "JSS2",
-        "JSS3",
-        "SS1",
-        "SS2",
-        "SS3"
+        "Year 10",
+        "Year 11",
+        "Year 12"
     ];
 
     const sexOptions = ['Male', 'Female'];

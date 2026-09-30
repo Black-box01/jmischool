@@ -383,6 +383,7 @@ const SideNav = ({ collapsed, setCollapsed }) => {
               <SectionTitle title="Academics" collapsed={collapsed} />
               <NavItem href="/CBTQuestions" icon={RiComputerLine} label="CBT Questions" active={isActive("/CBTQuestions")} collapsed={collapsed} />
               <NavItem href="/result" icon={RiBarChart2Line} label="Results" active={isActive("/result")} collapsed={collapsed} />
+              <NavItem href="/result_archive" icon={RiArchiveStackLine} label="Result Archive" active={isActive("/result_archive")} collapsed={collapsed} />
               <NavItem href="/lesson_plans" icon={RiDraftLine} label="Lesson Plans" active={isActive("/lesson_plans")} collapsed={collapsed} />
 
               {/* Student & staff attendance records, data tools and audit logs – admin/developer only */}

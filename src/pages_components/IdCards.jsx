@@ -4,7 +4,7 @@ import React, { useEffect, useLayoutEffect, useState, useCallback, useMemo, useR
 import { supabase } from "../supabaseClient.js";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
-import { Container, Row, Col, Card, Button, Form, Spinner, Modal } from "react-bootstrap";
+import { Container, Row, Col, Card, Button, Form, Spinner, Modal, Nav } from "react-bootstrap";
 import { fetchAuthRoles, isDev, isAdmin } from "../utils/authUtils";
 
 const SCHOOL_NAME = "Jeshurun Montessori International School";
@@ -107,14 +107,17 @@ const IdCards = () => {
   const [ready, setReady] = useState(false);
 
   const [students, setStudents] = useState([]);
+  const [staffList, setStaffList] = useState([]);
+  const [tab, setTab] = useState("students"); // students | staff
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [schoolSettings, setSchoolSettings] = useState({ session: "", contact: {} });
   const [searchTerm, setSearchTerm] = useState("");
 
-  // sid -> QR data URL
+  // id -> QR data URL (separate maps so student and staff ids never collide)
   const [qrMap, setQrMap] = useState({});
+  const [staffQrMap, setStaffQrMap] = useState({});
   const [selected, setSelected] = useState({}); // student id -> true
   const [preview, setPreview] = useState(null); // student for full-screen preview
   const [busyPdf, setBusyPdf] = useState(false);
@@ -156,26 +159,47 @@ const IdCards = () => {
     };
     loadSettings();
     loadPage(0);
+    loadStaff();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allowed]);
 
-  const generateQrs = useCallback(async (rows) => {
+  // kind: "student" (default) or "staff" — picks which QR map the URLs land in
+  const generateQrs = useCallback(async (rows, kind = "student") => {
     try {
       const QRCode = (await import("qrcode")).default || (await import("qrcode"));
       const entries = await Promise.all(
         rows.map(async (s) => {
-          const payload = JSON.stringify({ sid: s.id, name: s.name, class: s.class });
+          const payload = JSON.stringify({ sid: s.id, name: s.name });
           // 1000px + 1-module quiet zone — scannable at the printed 24mm size
           const url = await QRCode.toDataURL(payload, { margin: 1, width: 1000 });
           return [String(s.id), url];
         })
       );
-      setQrMap((prev) => ({ ...prev, ...Object.fromEntries(entries) }));
+      const setMap = kind === "staff" ? setStaffQrMap : setQrMap;
+      setMap((prev) => ({ ...prev, ...Object.fromEntries(entries) }));
     } catch (e) {
       console.error("QR generation failed:", e);
       toast.error("Failed to generate QR codes");
     }
   }, []);
+
+  // Staff are fewer than students — one shot is enough (no pagination here)
+  const loadStaff = async () => {
+    try {
+      const { data, error } = await supabase
+        .from("jmis_staff")
+        .select("id, name, staff_no, sex, designation, department, profile_pic")
+        .neq("status", "blocked")
+        .order("name");
+      if (error) throw error;
+      const rows = data || [];
+      setStaffList(rows);
+      if (rows.length > 0) await generateQrs(rows, "staff");
+    } catch (e) {
+      console.error(e);
+      toast.error("Failed to load staff: " + e.message);
+    }
+  };
 
   const loadPage = async (p) => {
     setLoadingMore(true);
@@ -202,11 +226,20 @@ const IdCards = () => {
   const passportUrl = (file) =>
     file ? supabase.storage.from("passport").getPublicUrl(file).data.publicUrl : "/logo.png";
 
+  // Staff pics may be stored as full URLs (staff_passport bucket) or bare paths
+  const staffPicUrl = (file) => {
+    if (!file) return "/logo.png";
+    if (file.startsWith("http")) return file;
+    return supabase.storage.from("staff_passport").getPublicUrl(file).data.publicUrl;
+  };
+
   const toggle = (id) => setSelected((prev) => ({ ...prev, [id]: !prev[id] }));
-  const allChecked = students.length > 0 && students.every((s) => selected[s.id]);
+  // Select-all acts on the cards of the active tab
+  const tabList = tab === "staff" ? staffList : students;
+  const allChecked = tabList.length > 0 && tabList.every((s) => selected[s.id]);
   const toggleAll = () => {
     if (allChecked) setSelected({});
-    else setSelected(Object.fromEntries(students.map((s) => [s.id, true])));
+    else setSelected(Object.fromEntries(tabList.map((s) => [s.id, true])));
   };
 
   const CardFront = ({ s, innerRef }) => (
@@ -244,7 +277,6 @@ const IdCards = () => {
         {schoolSettings.contact.phone && <div>Tel: {schoolSettings.contact.phone}</div>}
         {schoolSettings.contact.email && <div>Email: {schoolSettings.contact.email}</div>}
         <div style={{ marginTop: "2mm" }}>Name: <b>{s.name}</b></div>
-        <div>Class: <b>{s.class}</b></div>
         <div style={{ marginTop: "2mm", fontStyle: "italic", fontSize: "2mm" }}>
           If found, please return to the school office.
         </div>
@@ -259,8 +291,61 @@ const IdCards = () => {
     </div>
   );
 
-  // Build a single PDF (one page per card side) for the given students
-  const downloadPdf = async (list, label) => {
+  // Staff cards mirror the student layout: designation/department replace the
+  // class row, and the QR carries only { sid, name } — no class information.
+  const StaffFront = ({ s, innerRef }) => (
+    <div style={styles.card} ref={innerRef}>
+      <div style={styles.frontHeader}>
+        <img src="/logo.jpg" alt="logo" crossOrigin="anonymous" style={{ height: "10mm", borderRadius: "50%", objectFit: "cover", background: "#fff" }} />
+        <div style={{ fontSize: "2.6mm", fontWeight: "bold", marginTop: "1mm", lineHeight: 1.2 }}>{SCHOOL_NAME}</div>
+        <div style={{ fontSize: "2mm", marginTop: "0.6mm" }}>STAFF ID CARD</div>
+      </div>
+      <div style={styles.body}>
+        <img
+          src={staffPicUrl(s.profile_pic)}
+          alt={s.name}
+          crossOrigin="anonymous"
+          style={{ width: "22mm", height: "24mm", objectFit: "cover", borderRadius: "1.5mm", border: "0.4mm solid #1e5128" }}
+        />
+        <AutoFitName text={s.name} />
+        <div style={{ fontSize: "2.2mm", textAlign: "center" }}>{s.designation || "Staff"}</div>
+        <div style={{ marginTop: "auto", display: "flex", alignItems: "center", gap: "1.5mm", width: "100%", justifyContent: "center" }}>
+          {staffQrMap[String(s.id)] ? (
+            <img src={staffQrMap[String(s.id)]} alt="QR" style={{ width: "24mm", height: "24mm" }} />
+          ) : (
+            <div style={{ width: "24mm", height: "24mm", border: "1px dashed #999" }} />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
+  const StaffBack = ({ s, innerRef }) => (
+    <div style={styles.card} ref={innerRef}>
+      <div style={{ padding: "3mm", fontSize: "2.2mm", lineHeight: 1.5 }}>
+        <div style={{ fontWeight: "bold", fontSize: "2.6mm", marginBottom: "1.5mm" }}>{SCHOOL_NAME}</div>
+        {schoolSettings.contact.address && <div>{schoolSettings.contact.address}</div>}
+        {schoolSettings.contact.phone && <div>Tel: {schoolSettings.contact.phone}</div>}
+        {schoolSettings.contact.email && <div>Email: {schoolSettings.contact.email}</div>}
+        <div style={{ marginTop: "2mm" }}>Name: <b>{s.name}</b></div>
+        <div>Staff No: <b>{s.staff_no || "—"}</b></div>
+        <div>Role: <b>{s.designation || "—"}{s.department ? ` (${s.department})` : ""}</b></div>
+        <div style={{ marginTop: "2mm", fontStyle: "italic", fontSize: "2mm" }}>
+          If found, please return to the school office.
+        </div>
+      </div>
+      <div style={styles.backFooter}>
+        <img src="/logo.png" alt="logo" crossOrigin="anonymous" style={{ height: "5mm", background: "#fff", borderRadius: "50%", padding: "0.4mm", objectFit: "cover" }} />
+        <div style={{ fontSize: "1.8mm", lineHeight: 1.35 }}>
+          <div>Developed by Rhema Expert Solutions</div>
+          <div>{DEV_SUPPORT_EMAIL}</div>
+        </div>
+      </div>
+    </div>
+  );
+
+  // Build a single PDF (one page per card side) for the given students/staff
+  const downloadPdf = async (list, label, kind = "student") => {
     if (list.length === 0) {
       toast.warn("No cards selected");
       return;
@@ -284,8 +369,8 @@ const IdCards = () => {
           doc.addImage(img, "PNG", 0, 0, 54, 85.6);
         }
       }
-      // Single card → name the file after the student; batches keep a generic name
-      const fname = list.length === 1 ? `IDCard-${label}.pdf` : `id-cards-${label}.pdf`;
+      // Single card → name the file after the person; batches keep a generic name
+      const fname = list.length === 1 ? `IDCard-${label}.pdf` : `${kind === "staff" ? "staff" : "id"}-cards-${label}.pdf`;
       doc.save(fname);
       toast.success("PDF downloaded");
     } catch (e) {
@@ -296,13 +381,24 @@ const IdCards = () => {
     }
   };
 
-  const selectedList = students.filter((s) => selected[s.id]);
+  const selectedList = tabList.filter((s) => selected[s.id]);
 
   // Client-side name search over the loaded pages (load-more pagination unchanged)
   const visibleStudents = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     return q ? students.filter((s) => (s.name || "").toLowerCase().includes(q)) : students;
   }, [students, searchTerm]);
+
+  const visibleStaff = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return staffList;
+    return staffList.filter(
+      (s) =>
+        (s.name || "").toLowerCase().includes(q) ||
+        (s.staff_no || "").toLowerCase().includes(q) ||
+        (s.designation || "").toLowerCase().includes(q)
+    );
+  }, [staffList, searchTerm]);
 
   if (!ready) return <div className="p-5 text-center"><Spinner animation="border" /></div>;
   if (!allowed) {
@@ -314,19 +410,28 @@ const IdCards = () => {
     );
   }
 
+  // Which card set the grid/toolbar/preview operate on
+  const FrontComp = tab === "staff" ? StaffFront : CardFront;
+  const BackComp = tab === "staff" ? StaffBack : CardBack;
+  const visibleList = tab === "staff" ? visibleStaff : visibleStudents;
+
   return (
     <Container className="py-4" style={{ maxWidth: 1100 }}>
       <ToastContainer />
       <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
         <div>
-          <h3 className="mb-0">Student ID Cards</h3>
-          <span className="text-muted">{students.length} students{hasMore ? " (more available)" : ""}</span>
+          <h3 className="mb-0">{tab === "staff" ? "Staff ID Cards" : "Student ID Cards"}</h3>
+          <span className="text-muted">
+            {tab === "staff"
+              ? `${staffList.length} staff`
+              : `${students.length} students${hasMore ? " (more available)" : ""}`}
+          </span>
         </div>
         <div className="d-flex gap-2 flex-wrap align-items-center">
           <Form.Control
             type="text"
             size="sm"
-            placeholder="Search student by name..."
+            placeholder={tab === "staff" ? "Search staff by name / staff no..." : "Search student by name..."}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             style={{ width: 220 }}
@@ -334,17 +439,27 @@ const IdCards = () => {
           <Button variant="outline-primary" size="sm" onClick={toggleAll}>
             {allChecked ? "Deselect All" : "Select All"}
           </Button>
-          <Button variant="success" size="sm" disabled={busyPdf || selectedList.length === 0} onClick={() => downloadPdf(selectedList, "selected")}>
+          <Button variant="success" size="sm" disabled={busyPdf || selectedList.length === 0} onClick={() => downloadPdf(selectedList, "selected", tab)}>
             {busyPdf ? <Spinner size="sm" animation="border" /> : `Download Selected (${selectedList.length})`}
           </Button>
-          <Button variant="primary" size="sm" disabled={busyPdf || students.length === 0} onClick={() => downloadPdf(students, "all")}>
-            Download All ({students.length})
+          <Button variant="primary" size="sm" disabled={busyPdf || tabList.length === 0} onClick={() => downloadPdf(tabList, "all", tab)}>
+            Download All ({tabList.length})
           </Button>
         </div>
       </div>
 
+      {/* Students / Staff tabs */}
+      <Nav variant="tabs" activeKey={tab} onSelect={setTab} className="mb-3">
+        <Nav.Item>
+          <Nav.Link eventKey="students">Students ({students.length})</Nav.Link>
+        </Nav.Item>
+        <Nav.Item>
+          <Nav.Link eventKey="staff">Staff ({staffList.length})</Nav.Link>
+        </Nav.Item>
+      </Nav>
+
       <Row xs={2} md={3} lg={4} className="g-3">
-        {visibleStudents.map((s) => (
+        {visibleList.map((s) => (
           <Col key={s.id}>
             <Card
               className="text-center"
@@ -365,8 +480,8 @@ const IdCards = () => {
                   <div style={{ width: "61.1mm", height: "47.1mm", overflow: "hidden", margin: "0 auto", pointerEvents: "none" }}>
                     <div style={{ transform: "scale(0.55)", transformOrigin: "top left" }}>
                       <div style={{ display: "flex", gap: "3mm" }}>
-                        <CardFront s={s} />
-                        <CardBack s={s} />
+                        <FrontComp s={s} />
+                        <BackComp s={s} />
                       </div>
                     </div>
                   </div>
@@ -386,13 +501,14 @@ const IdCards = () => {
         ))}
       </Row>
 
-      {visibleStudents.length === 0 && (
+      {visibleList.length === 0 && (
         <div className="text-center text-muted py-5">
-          No loaded student matches “{searchTerm}”. Keep typing or load more students below.
+          No loaded {tab === "staff" ? "staff" : "student"} matches “{searchTerm}”.
+          {tab === "students" && " Keep typing or load more students below."}
         </div>
       )}
 
-      {hasMore && (
+      {tab === "students" && hasMore && (
         <div className="text-center mt-4">
           <Button variant="outline-secondary" onClick={() => loadPage(page + 1)} disabled={loadingMore}>
             {loadingMore ? <Spinner size="sm" animation="border" /> : "Load more students"}
@@ -402,26 +518,33 @@ const IdCards = () => {
 
       {/* Preview: natural card size (fits the modal, nothing clipped) + close button */}
       <Modal show={!!preview} onHide={() => setPreview(null)} size="xl" centered>
-        {preview && (
+        {preview && (() => {
+          const pIsStaff = !!staffList.find((x) => String(x.id) === String(preview.id));
+          const PF = pIsStaff ? StaffFront : CardFront;
+          const PB = pIsStaff ? StaffBack : CardBack;
+          return (
           <>
             <Modal.Header closeButton>
-              <Modal.Title style={{ fontSize: 18 }}>ID Card Preview — {preview.name}</Modal.Title>
+              <Modal.Title style={{ fontSize: 18 }}>
+                {pIsStaff ? "Staff" : "Student"} ID Card Preview — {preview.name}
+              </Modal.Title>
             </Modal.Header>
             <Modal.Body
               className="d-flex justify-content-center align-items-start flex-wrap gap-4"
               style={{ background: "#f0f2f5", overflowX: "auto" }}
             >
-              <CardFront s={preview} />
-              <CardBack s={preview} />
+              <PF s={preview} />
+              <PB s={preview} />
             </Modal.Body>
             <Modal.Footer className="justify-content-between">
               <span className="text-muted small">Front and back · actual print size</span>
-              <Button variant="success" size="sm" disabled={busyPdf} onClick={() => downloadPdf([preview], fileSafe(preview.name))}>
+              <Button variant="success" size="sm" disabled={busyPdf} onClick={() => downloadPdf([preview], fileSafe(preview.name), pIsStaff ? "staff" : "student")}>
                 {busyPdf ? <Spinner size="sm" animation="border" /> : `Download PDF — ${preview.name}`}
               </Button>
             </Modal.Footer>
           </>
-        )}
+          );
+        })()}
       </Modal>
 
       {/* Hidden full-size nodes used by html2canvas (never scaled by CSS transforms) */}
@@ -430,6 +553,12 @@ const IdCards = () => {
           <div key={s.id}>
             <CardFront s={s} innerRef={(el) => { exportRefs.current[String(s.id)] = { ...(exportRefs.current[String(s.id)] || {}), front: el }; }} />
             <CardBack s={s} innerRef={(el) => { exportRefs.current[String(s.id)] = { ...(exportRefs.current[String(s.id)] || {}), back: el }; }} />
+          </div>
+        ))}
+        {staffList.map((s) => (
+          <div key={`staff-${s.id}`}>
+            <StaffFront s={s} innerRef={(el) => { exportRefs.current[String(s.id)] = { ...(exportRefs.current[String(s.id)] || {}), front: el }; }} />
+            <StaffBack s={s} innerRef={(el) => { exportRefs.current[String(s.id)] = { ...(exportRefs.current[String(s.id)] || {}), back: el }; }} />
           </div>
         ))}
       </div>

@@ -117,3 +117,56 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return NextResponse.json({ error: error.message || 'Request failed' }, { status: 500 });
   }
 }
+
+// DELETE /api/staff-accounts/[id] — remove a staff member from the system:
+// deletes the jmis_staff row, their class/subject assignments, their teacher
+// access entry and their portal login (Supabase auth user, signed out first).
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const caller = await requireAdminCaller(request);
+    if (!caller) {
+      return NextResponse.json({ error: 'Admin access required' }, { status: 401 });
+    }
+
+    const { id } = await params;
+    if (!id) {
+      return NextResponse.json({ error: 'Missing staff id' }, { status: 400 });
+    }
+
+    const admin = serviceClient();
+
+    const { data: staff, error: fetchErr } = await admin
+      .from('jmis_staff')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+    if (fetchErr || !staff) {
+      return NextResponse.json({ error: 'Staff member not found' }, { status: 404 });
+    }
+
+    // Drop the portal session before deleting the auth user
+    if (staff.auth_user_id) {
+      try { await admin.auth.admin.signOut(staff.auth_user_id); } catch { /* ignore */ }
+    }
+
+    const { error: delErr } = await admin.from('jmis_staff').delete().eq('id', id);
+    if (delErr) {
+      return NextResponse.json({ error: 'Delete failed: ' + delErr.message }, { status: 500 });
+    }
+
+    // Related records — best effort so one leftover row never blocks the delete
+    try { await admin.from('jmis_staff_assignments').delete().eq('staff_id', id); } catch { /* ignore */ }
+    const email = String(staff.email || '').toLowerCase();
+    if (email) {
+      try { await admin.from('jmis_teacherauth').delete().eq('email', email); } catch { /* ignore */ }
+    }
+    if (staff.auth_user_id) {
+      try { await admin.auth.admin.deleteUser(staff.auth_user_id); } catch { /* ignore */ }
+    }
+
+    return NextResponse.json({ deleted: true, staff });
+  } catch (error: any) {
+    console.error('staff-accounts/[id] DELETE error:', error);
+    return NextResponse.json({ error: error.message || 'Request failed' }, { status: 500 });
+  }
+}

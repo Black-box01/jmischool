@@ -282,8 +282,8 @@ const processImages = async (contentArray) => {
 // ---------- F3/F5: Start New Session (archive results + optional promotion) ----------
 const CLASS_SEQUENCE = [
   'Creche', 'PreNursery1', 'PreNursery2', 'Nursery 1', 'Nursery 2',
-  'Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5',
-  'JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3',
+  'Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Year 6',
+  'Year 7', 'Year 8', 'Year 9', 'Year 10', 'Year 11', 'Year 12',
 ];
 
 const [showSessionModal, setShowSessionModal] = useState(false);
@@ -344,7 +344,7 @@ const archiveResultsToHistory = async () => {
 };
 
 // Bulk class upgrade, one query per transition, highest class first so no
-// student is promoted twice in the same run. Top class (SS3) is held back.
+// student is promoted twice in the same run. Top class (Year 12) is held back.
 const promoteAllStudents = async () => {
   let moved = 0;
   for (let i = CLASS_SEQUENCE.length - 2; i >= 0; i--) {
@@ -703,7 +703,7 @@ const handleRemoveDetail = (index) => {
                 <p>
                   Starting a new session copies <b>all results</b> into the result history (viewable later by
                   session &amp; term), optionally <b>promotes every student</b> to the next class
-                  (SS3 students are held back), hands out <b>fresh access tokens</b> and resets the term to
+                  (Year 12 students are held back), hands out <b>fresh access tokens</b> and resets the term to
                   <b> 1st Term</b>.
                   Download a backup from Data Tools first.
                 </p>

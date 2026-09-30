@@ -691,7 +691,8 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
   const getSchoolName = () => {
     const className = studentData?.studentClass || "";
     const upperClass = className.toUpperCase();
-    if (upperClass.includes("YEAR 7") || upperClass.includes("YEAR 8") || upperClass.includes("YEAR 9")) {
+    const yearMatch = upperClass.match(/YEAR\s*(\d+)/);
+    if (yearMatch && parseInt(yearMatch[1], 10) >= 7) {
       return "Jeshurun High School";
     }
     return "Jeshurun Montessori International School";
