@@ -140,6 +140,10 @@
   margin: 0;
   color: #fff;
   line-height: 1.2;
+  /* accounts without a full name greet with the raw email — one long
+     unbreakable word that must wrap INSIDE the hero card, not overflow it */
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .dash-hero-sub {
@@ -153,6 +157,18 @@
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+}
+
+/* Small screens: tighten the hero and step the greeting down so a full
+   email address stays comfortably inside the card on phones */
+@media (max-width: 575.98px) {
+  .dash-hero {
+    padding: 20px 18px;
+    border-radius: 16px;
+  }
+  .dash-hero-title {
+    font-size: 20px;
+  }
 }
 
 .dash-role-badge {
