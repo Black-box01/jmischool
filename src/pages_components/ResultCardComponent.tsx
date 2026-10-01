@@ -653,17 +653,18 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
 
   useEffect(() => {
     const updateTokenCount = async () => {
-      // Only update token count if we have the student ID and we're not using pre-fetched data
-      // This prevents token consumption when viewing results that were already fetched
-      if (studentData?.tokenCount !== undefined && studentData?.id && (!propStudentData || !propStudentData.preventTokenUpdate)) {
+      // Token budget now lives on jmis_student (single source of truth).
+      // Consume one view from the student's shared count, keyed by studentId.
+      // Guard on preventTokenUpdate so admin previews don't consume tokens.
+      if (studentData?.tokenCount !== undefined && studentData?.studentId && (!propStudentData || !propStudentData.preventTokenUpdate)) {
         const newTokenCount = studentData.tokenCount === 0 ? 0 : studentData.tokenCount - 1;
         toast.warn('Token remains ' + newTokenCount + ' Usage');
 
-        // Update the token count in the database
+        // Decrement the student's budget in the database
         const { error } = await supabase
-          .from('jmis_result')
+          .from('jmis_student')
           .update({ tokenCount: newTokenCount })
-          .eq('id', studentData.id);
+          .eq('id', studentData.studentId);
 
         if (error) {
           console.error('Error updating token count:', error);

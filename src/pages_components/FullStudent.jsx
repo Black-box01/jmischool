@@ -173,7 +173,9 @@ export default function FullStudent() {
       sex: student.sex, 
       parentcontact: student.parentcontact,
       token: student.token || studentResult.token || "",
-      tokenCount: studentResult.tokenCount || 0
+      // tokenCount now lives on jmis_student (single source of truth). Fall
+      // back to the legacy jmis_result value only if the DB column is missing.
+      tokenCount: student.tokenCount ?? studentResult.tokenCount ?? 0
     });
   };
 
@@ -276,7 +278,7 @@ export default function FullStudent() {
         passportValue = PASSPORT_PLACEHOLDER;
       }
 
-      // Update jmis_student (only token)
+      // Update jmis_student (token + per-student token budget)
       const { error: studentError } = await supabase
         .from('jmis_student')
         .update({ 
@@ -285,18 +287,21 @@ export default function FullStudent() {
           sex: updatedData.sex, 
           parentcontact: updatedData.parentcontact,
           token: updatedData.token,
+          tokenCount: updatedData.tokenCount,
           ...(passportValue !== undefined && { passport: passportValue })
         })
         .eq('id', updatedData.id);
 
       if (studentError) throw studentError;
 
-      // Update jmis_result (both token and tokenCount)
+      // Keep the access token in sync on any existing result row.
+      // tokenCount is intentionally NOT written here anymore: it lives on
+      // jmis_student, and the old per-result update was a silent 0-row no-op
+      // for students without a result row (which left the counter stuck at 0).
       const { error: resultError } = await supabase
         .from('jmis_result')
         .update({ 
-          token: updatedData.token, 
-          tokenCount: updatedData.tokenCount 
+          token: updatedData.token
         })
         .eq('studentId', updatedData.id);
 
@@ -668,7 +673,7 @@ Student Class: ${studentData.class}`;
                     {isDevUser && (
                       <>
                         <td>{student.token || studentResult?.token || "N/A"}</td>
-                        <td>{studentResult?.tokenCount ?? 0}</td>
+                        <td>{student.tokenCount ?? studentResult?.tokenCount ?? 0}</td>
                       </>
                     )}
                     <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>

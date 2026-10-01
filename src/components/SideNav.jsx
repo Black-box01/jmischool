@@ -384,14 +384,15 @@ const SideNav = ({ collapsed, setCollapsed }) => {
               <NavItem href="/notes" icon={RiBookOpenLine} label="E-Notes" active={isActive("/notes")} collapsed={collapsed} />
               <NavItem href="/assignments" icon={RiFileTextLine} label="Assignments" active={isActive("/assignments")} collapsed={collapsed} />
 
-              {/* Administration – Attendance Records for admin + developer; the
-                  sensitive tools (Data Tools, Audit Logs, ID Cards) are for
-                  super_admins (developers) only. */}
+              {/* Administration – Attendance Records + Settings are visible to
+                  every admin; the sensitive tools (Data Tools, Audit Logs, ID
+                  Cards, Session Tools, Roles & Access) are developer-only. */}
               {canManageStaff && (
                 <>
                   <SectionTitle title="Administration" collapsed={collapsed} />
                   <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
                     <NavItem href="/staff_attendance" icon={RiBriefcaseLine} label="Attendance Records" active={isActive("/staff_attendance")} collapsed={collapsed} />
+                    <NavItem href="/setting" icon={RiSettings4Line} label="Settings" active={isActive("/setting")} collapsed={collapsed} />
                     {isDevUser && (
                       <>
                         <NavItem href="/data_tools" icon={RiDatabase2Line} label="Data Tools" active={isActive("/data_tools")} collapsed={collapsed} />
@@ -406,8 +407,6 @@ const SideNav = ({ collapsed, setCollapsed }) => {
                   </ul>
                 </>
               )}
-
-              <NavItem href="/setting" icon={RiSettings4Line} label="Settings" active={isActive("/setting")} collapsed={collapsed} />
 
               {/* External portals (separate projects) – shown once URLs are configured */}
               {(process.env.NEXT_PUBLIC_STAFF_PORTAL_URL || process.env.NEXT_PUBLIC_STUDENT_PORTAL_URL) && (
