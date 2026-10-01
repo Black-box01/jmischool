@@ -15,7 +15,7 @@ import {
   RiEditLine,
   RiDeleteBinLine,
   RiUploadCloud2Line,
-  RiAttachment2Line,
+  RiAttachmentLine,
   RiCloseLine,
 } from "react-icons/ri";
 
@@ -60,7 +60,7 @@ function FileDrop({ value, name, busy, onFile, onClear }) {
   if (value && !busy) {
     return (
       <div className="ap-filechip">
-        <RiAttachment2Line />
+        <RiAttachmentLine />
         <a href={value} target="_blank" rel="noopener noreferrer" title={fileName}>
           {fileName || "Attached file"}
         </a>

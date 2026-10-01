@@ -6,10 +6,11 @@ import { supabase } from "../supabaseClient.js";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { Container, Card, Button, Form, Spinner, Table, Badge, Row, Col, Modal } from "react-bootstrap";
-import { fetchAuthRoles, isAdmin, isDev } from "../utils/authUtils";
+import { fetchAuthRoles, isDev } from "../utils/authUtils";
 import { logAction } from "../api/auditLog";
 
-// Auth tables are intentionally excluded from export/import/delete.
+// Auth tables (jmis_userauth, jmis_teacherauth, devauth, jmis_secretaryauth)
+// are intentionally excluded from export/import/delete.
 const TABLES = [
   "jmis_student",
   "jmis_result",
@@ -18,7 +19,9 @@ const TABLES = [
   "jmis_settings",
   "jmis_classfees",
   "jmis_class_specific_fees",
-  "jmis_class_bal",
+  // NOTE: jmis_class_bal is NOT in this list — the table does not exist on this
+  // deployment (the midterm result card queries it but fails soft to empty).
+  // Re-add here if it is ever created.
   "jmis_attendance",
   "jmis_staff_attendance",
   "jmis_staff",
@@ -26,10 +29,35 @@ const TABLES = [
   "jmis_cbt_completion",
   "jmis_cbt_essay",
   "jmis_cbt_results",
+  // Teaching & learning surfaces (staff portal + admin mirrors)
+  "jmis_lesson_plans",
+  "jmis_notes",
+  "jmis_assignments",
+  "jmis_staff_assignments",
+  // Messaging, website enquiries and audit trail
+  "jmis_chat_conversations",
+  "jmis_chat_messages",
+  "jmis_enquiries",
+  "jmis_auditlogs",
 ];
 
 const PAGE = 1000;      // Supabase default single-request cap
 const INSERT_CHUNK = 500;
+
+// jsonb columns hold objects/arrays which XLSX would drop inside object cells —
+// flatten them to JSON strings on export.
+const cellText = (v) => (v !== null && typeof v === "object" ? JSON.stringify(v) : v);
+
+// With cellDates on read, Excel date cells arrive as Date objects; convert them
+// back to plain strings (midnight → YYYY-MM-DD so date columns stay clean,
+// otherwise full ISO timestamp) so Supabase accepts them.
+const excelDateToIso = (v) => {
+  if (!(v instanceof Date)) return v;
+  const pad = (n) => String(n).padStart(2, "0");
+  const midnight = v.getHours() === 0 && v.getMinutes() === 0 && v.getSeconds() === 0;
+  if (midnight) return `${v.getFullYear()}-${pad(v.getMonth() + 1)}-${pad(v.getDate())}`;
+  return v.toISOString();
+};
 
 // Fetch every row of a table via explicit .range() paging (never truncated at 1000)
 const fetchAllRows = async (table, onPage) => {
@@ -81,8 +109,10 @@ const DataTools = () => {
   }, []);
 
   const email = user?.user_metadata?.email;
-  const allowed = isAdmin(email, roles.adminEmails) || isDev(email, roles.devEmails);
-  const role = isDev(email, roles.devEmails) ? "developer" : "admin";
+  // Developer-only surface — matches the sidebar/bottom-nav gating (isDev
+  // covers both the built-in DEV_EMAILS list and the devauth table).
+  const allowed = isDev(email, roles.devEmails);
+  const role = "developer";
 
   // ---------- EXPORT ALL ----------
   const handleExportAll = async () => {
@@ -94,7 +124,8 @@ const DataTools = () => {
         setExportStatus(`Exporting ${table}…`);
         let rows = [];
         try {
-          rows = await fetchAllRows(table);
+          rows = await fetchAllRows(table, (n) => setExportStatus(`Exporting ${table}… ${n} rows`));
+          rows = rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, cellText(v)])));
         } catch (e) {
           // table may not exist on this deployment – record and continue
           rows = [{ note: `Export failed: ${e.message}` }];
@@ -120,7 +151,7 @@ const DataTools = () => {
     if (!file) return;
     try {
       const buf = await file.arrayBuffer();
-      const wb = XLSX.read(buf);
+      const wb = XLSX.read(buf, { cellDates: true });
       setImportWb(wb);
       setImportResults(null);
       // auto-match sheet names to tables
@@ -142,20 +173,22 @@ const DataTools = () => {
     setMappings((prev) => prev.map((m) => (m.sheet === sheet ? { ...m, table } : m)));
 
   const cleanRows = (rows, columns) => {
-    // drop unknown columns; drop id when it looks auto-generated (uuid/number) so Supabase assigns new ones
+    // drop unknown columns; drop id when it looks auto-generated (uuid/number) so Supabase
+    // assigns new ones; drop rows that end up with no columns at all — this is what keeps the
+    // "note" placeholder rows the exporter writes for empty/failed tables from being inserted
     return rows
-      .filter((r) => Object.keys(r).length > 0)
       .map((r) => {
         const out = {};
         Object.keys(r).forEach((k) => {
-          if (!columns || columns.includes(k)) out[k] = r[k];
+          if (!columns || columns.includes(k)) out[k] = excelDateToIso(r[k]);
         });
         if (out.id !== undefined && columns && columns.includes("id")) {
           const looksAuto = /^[\w-]{30,}$/.test(String(out.id)) || !Number.isNaN(Number(out.id));
           if (looksAuto) delete out.id;
         }
         return out;
-      });
+      })
+      .filter((r) => Object.keys(r).length > 0);
   };
 
   const handleImport = async () => {
@@ -211,10 +244,17 @@ const DataTools = () => {
     }
     setDeleting(true);
     try {
-      const { error } = await supabase.from(delTable).delete().not("id", "is", null);
+      // .select("id") returns the deleted rows so we can report an actual count
+      // instead of a silent success when nothing matched
+      const { data: deleted, error } = await supabase
+        .from(delTable)
+        .delete()
+        .not("id", "is", null)
+        .select("id");
       if (error) throw error;
-      toast.success(`All rows deleted from ${delTable}`);
-      logAction(supabase, { email, role, action: "data_delete_all", targetTable: delTable, details: { table: delTable } });
+      const n = (deleted || []).length;
+      toast.success(`${n}${n === PAGE ? "+" : ""} row(s) deleted from ${delTable}`);
+      logAction(supabase, { email, role, action: "data_delete_all", targetTable: delTable, details: { table: delTable, deleted: n } });
       setShowConfirm(false);
       setConfirmText("");
       setDelTable("");
@@ -231,7 +271,7 @@ const DataTools = () => {
     return (
       <div className="p-5 text-center">
         <h4>Access denied</h4>
-        <p className="text-muted">Only administrators can use data tools.</p>
+        <p className="text-muted">Only developers can use data tools.</p>
       </div>
     );
   }
@@ -263,7 +303,7 @@ const DataTools = () => {
             type="file"
             accept=".xlsx,.xls,.csv"
             className="mb-3"
-            onChange={(e) => handleFile(e.target.files?.[0])}
+            onChange={(e) => { handleFile(e.target.files?.[0]); e.target.value = ""; }}
           />
           {importWb && (
             <>
@@ -331,7 +371,7 @@ const DataTools = () => {
             </Col>
           </Row>
           <p className="text-muted small mt-2 mb-0">
-            Authentication tables (jmis_userauth, jmis_teacherauth, devauth) can never be deleted here.
+            Authentication tables (jmis_userauth, jmis_teacherauth, devauth, jmis_secretaryauth) can never be deleted here.
           </p>
         </Card.Body>
       </Card>
@@ -345,11 +385,11 @@ const DataTools = () => {
           {preview && (
             <Table size="sm" bordered responsive>
               <thead>
-                <tr>{Object.keys(preview.rows[0] || {}).map((k) => <th key={k}>{k}</th>)}</tr>
+                <tr>{Array.from(new Set(preview.rows.slice(0, 10).flatMap((r) => Object.keys(r)))).map((k) => <th key={k}>{k}</th>)}</tr>
               </thead>
               <tbody>
                 {preview.rows.slice(0, 10).map((r, i) => (
-                  <tr key={i}>{Object.keys(r).map((k) => <td key={k}>{String(r[k] ?? "")}</td>)}</tr>
+                  <tr key={i}>{Array.from(new Set(preview.rows.slice(0, 10).flatMap((x) => Object.keys(x)))).map((k) => <td key={k}>{String(r[k] ?? "")}</td>)}</tr>
                 ))}
               </tbody>
             </Table>

@@ -8,7 +8,8 @@ import { Container, Row, Col, Card, Button, Form, Spinner, Modal, Nav } from "re
 import { fetchAuthRoles, isDev, isAdmin } from "../utils/authUtils";
 
 const SCHOOL_NAME = "Jeshurun Montessori International School";
-const PAGE_SIZE = 100;
+const PAGE_SIZE = 100; // students fetched per backend chunk
+const GRID_SIZE = 12;  // cards displayed per pager page
 const DEV_SUPPORT_EMAIL = "rhemaexpertsolutions@gmail.com";
 
 // "Jane Doe Jr." -> "Jane-Doe-Jr" (safe PDF file name from a student name)
@@ -53,8 +54,8 @@ function AutoFitName({ text, maxMm = 3, minMm = 1.7 }) {
         width: "100%",
         fontSize: `${px}px`,
         fontWeight: "bold",
-        marginTop: "1.5mm",
-        marginBottom: "0.5mm",
+        marginTop: "1mm",
+        marginBottom: "0.3mm",
         textAlign: "center",
         whiteSpace: "nowrap",
         overflow: "hidden",
@@ -83,10 +84,10 @@ const styles = {
   frontHeader: {
     background: "linear-gradient(135deg, #1e5128 0%, #4e9f38 100%)",
     color: "#fff",
-    padding: "2.5mm 2mm",
+    padding: "1.5mm 2mm",
     textAlign: "center",
   },
-  body: { flex: 1, display: "flex", flexDirection: "column", alignItems: "center", padding: "2mm" },
+  body: { flex: 1, display: "flex", flexDirection: "column", alignItems: "center", padding: "1.5mm 2mm 5mm" },
   backFooter: {
     position: "absolute",
     bottom: 0,
@@ -101,6 +102,51 @@ const styles = {
   },
 };
 
+// Numbered pager rendered above and below the card grid. For students the
+// backend still fetches 100-row chunks, so when there is more to load the
+// Next control stays enabled and triggers the chunk prefetch via onLoadMore.
+function Pager({ page, pageCount, hasMore, loading, onChange, onLoadMore }) {
+  if (pageCount <= 1 && !hasMore) return null;
+  const items = [];
+  for (let p = 0; p < pageCount; p++) {
+    if (p === 0 || p === pageCount - 1 || Math.abs(p - page) <= 2) items.push(p);
+    else if (items[items.length - 1] !== "…") items.push("…");
+  }
+  const goto = (p) => {
+    onChange(p);
+    // stepping past the loaded window pulls the next student chunk first
+    if (p + 1 >= pageCount && hasMore && onLoadMore) onLoadMore();
+  };
+  return (
+    <div className="d-flex gap-1 flex-wrap align-items-center justify-content-center my-3">
+      <Button size="sm" variant="outline-secondary" disabled={page === 0 || loading} onClick={() => onChange(page - 1)}>
+        ‹ Prev
+      </Button>
+      {items.map((p, i) =>
+        p === "…" ? (
+          <span key={`e${i}`} className="text-muted px-1">…</span>
+        ) : (
+          <Button key={p} size="sm" variant={p === page ? "success" : "outline-secondary"} disabled={loading} onClick={() => onChange(p)}>
+            {p + 1}
+          </Button>
+        )
+      )}
+      {/* one virtual page beyond the loaded window when more can be fetched */}
+      {hasMore && (
+        <Button size="sm" variant="outline-secondary" disabled={loading} onClick={() => goto(pageCount)}>
+          {loading ? <Spinner size="sm" animation="border" /> : page + 2}
+        </Button>
+      )}
+      <Button size="sm" variant="outline-secondary" disabled={loading || (page >= pageCount && !hasMore)} onClick={() => (page + 1 >= pageCount && hasMore ? goto(pageCount) : onChange(page + 1))}>
+        Next ›
+      </Button>
+      <span className="text-muted small ms-2">
+        Page {page + 1}{pageCount > 1 ? ` of ${pageCount}` : ""}{hasMore ? "+" : ""}
+      </span>
+    </div>
+  );
+}
+
 const IdCards = () => {
   const [user, setUser] = useState(null);
   const [roles, setRoles] = useState({ adminEmails: [], teacherEmails: [], devEmails: [] });
@@ -112,6 +158,7 @@ const IdCards = () => {
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [gridPage, setGridPage] = useState(0); // display pager (students/staff)
   const [schoolSettings, setSchoolSettings] = useState({ session: "", contact: {} });
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -245,9 +292,9 @@ const IdCards = () => {
   const CardFront = ({ s, innerRef }) => (
     <div style={styles.card} ref={innerRef}>
       <div style={styles.frontHeader}>
-        <img src="/logo.jpg" alt="logo" crossOrigin="anonymous" style={{ height: "10mm", borderRadius: "50%", objectFit: "cover", background: "#fff" }} />
-        <div style={{ fontSize: "2.6mm", fontWeight: "bold", marginTop: "1mm", lineHeight: 1.2 }}>{SCHOOL_NAME}</div>
-        <div style={{ fontSize: "2mm", marginTop: "0.6mm" }}>STUDENT ID CARD</div>
+        <img src="/logo.jpg" alt="logo" crossOrigin="anonymous" style={{ height: "7.5mm", borderRadius: "50%", objectFit: "cover", background: "#fff" }} />
+        <div style={{ fontSize: "2.6mm", fontWeight: "bold", marginTop: "0.5mm", lineHeight: 1.2 }}>{SCHOOL_NAME}</div>
+        <div style={{ fontSize: "2mm", marginTop: "0.4mm" }}>STUDENT ID CARD</div>
       </div>
       <div style={styles.body}>
         <img
@@ -296,16 +343,16 @@ const IdCards = () => {
   const StaffFront = ({ s, innerRef }) => (
     <div style={styles.card} ref={innerRef}>
       <div style={styles.frontHeader}>
-        <img src="/logo.jpg" alt="logo" crossOrigin="anonymous" style={{ height: "10mm", borderRadius: "50%", objectFit: "cover", background: "#fff" }} />
-        <div style={{ fontSize: "2.6mm", fontWeight: "bold", marginTop: "1mm", lineHeight: 1.2 }}>{SCHOOL_NAME}</div>
-        <div style={{ fontSize: "2mm", marginTop: "0.6mm" }}>STAFF ID CARD</div>
+        <img src="/logo.jpg" alt="logo" crossOrigin="anonymous" style={{ height: "7.5mm", borderRadius: "50%", objectFit: "cover", background: "#fff" }} />
+        <div style={{ fontSize: "2.6mm", fontWeight: "bold", marginTop: "0.5mm", lineHeight: 1.2 }}>{SCHOOL_NAME}</div>
+        <div style={{ fontSize: "2mm", marginTop: "0.4mm" }}>STAFF ID CARD</div>
       </div>
       <div style={styles.body}>
         <img
           src={staffPicUrl(s.profile_pic)}
           alt={s.name}
           crossOrigin="anonymous"
-          style={{ width: "22mm", height: "24mm", objectFit: "cover", borderRadius: "1.5mm", border: "0.4mm solid #1e5128" }}
+          style={{ width: "22mm", height: "24mm", objectFit: "cover", objectPosition: "center -8mm", borderRadius: "1.5mm", border: "0.4mm solid #1e5128", background: "#fff" }}
         />
         <AutoFitName text={s.name} />
         <div style={{ fontSize: "2.2mm", textAlign: "center" }}>{s.designation || "Staff"}</div>
@@ -400,6 +447,26 @@ const IdCards = () => {
     );
   }, [staffList, searchTerm]);
 
+  // Display pager: slices the active tab's (already searched) list into
+  // GRID_SIZE-card pages; students keep chunk-fetching behind the scenes.
+  const visibleForPager = tab === "staff" ? visibleStaff : visibleStudents;
+  const gPageCount = Math.max(1, Math.ceil(visibleForPager.length / GRID_SIZE));
+  const gPage = Math.min(gridPage, gPageCount - 1);
+  const pagedList = visibleForPager.slice(gPage * GRID_SIZE, gPage * GRID_SIZE + GRID_SIZE);
+  const loadNextChunk = () => { if (hasMore && !loadingMore) loadPage(page + 1); };
+  const goGridPage = (p) => {
+    setGridPage(p);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const pagerProps = {
+    page: gPage,
+    pageCount: gPageCount,
+    hasMore: tab === "students" ? hasMore : false,
+    loading: tab === "students" ? loadingMore : false,
+    onChange: goGridPage,
+    onLoadMore: loadNextChunk,
+  };
+
   if (!ready) return <div className="p-5 text-center"><Spinner animation="border" /></div>;
   if (!allowed) {
     return (
@@ -413,7 +480,6 @@ const IdCards = () => {
   // Which card set the grid/toolbar/preview operate on
   const FrontComp = tab === "staff" ? StaffFront : CardFront;
   const BackComp = tab === "staff" ? StaffBack : CardBack;
-  const visibleList = tab === "staff" ? visibleStaff : visibleStudents;
 
   return (
     <Container className="py-4" style={{ maxWidth: 1100 }}>
@@ -433,7 +499,7 @@ const IdCards = () => {
             size="sm"
             placeholder={tab === "staff" ? "Search staff by name / staff no..." : "Search student by name..."}
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => { setSearchTerm(e.target.value); setGridPage(0); }}
             style={{ width: 220 }}
           />
           <Button variant="outline-primary" size="sm" onClick={toggleAll}>
@@ -449,7 +515,7 @@ const IdCards = () => {
       </div>
 
       {/* Students / Staff tabs */}
-      <Nav variant="tabs" activeKey={tab} onSelect={setTab} className="mb-3">
+      <Nav variant="tabs" activeKey={tab} onSelect={(k) => { setTab(k); setGridPage(0); }} className="mb-3">
         <Nav.Item>
           <Nav.Link eventKey="students">Students ({students.length})</Nav.Link>
         </Nav.Item>
@@ -458,8 +524,11 @@ const IdCards = () => {
         </Nav.Item>
       </Nav>
 
+      {/* Pagination — top */}
+      <Pager {...pagerProps} />
+
       <Row xs={2} md={3} lg={4} className="g-3">
-        {visibleList.map((s) => (
+        {pagedList.map((s) => (
           <Col key={s.id}>
             <Card
               className="text-center"
@@ -501,18 +570,18 @@ const IdCards = () => {
         ))}
       </Row>
 
-      {visibleList.length === 0 && (
-        <div className="text-center text-muted py-5">
-          No loaded {tab === "staff" ? "staff" : "student"} matches “{searchTerm}”.
-          {tab === "students" && " Keep typing or load more students below."}
-        </div>
+      {/* next student chunk is fetching but not on screen yet */}
+      {pagedList.length === 0 && loadingMore && (
+        <div className="text-center py-5"><Spinner animation="border" /></div>
       )}
 
-      {tab === "students" && hasMore && (
-        <div className="text-center mt-4">
-          <Button variant="outline-secondary" onClick={() => loadPage(page + 1)} disabled={loadingMore}>
-            {loadingMore ? <Spinner size="sm" animation="border" /> : "Load more students"}
-          </Button>
+      {/* Pagination — bottom */}
+      <Pager {...pagerProps} />
+
+      {visibleForPager.length === 0 && (
+        <div className="text-center text-muted py-5">
+          No loaded {tab === "staff" ? "staff" : "student"} matches “{searchTerm}”.
+          {tab === "students" && " Keep typing or use the pager to load more."}
         </div>
       )}
 

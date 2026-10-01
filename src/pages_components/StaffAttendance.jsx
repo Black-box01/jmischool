@@ -16,6 +16,7 @@ import {
   RiGroupLine,
   RiUser3Line,
   RiFilterLine,
+  RiSearchLine,
 } from 'react-icons/ri';
 import '../styles/AdminPages.css';
 import { fetchAuthRoles, isAdmin, isDev } from "../utils/authUtils";
@@ -43,6 +44,18 @@ const AttendanceRecords = () => {
   const [page, setPage] = useState(0);
   const [month, setMonth] = useState(currentMonth());
   const [day, setDay] = useState("");
+  // name filter: nameQ is what's typed, nameSearch is the debounced value used
+  // in the query so we don't hit the server on every keystroke
+  const [nameQ, setNameQ] = useState("");
+  const [nameSearch, setNameSearch] = useState("");
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setNameSearch(nameQ.trim());
+      setPage(0);
+    }, 400);
+    return () => clearTimeout(t);
+  }, [nameQ]);
 
   const email = user?.user_metadata?.email;
   // admin/dev only (teachers must not access the attendance records view)
@@ -95,6 +108,8 @@ const AttendanceRecords = () => {
         q = q.gte("date", `${month}-01`).lte("date", endOfMonth(month));
       }
       if (isStudent && classFilter) q = q.eq("class", classFilter);
+      // filter by student/staff name across all pages (case-insensitive partial match)
+      if (nameSearch) q = q.ilike(nameCol, `%${nameSearch.replace(/[%,]/g, "")}%`);
       const { data, error } = await q;
       if (error) throw error;
       setRecords(data || []);
@@ -104,7 +119,7 @@ const AttendanceRecords = () => {
     } finally {
       setLoading(false);
     }
-  }, [allowed, who, isStudent, table, nameCol, page, month, day, classFilter]);
+  }, [allowed, who, isStudent, table, nameCol, page, month, day, classFilter, nameSearch]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -186,6 +201,14 @@ const AttendanceRecords = () => {
 
         <div className="ap-toolbar">
           <div className="ap-field">
+            <span className="ap-label"><RiSearchLine /> {isStudent ? "Student" : "Staff"} Name</span>
+            <input
+              className="ap-input" placeholder="Search by name…"
+              value={nameQ}
+              onChange={(e) => setNameQ(e.target.value)}
+            />
+          </div>
+          <div className="ap-field">
             <span className="ap-label"><RiCalendarLine /> Specific Day</span>
             <input type="date" className="ap-input" value={day}
               onChange={(e) => { setDay(e.target.value); setPage(0); }} />
@@ -205,7 +228,7 @@ const AttendanceRecords = () => {
               </select>
             </div>
           )}
-          <button className="ap-btn ghost" onClick={() => { setDay(""); setMonth(currentMonth()); setClassFilter(""); setPage(0); }}>
+          <button className="ap-btn ghost" onClick={() => { setDay(""); setMonth(currentMonth()); setClassFilter(""); setNameQ(""); setNameSearch(""); setPage(0); }}>
             <RiRefreshLine /> Reset
           </button>
         </div>
