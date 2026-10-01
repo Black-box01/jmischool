@@ -10,6 +10,25 @@ import 'react-toastify/dist/ReactToastify.css';
 import Modal from 'react-bootstrap/Modal';
 import { logAction } from '../api/auditLog';
 import { DEV_EMAILS } from '../utils/authUtils';
+import {
+  RiUserLine,
+  RiSettings3Line,
+  RiRocketLine,
+  RiMoneyDollarCircleLine,
+  RiGlobalLine,
+  RiCameraLine,
+  RiSaveLine,
+  RiLockLine,
+  RiLockUnlockLine,
+  RiEditLine,
+  RiCheckLine,
+  RiCloseLine,
+  RiArrowRightLine,
+  RiHistoryLine,
+  RiRecordCircleLine,
+  RiCalendarLine,
+  RiStackLine,
+} from 'react-icons/ri';
 // import XLSX from 'xlsx'; // Unused import removed
 
 // Main Settings Component
@@ -37,6 +56,14 @@ const [newDetailContent, setNewDetailContent] = useState('');
   const [loading, setLoading] = useState(false); // State for tracking loading state
   const [userauth, setUserAuth] = useState([]); // State for userauth
   const [cbtPassword, setCbtPassword] = useState(''); // State for cbtPassword
+  // Tabbed settings navigation + account profile (signed-in admin)
+  const [activeTab, setActiveTab] = useState('general');
+  const [profileName, setProfileName] = useState('');
+  const [profilePic, setProfilePic] = useState('');
+  const [picBusy, setPicBusy] = useState(false);
+  const [nameBusy, setNameBusy] = useState(false);
+  const [pw, setPw] = useState({ next: '', confirm: '' });
+  const [pwBusy, setPwBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false); 
   // Safely initialize router
   let router;
@@ -285,192 +312,7 @@ const processImages = async (contentArray) => {
   }
 };
 
-// ---------- F3/F5: Start New Session (archive results + optional promotion) ----------
-// Promotion order comes from the shared canonical list (utils/classOptions.js).
-const CLASS_SEQUENCE = CLASS_OPTIONS;
-
-const [showSessionModal, setShowSessionModal] = useState(false);
-const [newSessionLabel, setNewSessionLabel] = useState('');
-const [promoteStudents, setPromoteStudents] = useState(true);
-const [promotionPreview, setPromotionPreview] = useState([]);
-const [runningSession, setRunningSession] = useState(false);
-// New sessions also hand out fresh result tokens (6 random uppercase letters) and reset Token Count to 5
-const [rotateTokens, setRotateTokens] = useState(true);
-
-const normalizeCls = (v) => (v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-
-const buildPromotionPreview = async () => {
-  try {
-    const { data, error } = await supabase.from('jmis_student').select('id, name, class');
-    if (error) throw error;
-    setPromotionPreview((data || []).map((s) => {
-      const idx = CLASS_SEQUENCE.findIndex((c) => normalizeCls(c) === normalizeCls(s.class));
-      const next = idx >= 0 && idx < CLASS_SEQUENCE.length - 1 ? CLASS_SEQUENCE[idx + 1] : null;
-      return { id: s.id, name: s.name, from: s.class, to: next || s.class, held: !next };
-    }));
-  } catch (e) {
-    console.error('Promotion preview failed:', e);
-    toast.error('Failed to build promotion preview');
-  }
-};
-
-// Copy all jmis_result rows into jmis_result_history (paged, raw passthrough).
-// Deletes the source rows ONLY after the inserted count matches the source count.
-const archiveResultsToHistory = async () => {
-  let from = 0;
-  let sourceCount = 0;
-  let insertedOk = 0;
-  for (;;) {
-    const { data, error } = await supabase.from('jmis_result').select('*').range(from, from + 999);
-    if (error) throw error;
-    const rows = data || [];
-    if (rows.length === 0) break;
-    sourceCount += rows.length;
-    for (let i = 0; i < rows.length; i += 500) {
-      // drop id so the history table assigns fresh keys; keep every other column raw
-      const chunk = rows.slice(i, i + 500).map(({ id, ...rest }) => ({ ...rest, archived_session: session }));
-      const { error: insErr } = await supabase.from('jmis_result_history').insert(chunk);
-      if (insErr) throw insErr;
-      insertedOk += chunk.length;
-    }
-    if (rows.length < 1000) break;
-    from += 1000;
-  }
-  if (insertedOk !== sourceCount) {
-    throw new Error(`Archive verification failed (${insertedOk}/${sourceCount} rows copied) — nothing was deleted`);
-  }
-  if (sourceCount > 0) {
-    const { error: delErr } = await supabase.from('jmis_result').delete().not('id', 'is', null);
-    if (delErr) throw delErr;
-  }
-  return sourceCount;
-};
-
-// Bulk class upgrade, one query per transition, highest class first so no
-// student is promoted twice in the same run. Top class (Year 12) is held back.
-const promoteAllStudents = async () => {
-  let moved = 0;
-  for (let i = CLASS_SEQUENCE.length - 2; i >= 0; i--) {
-    const fromCls = CLASS_SEQUENCE[i];
-    const toCls = CLASS_SEQUENCE[i + 1];
-    const { data, error } = await supabase
-      .from('jmis_student')
-      .update({ class: toCls })
-      .eq('class', fromCls)
-      .select('id');
-    if (error) throw error;
-    moved += (data || []).length;
-  }
-  return moved;
-};
-
-// Random 6-character uppercase token (letters only — unambiguous to read out
-// over the phone, and matches the "uppercase six characters" requirement).
-const genUpperToken = () => {
-  const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-  let t = '';
-  for (let i = 0; i < 6; i++) t += ABC[Math.floor(Math.random() * ABC.length)];
-  return t;
-};
-
-// Give every student a brand-new token and reset every result-view counter to 5.
-// Runs BEFORE the archive step so jmis_result_history rows (and the fresh
-// jmis_result rows created during result entry, which copy the student token)
-// all line up with the new token.
-const rotateStudentTokens = async () => {
-  const { data: rows, error } = await supabase.from('jmis_student').select('id, name');
-  if (error) throw error;
-  const used = new Set();
-  let count = 0;
-  for (const s of rows || []) {
-    let t = genUpperToken();
-    while (used.has(t)) t = genUpperToken(); // keep tokens unique within this batch
-    used.add(t);
-    const { error: stErr } = await supabase.from('jmis_student').update({ token: t }).eq('id', s.id);
-    if (stErr) throw stErr;
-    // sync any existing result rows to the same new token + 5 remaining uses
-    const { error: rsErr } = await supabase
-      .from('jmis_result')
-      .update({ token: t, tokenCount: 5 })
-      .eq('studentId', s.id);
-    if (rsErr) throw rsErr;
-    count++;
-  }
-  // reset the counter on any result row whose student record no longer exists
-  const { error: bulkErr } = await supabase.from('jmis_result').update({ tokenCount: 5 }).neq('tokenCount', 5);
-  if (bulkErr) throw bulkErr;
-  return count;
-};
-
-const handleStartNewSession = async () => {
-  if (!newSessionLabel.trim()) {
-    toast.warn('Enter the new session label first');
-    return;
-  }
-  const previousSession = session;
-  setRunningSession(true);
-  try {
-    // 1. Rotate student tokens + reset token counts (runs before the archive so
-    // archived history carries the new tokens too)
-    let rotated = 0;
-    if (rotateTokens) {
-      rotated = await rotateStudentTokens();
-      logAction(supabase, {
-        email: user?.user_metadata?.email,
-        role: 'admin',
-        action: 'student_token_rotation',
-        targetTable: 'jmis_student',
-        details: { previousSession, studentsRotated: rotated, tokenCountReset: 5 },
-      });
-    }
-
-    // 2. Archive current results (abort-safe: delete only after verified copy)
-    const archived = await archiveResultsToHistory();
-    logAction(supabase, {
-      email: user?.user_metadata?.email,
-      role: 'admin',
-      action: 'results_archive',
-      targetTable: 'jmis_result_history',
-      details: { previousSession, rowsArchived: archived },
-    });
-
-    // 3. Optional class promotion
-    let moved = 0;
-    if (promoteStudents) {
-      moved = await promoteAllStudents();
-      logAction(supabase, {
-        email: user?.user_metadata?.email,
-        role: 'admin',
-        action: 'student_promotion',
-        targetTable: 'jmis_student',
-        details: { previousSession, studentsPromoted: moved },
-      });
-    }
-
-    // 4. Update settings: new session, reset term, append session history
-    const { data: cur } = await supabase.from('jmis_settings').select('session_history').eq('user_id', user.id).maybeSingle();
-    const history = Array.isArray(cur?.session_history) ? cur.session_history : [];
-    history.push({ session: previousSession, endedAt: new Date().toISOString(), resultsArchived: archived });
-    const { error: setErr } = await supabase
-      .from('jmis_settings')
-      .update({ session: newSessionLabel.trim(), term: '1st Term', session_history: history })
-      .eq('user_id', user.id);
-    if (setErr) throw setErr;
-
-    setSession(newSessionLabel.trim());
-    setTerm('1st Term');
-
-    toast.success(`New session started — ${rotated} student tokens rotated, ${archived} result rows archived, ${moved} students promoted`);
-    setShowSessionModal(false);
-    setNewSessionLabel('');
-    setPromotionPreview([]);
-  } catch (e) {
-    console.error('New session run failed:', e);
-    toast.error('New session failed: ' + e.message);
-  } finally {
-    setRunningSession(false);
-  }
-};
+// ---------- Academic Session management has moved to /session_tools (Session Tools → Academic Session) ----------
 
 // Function to add a new item to the heroContent array
 const addHeroItem = () => {
@@ -551,6 +393,88 @@ const handleRemoveDetail = (index) => {
     );
   };
 
+  // ---------- Profile: signed-in admin account ----------
+  // Reflect the current auth user's metadata into the profile form once known.
+  useEffect(() => {
+    if (user) {
+      setProfileName(user.user_metadata?.full_name || '');
+      setProfilePic(user.user_metadata?.avatar_url || '');
+    }
+  }, [user]);
+
+  // Upload to the public `setting` bucket, then persist the URL on the auth
+  // user's metadata (client-side, works with the anon key for the signed-in user).
+  const uploadProfilePic = async (file) => {
+    if (!file || !user) return;
+    if (!file.type.startsWith('image/')) { toast.warn('Please choose an image file'); return; }
+    setPicBusy(true);
+    try {
+      const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+      const path = `profiles/${user.id}-${Date.now()}.${ext}`;
+      const { error: upErr } = await supabase.storage.from('setting').upload(path, file, { upsert: true });
+      if (upErr) throw upErr;
+      const { data: pub } = supabase.storage.from('setting').getPublicUrl(path);
+      const url = pub.publicUrl;
+      const { error: uErr } = await supabase.auth.updateUser({ data: { avatar_url: url } });
+      if (uErr) throw uErr;
+      setProfilePic(url);
+      const { data: fresh } = await supabase.auth.getUser();
+      if (fresh.user) setUser(fresh.user);
+      logAction(supabase, { email: user?.user_metadata?.email, role: 'admin', action: 'profile_pic_update', targetTable: 'auth', details: {} });
+      toast.success('Profile photo updated');
+    } catch (e) {
+      console.error('Profile photo update failed:', e);
+      toast.error('Could not update photo: ' + (e.message || e));
+    } finally {
+      setPicBusy(false);
+    }
+  };
+
+  const saveProfileName = async () => {
+    const name = profileName.trim();
+    if (!name) { toast.warn('Enter your name first'); return; }
+    setNameBusy(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ data: { full_name: name } });
+      if (error) throw error;
+      const { data: fresh } = await supabase.auth.getUser();
+      if (fresh.user) setUser(fresh.user);
+      logAction(supabase, { email: user?.user_metadata?.email, role: 'admin', action: 'profile_name_update', targetTable: 'auth', details: { full_name: name } });
+      toast.success('Name updated');
+    } catch (e) {
+      console.error('Name update failed:', e);
+      toast.error('Could not update name: ' + (e.message || e));
+    } finally {
+      setNameBusy(false);
+    }
+  };
+
+  const changePassword = async () => {
+    if (pw.next.length < 6) { toast.warn('Password must be at least 6 characters'); return; }
+    if (pw.next !== pw.confirm) { toast.error('Passwords do not match'); return; }
+    setPwBusy(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: pw.next });
+      if (error) throw error;
+      logAction(supabase, { email: user?.user_metadata?.email, role: 'admin', action: 'profile_password_change', targetTable: 'auth', details: {} });
+      setPw({ next: '', confirm: '' });
+      toast.success('Password updated. Use it the next time you sign in.');
+    } catch (e) {
+      console.error('Password update failed:', e);
+      toast.error('Could not update password: ' + (e.message || e));
+    } finally {
+      setPwBusy(false);
+    }
+  };
+
+  const TABS = [
+    { id: 'general', label: 'General', icon: <RiSettings3Line /> },
+    // Academic Session management now lives on the dedicated /session_tools page (Session Tools → Academic Session).
+    { id: 'fees', label: 'Fees', icon: <RiMoneyDollarCircleLine /> },
+    { id: 'website', label: 'Website', icon: <RiGlobalLine /> },
+    { id: 'profile', label: 'Profile', icon: <RiUserLine /> },
+  ];
+
   return (
     <div className="settings-container">
       <div className="settings-card">
@@ -560,7 +484,80 @@ const handleRemoveDetail = (index) => {
                   <ToastContainer />
               <h1 className="settings-heading">Settings</h1>
 
+              {/* Tab navigation */}
+              <div className="settings-tabs" role="tablist">
+                {TABS.map((t) => (
+                  <button
+                    key={t.id}
+                    role="tab"
+                    type="button"
+                    aria-selected={activeTab === t.id}
+                    className={`settings-tab${activeTab === t.id ? ' active' : ''}`}
+                    onClick={() => setActiveTab(t.id)}
+                  >
+                    {t.icon} {t.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Profile tab — signed-in admin account */}
+              {activeTab === 'profile' && (
+              <div className="settings-section">
+                <h2 className="settings-subheading"><RiUserLine /> My Profile</h2>
+                <p>Manage your account photo, display name and sign-in password.</p>
+                <div className="profile-grid">
+                  <div className="profile-card profile-identity">
+                    <div className={`settings-avatar${picBusy ? ' busy' : ''}`}>
+                      {profilePic
+                        ? <img src={profilePic} alt="Profile" />
+                        : (profileName.trim() ? profileName.trim().charAt(0).toUpperCase() : <RiUserLine />)}
+                    </div>
+                    <div className="profile-name">{profileName || 'Administrator'}</div>
+                    <div className="profile-email">{user?.user_metadata?.email}</div>
+                    <div className="profile-actions">
+                      <label className="profile-btn" style={{ cursor: picBusy ? 'progress' : 'pointer' }}>
+                        <RiCameraLine /> {picBusy ? 'Uploading…' : 'Change photo'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          hidden
+                          disabled={picBusy}
+                          onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadProfilePic(f); e.target.value = ''; }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="profile-card">
+                    <div className="profile-field">
+                      <label>Display name</label>
+                      <input className="settings-input" type="text" value={profileName} onChange={(e) => setProfileName(e.target.value)} placeholder="Your full name" />
+                    </div>
+                    <button type="button" className="profile-btn primary" style={{ width: 'auto' }} onClick={saveProfileName} disabled={nameBusy}>
+                      <RiSaveLine /> {nameBusy ? 'Saving…' : 'Save name'}
+                    </button>
+
+                    <div className="profile-divider" />
+
+                    <div className="profile-field">
+                      <label>New password</label>
+                      <input className="settings-input" type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw((p) => ({ ...p, next: e.target.value }))} placeholder="At least 6 characters" />
+                    </div>
+                    <div className="profile-field">
+                      <label>Confirm new password</label>
+                      <input className="settings-input" type="password" autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw((p) => ({ ...p, confirm: e.target.value }))} placeholder="Re-enter new password" />
+                    </div>
+                    <p className="profile-hint">You must be signed in to change your password — the new one takes effect next time you sign in.</p>
+                    <button type="button" className="profile-btn primary" style={{ width: 'auto' }} onClick={changePassword} disabled={pwBusy || !pw.next}>
+                      <RiLockLine /> {pwBusy ? 'Updating…' : 'Update password'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+              )}
+
               {/* General Settings Input Fields (Session, Term, Next Term Begins, Fees, School Opened) */}
+              {activeTab === 'general' && (
               <div className="settings-section">
               <h2 className="settings-subheading">General Settings</h2>
               <div className="settings-input-group">
@@ -653,12 +650,16 @@ const handleRemoveDetail = (index) => {
               </div>
 
               {devAuth && devAuth.some && devAuth.some((auth) => auth.email === user?.user_metadata?.email) && (
-                <div className="settings-input-group">
-                  <label>Lock Result:</label>
-                  <div className="switch-container">
+                <div className="lock-result-group">
+                  <div className="lock-result-text">
+                    <span className="lock-result-title"><RiLockLine /> Lock Result</span>
+                    <span className="lock-result-desc">When locked, students cannot view their results.</span>
+                  </div>
+                  <label className="lock-toggle" htmlFor="lockResultSwitch" title={lockResult ? 'Results are locked — click to unlock' : 'Results are open — click to lock'}>
                     <input
                       type="checkbox"
                       id="lockResultSwitch"
+                      className="lock-toggle-input"
                       checked={lockResult}
                       onChange={async () => {
                         try {
@@ -673,20 +674,22 @@ const handleRemoveDetail = (index) => {
 
                           if (error) throw error;
 
-                          toast.success(`Lock Result set to ${newLockResult}`);
+                          toast.success(`Result ${newLockResult ? 'locked' : 'unlocked'}`);
                         } catch (err) {
                           console.error('Error updating lock result:', err);
                           toast.error('Failed to update lock result. Please try again.');
                         }
                       }}
                     />
-                    <label
-                      htmlFor="lockResultSwitch"
-                      className={`switch ${lockResult ? 'switch-on' : 'switch-off'}`}
-                    >
-                      {lockResult ? 'Lock' : ''}
-                    </label>
-                  </div>
+                    <span className="lock-toggle-track" aria-hidden="true">
+                      <span className="lock-toggle-thumb">
+                        {lockResult ? <RiLockLine /> : <RiLockUnlockLine />}
+                      </span>
+                    </span>
+                    <span className={`lock-toggle-state ${lockResult ? 'on' : 'off'}`}>
+                      {lockResult ? 'Locked' : 'Unlocked'}
+                    </span>
+                  </label>
                 </div>
               )}
 
@@ -698,93 +701,12 @@ const handleRemoveDetail = (index) => {
                                     <button className="btn" disabled>Only For Admins</button>
                                 )}
               </div>
-
-              {/* F3/F5: Academic Session Manager — developers only */}
-              {isDevUser && (
-              <div className="settings-section" style={{ border: '1px solid #e0a800', borderRadius: 8, padding: 16, marginBottom: 24 }}>
-                <h2 className="settings-subheading">Academic Session Manager</h2>
-                <p>
-                  Starting a new session copies <b>all results</b> into the result history (viewable later by
-                  session &amp; term), optionally <b>promotes every student</b> to the next class
-                  (Year 12 students are held back), hands out <b>fresh access tokens</b> and resets the term to
-                  <b> 1st Term</b>.
-                  Download a backup from Data Tools first.
-                </p>
-                <button className="btn btn-warning" onClick={() => { setShowSessionModal(true); buildPromotionPreview(); }}>
-                  Start New Session…
-                </button>
-
-                <Modal show={showSessionModal} onHide={() => setShowSessionModal(false)} size="lg" centered>
-                  <Modal.Header closeButton>
-                    <Modal.Title className="fs-5">Confirm — Start New Session</Modal.Title>
-                  </Modal.Header>
-                  <Modal.Body>
-                    <div className="mb-3">
-                      <label className="form-label">New Session Label</label>
-                      <input
-                        type="text"
-                        className="settings-input"
-                        style={{ width: '100%' }}
-                        placeholder="e.g. 2026/2027"
-                        value={newSessionLabel}
-                        onChange={(e) => setNewSessionLabel(e.target.value)}
-                      />
-                    </div>
-                    <div className="form-check mb-3">
-                      <input
-                        className="form-check-input" type="checkbox" id="promoteCheck"
-                        checked={promoteStudents} onChange={(e) => setPromoteStudents(e.target.checked)}
-                      />
-                      <label className="form-check-label" htmlFor="promoteCheck">
-                        Promote all students to the next class
-                      </label>
-                    </div>
-                    <div className="form-check mb-3">
-                      <input
-                        className="form-check-input" type="checkbox" id="rotateTokenCheck"
-                        checked={rotateTokens} onChange={(e) => setRotateTokens(e.target.checked)}
-                      />
-                      <label className="form-check-label" htmlFor="rotateTokenCheck">
-                        Regenerate all student tokens — random 6-character uppercase, Token Count reset to 5
-                      </label>
-                    </div>
-
-                    <div className="mb-2 fw-bold">This will:</div>
-                    <ul className="mb-3">
-                      <li>Archive all current results for session <b>{session || '(current)'}</b> into history</li>
-                      {promoteStudents && <li>Upgrade every student one class (preview below)</li>}
-                      {rotateTokens && <li>Give every student a <b>new random 6-character uppercase token</b> and set every <b>Token Count to 5</b></li>}
-                      <li>Set session to <b>{newSessionLabel || '(new label)'}</b> and term to <b>1st Term</b></li>
-                    </ul>
-
-                    {promoteStudents && promotionPreview.length > 0 && (
-                      <div style={{ maxHeight: 220, overflowY: 'auto', border: '1px solid #ddd', borderRadius: 6, padding: 8, fontSize: 13 }}>
-                        <div className="fw-bold mb-1">Promotion preview ({promotionPreview.length} students):</div>
-                        {promotionPreview.slice(0, 50).map((p) => (
-                          <div key={p.id} className="d-flex justify-content-between">
-                            <span>{p.name}</span>
-                            <span>{p.from} → {p.to}{p.held ? ' (held back — top class)' : ''}</span>
-                          </div>
-                        ))}
-                        {promotionPreview.length > 50 && <div className="text-muted">…and {promotionPreview.length - 50} more</div>}
-                      </div>
-                    )}
-                  </Modal.Body>
-                  <Modal.Footer>
-                    <button className="btn btn-secondary" onClick={() => setShowSessionModal(false)} disabled={runningSession}>Cancel</button>
-                    <button
-                      className="btn btn-warning"
-                      disabled={runningSession || !newSessionLabel.trim()}
-                      onClick={handleStartNewSession}
-                    >
-                      {runningSession ? 'Running… (do not close this page)' : 'Confirm & Start New Session'}
-                    </button>
-                  </Modal.Footer>
-                </Modal>
-              </div>
               )}
+
+              {/* Academic Session Manager (Start New Session rollover, session history correction, term switch) has moved to the dedicated /session_tools page (Session Tools → Academic Session). */}
               
               {/* Class-Specific Fees Section */}
+              {activeTab === 'fees' && (
               <div className="settings-section">
                 <h2 className="settings-subheading">Class-Specific Next Term Fees</h2>
                 <p>Set different fees for each class level:</p>
@@ -806,7 +728,15 @@ const handleRemoveDetail = (index) => {
                     <p>No class fees configured yet.</p>
                   )}
                 </div>
+                <button onClick={handleSave} className="btn-save" disabled={loading}>
+                  {loading ? 'Saving...' : 'Save Changes'}
+                </button>
               </div>
+              )}
+
+              {/* Website content (Hero, About, Facilities, Gallery, Testimonials, Contact) */}
+              {activeTab === 'website' && (
+              <>
               
  {/* Hero Section */}
 <div className="settings-section">
@@ -1179,6 +1109,8 @@ const handleRemoveDetail = (index) => {
             ) : (
               <button className="btn" disabled>Only For Admins</button>
             )}
+              </>
+              )}
           </div>
         ) : (
           <div

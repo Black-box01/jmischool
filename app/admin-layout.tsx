@@ -6,7 +6,7 @@ import SideNav from "../src/components/SideNav";
 import BottomNav from "../src/components/BottomNav";
 import { supabase } from "../src/supabaseClient";
 import UnauthorizedModal from "../src/components/UnauthorizedModal";
-import { fetchAuthRoles, isAdmin, isDev, isSecretary } from "../src/utils/authUtils";
+import { fetchAuthRoles, isAdmin, isDev, isSecretary, OWNER_EMAIL } from "../src/utils/authUtils";
 import 'bootstrap/dist/css/bootstrap.min.css';
 
 const SIDEBAR_WIDTH_EXPANDED = 252; // keep in sync with SideNav.jsx
@@ -129,6 +129,10 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
     return <UnauthorizedModal />;
   }
 
+  // Ultimate super_admin (owner) — gates the Roles & Access mobile entry.
+  const isOwner = !!user &&
+    ((user.user_metadata?.email || user.email || "").toLowerCase() === OWNER_EMAIL.toLowerCase());
+
   return (
     <div style={{ display: "flex", minHeight: "100vh" }}>
       {!isMobile && (
@@ -158,7 +162,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
       >
         {children}
       </main>
-      {isMobile && <BottomNav isDev={isDevUser} isSecretary={isSecretaryUser} />}
+      {isMobile && <BottomNav isDev={isDevUser} isSecretary={isSecretaryUser} isOwner={isOwner} />}
     </div>
   );
 };

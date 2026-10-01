@@ -35,8 +35,16 @@ export default function Login() {
         try {
           const mail = session.user.user_metadata?.email || session.user.email;
           const roles = await fetchAuthRoles(supabase);
-          const allowedAdmin = isAdmin(mail, roles.adminEmails) || isDev(mail, roles.devEmails);
-          const allowedSecretary = !allowedAdmin && isSecretary(mail, roles.secretaryEmails || []);
+          const disabled = (roles.disabledEmails || []).map((e) => (e || "").toLowerCase());
+          const isSuspended = mail && disabled.includes((mail || "").toLowerCase());
+          // A suspended account has every role revoked — block before routing.
+          if (isSuspended) {
+            await supabase.auth.signOut();
+            toast.error("Your account access has been disabled. Please contact the system administrator.");
+            return;
+          }
+          const allowedAdmin = isAdmin(mail, roles.adminEmails, disabled) || isDev(mail, roles.devEmails, disabled);
+          const allowedSecretary = !allowedAdmin && isSecretary(mail, roles.secretaryEmails || [], disabled);
 
           if (allowedAdmin) { go("/home"); return; }
           if (allowedSecretary) { go("/secretary"); return; }

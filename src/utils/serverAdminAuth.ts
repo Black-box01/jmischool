@@ -10,6 +10,22 @@ const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
 // Mirrors DEV_EMAILS in src/utils/authUtils.js (server copy — keep in sync)
 const DEV_EMAILS = ['blackboxinfo01@gmail.com', 'rhemaexpertsolutions@gmail.com'];
 
+// The ultimate super_admin — the only account allowed to disable/enable other
+// admin or super_admin accounts. Mirrors OWNER_EMAIL in authUtils.js.
+export const OWNER_EMAIL = 'blackboxinfo01@gmail.com';
+
+// Emails the owner has suspended (jmis_disabled_accounts). A missing table is
+// treated as empty so access is never accidentally blocked by a DDL that has
+// not run yet. SELECT is permitted for anon by the table's RLS policy.
+async function fetchDisabledEmails(): Promise<Set<string>> {
+  try {
+    const { data } = await anonClient().from('jmis_disabled_accounts').select('email');
+    return new Set((data || []).map((r: { email?: string }) => (r.email || '').toLowerCase()));
+  } catch {
+    return new Set();
+  }
+}
+
 export function anonClient(): SupabaseClient {
   return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -47,11 +63,18 @@ export interface CallerCheck {
 }
 
 // Admin or developer only — used by staff/student account provisioning routes.
+// A suspended (disabled) account is rejected here too, so privileged writes
+// stop working the moment the owner disables it.
 export async function requireAdminCaller(request: Request): Promise<CallerCheck | null> {
   const user = await getCaller(request);
   if (!user) return null;
   const email = (user.email || user.user_metadata?.email || '').toLowerCase();
   if (!email) return null;
+
+  if (email !== OWNER_EMAIL) {
+    const disabled = await fetchDisabledEmails();
+    if (disabled.has(email)) return null;
+  }
 
   const client = anonClient();
   const isDev = DEV_EMAILS.includes(email);
@@ -75,6 +98,17 @@ export async function requireAdminCaller(request: Request): Promise<CallerCheck 
 
   if (!isAdmin) return null;
   return { user, email, isAdmin, isDev: isDev || isAdmin };
+}
+
+// The ultimate super_admin ONLY — used by the access-control route that lets
+// blackboxinfo01@gmail.com disable/enable other admin & super_admin accounts.
+// Hard-gated on the exact owner email; no other admin or developer passes.
+export async function requireSuperOwner(request: Request): Promise<{ user: User; email: string } | null> {
+  const user = await getCaller(request);
+  if (!user) return null;
+  const email = (user.email || user.user_metadata?.email || '').toLowerCase();
+  if (email !== OWNER_EMAIL) return null;
+  return { user, email };
 }
 
 // Simple unguessable one-time password: Jmi- + 8 chars from an unambiguous set.

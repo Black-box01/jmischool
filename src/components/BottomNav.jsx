@@ -28,6 +28,8 @@ import {
   RiDatabase2Line,
   RiShieldCheckLine,
   RiShieldUserLine,
+  RiShieldKeyholeLine,
+  RiRocketLine,
   RiLogoutBoxRLine,
 } from "react-icons/ri";
 
@@ -62,6 +64,12 @@ const DEV_NAV = [
   { path: "/idcards", icon: RiIdCardLine, label: "ID Cards" },
   { path: "/data_tools", icon: RiDatabase2Line, label: "Data Tools" },
   { path: "/auditlogs", icon: RiShieldCheckLine, label: "Audit Logs" },
+  { path: "/session_tools", icon: RiRocketLine, label: "Session" },
+];
+
+// Account access control – visible only to the ultimate super_admin (owner).
+const OWNER_NAV = [
+  { path: "/roles_access", icon: RiShieldKeyholeLine, label: "Roles" },
 ];
 
 // Settings stays available to all admins (not developer-gated).
@@ -73,7 +81,7 @@ const SECRETARY_NAV = [
   { path: "/attendance", icon: RiCalendarCheckLine, label: "Attendance" },
 ];
 
-const BottomNav = ({ isDev, isSecretary }) => {
+const BottomNav = ({ isDev, isSecretary, isOwner }) => {
   const router = useRouter();
   const pathname = usePathname();
 
@@ -84,7 +92,7 @@ const BottomNav = ({ isDev, isSecretary }) => {
 
   const items = isSecretary && !isDev
     ? SECRETARY_NAV
-    : [...MAIN_NAV, ...(isDev ? DEV_NAV : []), SETTINGS];
+    : [...MAIN_NAV, ...(isDev ? DEV_NAV : []), ...(isOwner ? OWNER_NAV : []), SETTINGS];
 
   return (
     <nav className="bnav" role="navigation" aria-label="Mobile navigation">

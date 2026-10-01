@@ -3,7 +3,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import Link from "next/link";
 import { supabase } from "../supabaseClient";
-import { DEV_EMAILS } from "../utils/authUtils";
+import { DEV_EMAILS, OWNER_EMAIL } from "../utils/authUtils";
 // Vector icon set (Remix Line) — consistent single-family icons
 import {
   RiDashboardLine,
@@ -23,6 +23,8 @@ import {
   RiDatabase2Line,
   RiShieldCheckLine,
   RiShieldUserLine,
+  RiShieldKeyholeLine,
+  RiRocketLine,
   RiTeamLine,
   RiCustomerService2Line,
   RiExternalLinkLine,
@@ -170,6 +172,11 @@ const SideNav = ({ collapsed, setCollapsed }) => {
   );
   // Staff attendance / data tools / audit logs: admin + developer only
   const canManageStaff = isAdminUser || isDevUser;
+  // Ultimate super_admin (owner) only — the Roles & Access surface
+  const isOwnerUser = !!(
+    (userEmail || "").toLowerCase() === OWNER_EMAIL.toLowerCase() ||
+    (user?.email || "").toLowerCase() === OWNER_EMAIL.toLowerCase()
+  );
   // Secretary: read-only view only — never the admin toolset
   const isSecretaryUser = !isAdminUser && !isDevUser && !!(
     secretaryAuth && secretaryAuth.some && secretaryAuth.some(auth => (auth.email || "").toLowerCase() === (userEmail || "").toLowerCase())
@@ -390,6 +397,10 @@ const SideNav = ({ collapsed, setCollapsed }) => {
                         <NavItem href="/data_tools" icon={RiDatabase2Line} label="Data Tools" active={isActive("/data_tools")} collapsed={collapsed} />
                         <NavItem href="/auditlogs" icon={RiShieldCheckLine} label="Audit Logs" active={isActive("/auditlogs")} collapsed={collapsed} />
                         <NavItem href="/idcards" icon={RiIdCardLine} label="ID Cards" active={isActive("/idcards")} collapsed={collapsed} />
+                        <NavItem href="/session_tools" icon={RiRocketLine} label="Session Tools" active={isActive("/session_tools")} collapsed={collapsed} />
+                        {isOwnerUser && (
+                          <NavItem href="/roles_access" icon={RiShieldKeyholeLine} label="Roles & Access" active={isActive("/roles_access")} collapsed={collapsed} />
+                        )}
                       </>
                     )}
                   </ul>
