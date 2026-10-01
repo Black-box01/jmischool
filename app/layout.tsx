@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
@@ -20,6 +20,19 @@ export const metadata: Metadata = {
   other: {
     'google-adsense-account': 'ca-pub-3606100080552541',
   },
+};
+
+// Mobile viewport hardening so the fixed bottom tab bar is ALWAYS visible:
+// - interactive-widget=resizes-content: when the on-screen keyboard opens,
+//   the layout viewport shrinks instead of staying full height, so the dock
+//   rises above the keyboard instead of hiding behind it.
+// - viewport-fit=cover: lets env(safe-area-inset-bottom) report a real value
+//   on notched phones, so the dock isn't overlapped by the browser toolbar.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({

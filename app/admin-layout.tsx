@@ -32,6 +32,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [isTeacher, setIsTeacher] = useState(false);
   const [isAdminUser, setIsAdminUser] = useState(false);
+  const [isDevUser, setIsDevUser] = useState(false);
   const [isSecretaryUser, setIsSecretaryUser] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const pathname = usePathname();
@@ -77,10 +78,12 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
         setTeacherAuth(roles.teacherEmails.map((e: string) => ({ email: e })));
 
         const admin = isAdmin(email, roles.adminEmails) || isDev(email, roles.devEmails);
+        const dev = isDev(email, roles.devEmails);
         const secretary = !admin && isSecretary(email, roles.secretaryEmails);
 
         setIsTeacher(admin || secretary ? false : !!email && roles.teacherEmails.includes(email));
         setIsAdminUser(admin);
+        setIsDevUser(dev);
         setIsSecretaryUser(secretary);
         setIsAuthorized(admin || secretary);
       } catch (error) {
@@ -155,7 +158,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
       >
         {children}
       </main>
-      {isMobile && <BottomNav isTeacher={isTeacher} isAdmin={isAdminUser} isSecretary={isSecretaryUser} />}
+      {isMobile && <BottomNav isDev={isDevUser} isSecretary={isSecretaryUser} />}
     </div>
   );
 };

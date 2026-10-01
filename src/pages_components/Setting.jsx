@@ -8,6 +8,7 @@ import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import Modal from 'react-bootstrap/Modal';
 import { logAction } from '../api/auditLog';
+import { DEV_EMAILS } from '../utils/authUtils';
 // import XLSX from 'xlsx'; // Unused import removed
 
 // Main Settings Component
@@ -46,6 +47,10 @@ const [newDetailContent, setNewDetailContent] = useState('');
   } catch (error) {
     console.warn('NextRouter not available in this context');
   }  const [devAuth, setDevAuth] = useState([]);  const [lockResult, setLockResult] = useState(false); // Default to false
+
+  // Developer check: DEV_EMAILS list or devauth table (same logic as FullStudent)
+  const isDevUser = DEV_EMAILS.includes((user?.user_metadata?.email || '').toLowerCase()) ||
+    (devAuth || []).some((auth) => (auth.email || '').toLowerCase() === (user?.user_metadata?.email || '').toLowerCase());
 
   // Fetch user data from Supabase
   useEffect(() => {
@@ -696,8 +701,8 @@ const handleRemoveDetail = (index) => {
                                 )}
               </div>
 
-              {/* F3/F5: Academic Session Manager */}
-              {userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email) && (
+              {/* F3/F5: Academic Session Manager — developers only */}
+              {isDevUser && (
               <div className="settings-section" style={{ border: '1px solid #e0a800', borderRadius: 8, padding: 16, marginBottom: 24 }}>
                 <h2 className="settings-subheading">Academic Session Manager</h2>
                 <p>

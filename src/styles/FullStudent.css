@@ -458,6 +458,38 @@ html[data-theme="dark"] .fs-btn.del { color: #ff7b85; }
   border-top: 1px solid var(--card-border, #f0f2f5);
 }
 
+/* Mobile-safe responsiveness: cap the dialog to the viewport so the header and
+   the Cancel/Save footer always stay on screen, and let only the body scroll.
+   Belt-and-braces alongside Bootstrap's modal-dialog-scrollable. */
+.fs-modal-content {
+  max-height: 92vh;
+}
+
+.fs-modal-body {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.fs-modal-head,
+.fs-modal-foot {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 575.98px) {
+  .fs-modal-body {
+    padding: 16px;
+  }
+  .fs-modal-foot {
+    padding: 12px 16px;
+    flex-wrap: wrap;
+  }
+  .fs-modal-foot .fs-cancel,
+  .fs-modal-foot .fs-save {
+    flex: 1 1 45%;
+    justify-content: center;
+  }
+}
+
 .fs-save {
   display: inline-flex;
   align-items: center;

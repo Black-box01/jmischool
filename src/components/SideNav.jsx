@@ -161,9 +161,6 @@ const SideNav = ({ collapsed, setCollapsed }) => {
     initializeData();
   }, []);
 
-  // Check if the current user is a teacher
-  const isTeacher = user && teacherAuth && teacherAuth.some && teacherAuth.some(auth => auth.email === user?.user_metadata?.email);
-
   // Role helpers for the new feature pages
   const userEmail = user?.user_metadata?.email;
   const isAdminUser = !!(userauth && userauth.some && userauth.some(auth => auth.email === userEmail));
@@ -358,16 +355,11 @@ const SideNav = ({ collapsed, setCollapsed }) => {
               <NavItem href="/enquiries" icon={RiCustomerService2Line} label="Enquiries & Admissions" active={isActive("/enquiries")} collapsed={collapsed} />
               <NavItem href="/messages" icon={RiMessage2Line} label="Messages" active={isActive("/messages")} collapsed={collapsed} />
 
-              {/* Show these items only if the user is NOT a teacher */}
-              {!isTeacher && (
-                <>
-                  <SectionTitle title="Students & Payments" collapsed={collapsed} />
-                  <NavItem href="/payments" icon={RiMoneyDollarCircleLine} label="New Payment" active={isActive("/payments")} collapsed={collapsed} />
-                  <NavItem href="/student" icon={RiUserAddLine} label="New Student" active={isActive("/student")} collapsed={collapsed} />
-                  <NavItem href="/termly_fees" icon={RiWallet3Line} label="Set Termly Fees" active={isActive("/termly_fees")} collapsed={collapsed} />
-                  <NavItem href="/receipt" icon={RiBillLine} label="Upload/View Receipts" active={isActive("/receipt")} collapsed={collapsed} />
-                </>
-              )}
+              <SectionTitle title="Students & Payments" collapsed={collapsed} />
+              <NavItem href="/payments" icon={RiMoneyDollarCircleLine} label="New Payment" active={isActive("/payments")} collapsed={collapsed} />
+              <NavItem href="/student" icon={RiUserAddLine} label="New Student" active={isActive("/student")} collapsed={collapsed} />
+              <NavItem href="/termly_fees" icon={RiWallet3Line} label="Set Termly Fees" active={isActive("/termly_fees")} collapsed={collapsed} />
+              <NavItem href="/receipt" icon={RiBillLine} label="Upload/View Receipts" active={isActive("/receipt")} collapsed={collapsed} />
 
               {/* Records section - class/other payment records visible to everyone */}
               <SectionTitle title="Records" collapsed={collapsed} />
@@ -375,13 +367,8 @@ const SideNav = ({ collapsed, setCollapsed }) => {
                 <NavItem href="/class_payment" icon={RiSchoolLine} label="Classes School Fees Record" active={isActive("/class_payment")} collapsed={collapsed} />
                 <NavItem href="/other_payment" icon={RiBankLine} label="Other Payments Record" active={isActive("/other_payment")} collapsed={collapsed} />
 
-                {/* Show these items only if the user is NOT a teacher */}
-                {!isTeacher && (
-                  <>
-                    <NavItem href="/full_payment" icon={RiArchiveStackLine} label="Full Payment Record" active={isActive("/full_payment")} collapsed={collapsed} />
-                    <NavItem href="/full_student" icon={RiContactsBookLine} label="Full Student Record" active={isActive("/full_student")} collapsed={collapsed} />
-                  </>
-                )}
+                <NavItem href="/full_payment" icon={RiArchiveStackLine} label="Full Payment Record" active={isActive("/full_payment")} collapsed={collapsed} />
+                <NavItem href="/full_student" icon={RiContactsBookLine} label="Full Student Record" active={isActive("/full_student")} collapsed={collapsed} />
               </ul>
 
               <SectionTitle title="Academics" collapsed={collapsed} />
@@ -392,24 +379,26 @@ const SideNav = ({ collapsed, setCollapsed }) => {
               <NavItem href="/notes" icon={RiBookOpenLine} label="Notes (E-Note)" active={isActive("/notes")} collapsed={collapsed} />
               <NavItem href="/assignments" icon={RiFileTextLine} label="Assignments" active={isActive("/assignments")} collapsed={collapsed} />
 
-              {/* Student & staff attendance records, data tools and audit logs – admin/developer only */}
+              {/* Administration – Attendance Records for admin + developer; the
+                  sensitive tools (Data Tools, Audit Logs, ID Cards) are for
+                  super_admins (developers) only. */}
               {canManageStaff && (
                 <>
                   <SectionTitle title="Administration" collapsed={collapsed} />
                   <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
                     <NavItem href="/staff_attendance" icon={RiBriefcaseLine} label="Attendance Records" active={isActive("/staff_attendance")} collapsed={collapsed} />
-                    <NavItem href="/data_tools" icon={RiDatabase2Line} label="Data Tools" active={isActive("/data_tools")} collapsed={collapsed} />
-                    <NavItem href="/auditlogs" icon={RiShieldCheckLine} label="Audit Logs" active={isActive("/auditlogs")} collapsed={collapsed} />
-                    {/* Student ID cards – admin + developer (admins oversee every feature) */}
-                    <NavItem href="/idcards" icon={RiIdCardLine} label="ID Cards" active={isActive("/idcards")} collapsed={collapsed} />
+                    {isDevUser && (
+                      <>
+                        <NavItem href="/data_tools" icon={RiDatabase2Line} label="Data Tools" active={isActive("/data_tools")} collapsed={collapsed} />
+                        <NavItem href="/auditlogs" icon={RiShieldCheckLine} label="Audit Logs" active={isActive("/auditlogs")} collapsed={collapsed} />
+                        <NavItem href="/idcards" icon={RiIdCardLine} label="ID Cards" active={isActive("/idcards")} collapsed={collapsed} />
+                      </>
+                    )}
                   </ul>
                 </>
               )}
 
-              {/* Show Settings only if the user is NOT a teacher */}
-              {!isTeacher && (
-                <NavItem href="/setting" icon={RiSettings4Line} label="Settings" active={isActive("/setting")} collapsed={collapsed} />
-              )}
+              <NavItem href="/setting" icon={RiSettings4Line} label="Settings" active={isActive("/setting")} collapsed={collapsed} />
 
               {/* External portals (separate projects) – shown once URLs are configured */}
               {(process.env.NEXT_PUBLIC_STAFF_PORTAL_URL || process.env.NEXT_PUBLIC_STUDENT_PORTAL_URL) && (

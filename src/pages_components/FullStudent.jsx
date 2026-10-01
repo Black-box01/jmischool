@@ -710,6 +710,7 @@ Student Class: ${studentData.class}`;
         onHide={closeEditor}
         size="lg"
         centered
+        scrollable
         contentClassName="fs-modal-content"
       >
         <Modal.Header className="fs-modal-head" closeButton closeVariant="white">
@@ -837,6 +838,7 @@ Student Class: ${studentData.class}`;
         show={cameraOpen}
         onHide={closeCamera}
         centered
+        scrollable
         contentClassName="fs-modal-content"
         dialogClassName="fs-camera-modal"
       >

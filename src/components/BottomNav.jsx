@@ -1,130 +1,114 @@
+"use client";
+
 import React from "react";
-import { useRouter } from "next/router";
-import { usePathname } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { supabase } from "../supabaseClient";
-import { FaHome, FaMoneyBill, FaUserGraduate, FaCalendarAlt, FaFileAlt, FaChalkboardTeacher, FaCreditCard, FaBook, FaUsers, FaChartBar, FaCog, FaSignOutAlt, FaClipboardList, FaUserShield, FaEnvelopeOpenText, FaClipboardCheck } from "react-icons/fa";
+import "../styles/BottomNav.css";
+import {
+  RiDashboardLine,
+  RiCalendarCheckLine,
+  RiTeamLine,
+  RiUserStarLine,
+  RiCustomerService2Line,
+  RiMessage2Line,
+  RiMoneyDollarCircleLine,
+  RiUserAddLine,
+  RiWallet3Line,
+  RiBillLine,
+  RiSchoolLine,
+  RiBankLine,
+  RiArchiveStackLine,
+  RiContactsBookLine,
+  RiComputerLine,
+  RiBarChart2Line,
+  RiDraftLine,
+  RiBookOpenLine,
+  RiFileTextLine,
+  RiSettings4Line,
+  RiIdCardLine,
+  RiDatabase2Line,
+  RiShieldCheckLine,
+  RiShieldUserLine,
+  RiLogoutBoxRLine,
+} from "react-icons/ri";
 
-const getNavItems = (isTeacher, isAdmin, isSecretary) => {
-  // Secretary: read-only view + attendance only — never the admin toolset
-  if (isSecretary && !isAdmin) {
-    return [
-      { path: "/secretary", icon: <FaUserShield />, label: "My View" },
-      { path: "/attendance", icon: <FaClipboardCheck />, label: "Attendance" },
-    ];
-  }
-  return [
-    { path: "/home", icon: <FaHome />, label: "Home" },
-    // Show these items only if the user is NOT a teacher
-    ...(!isTeacher ? [
-      { path: "/payments", icon: <FaMoneyBill />, label: "New Payment" },
-      { path: "/student", icon: <FaUserGraduate />, label: "New Student" },
-      { path: "/termly_fees", icon: <FaCalendarAlt />, label: "Set Termly Fees" },
-      { path: "/receipt", icon: <FaFileAlt />, label: "Upload/View Receipts" }
-    ] : []),
-    { path: "/class_payment", icon: <FaChalkboardTeacher />, label: "Classes School Fees Record" },
-    { path: "/other_payment", icon: <FaCreditCard />, label: "Other Payments Record" },
-    // Show these items only if the user is NOT a teacher
-    ...(!isTeacher ? [
-      { path: "/full_payment", icon: <FaBook />, label: "Full Payment Record" },
-      { path: "/full_student", icon: <FaUsers />, label: "Full Student Record" },
-      { path: "/staff_accounts", icon: <FaUserShield />, label: "Staff Accounts" },
-      { path: "/enquiries", icon: <FaEnvelopeOpenText />, label: "Enquiries" },
-      { path: "/setting", icon: <FaCog />, label: "Settings" }
-    ] : []),
-    { path: "/CBTQuestions", icon: <FaClipboardList />, label: "CBT Questions" },
-    { path: "/result", icon: <FaChartBar />, label: "Results" },
-    { path: "/midterm_result", icon: <FaChartBar />, label: "Midterm Results" },
-  ];
-};
+// Navigation shown to everyone who can reach the dashboard. Because the sidebar
+// is hidden on mobile, this bar is the only way to navigate — so it mirrors the
+// full admin toolset. Teachers can no longer access the dashboard, so there is
+// no teacher filtering here anymore.
+const MAIN_NAV = [
+  { path: "/home", icon: RiDashboardLine, label: "Home" },
+  { path: "/attendance", icon: RiCalendarCheckLine, label: "Attendance" },
+  { path: "/staff_accounts", icon: RiTeamLine, label: "Staff" },
+  { path: "/staff_assignments", icon: RiUserStarLine, label: "Assignments" },
+  { path: "/enquiries", icon: RiCustomerService2Line, label: "Enquiries" },
+  { path: "/messages", icon: RiMessage2Line, label: "Messages" },
+  { path: "/payments", icon: RiMoneyDollarCircleLine, label: "New Payment" },
+  { path: "/student", icon: RiUserAddLine, label: "New Student" },
+  { path: "/termly_fees", icon: RiWallet3Line, label: "Termly Fees" },
+  { path: "/receipt", icon: RiBillLine, label: "Receipts" },
+  { path: "/class_payment", icon: RiSchoolLine, label: "Class Fees" },
+  { path: "/other_payment", icon: RiBankLine, label: "Other Pay" },
+  { path: "/full_payment", icon: RiArchiveStackLine, label: "Full Payment" },
+  { path: "/full_student", icon: RiContactsBookLine, label: "Students" },
+  { path: "/CBTQuestions", icon: RiComputerLine, label: "CBT" },
+  { path: "/result", icon: RiBarChart2Line, label: "Results" },
+  { path: "/result_archive", icon: RiArchiveStackLine, label: "Archive" },
+  { path: "/lesson_plans", icon: RiDraftLine, label: "Lessons" },
+  { path: "/notes", icon: RiBookOpenLine, label: "Notes" },
+  { path: "/assignments", icon: RiFileTextLine, label: "Homework" },
+];
 
-const BottomNav = ({ isTeacher, isAdmin, isSecretary }) => {
-  // Safely initialize router
-  let router;
-  let isRouterAvailable = false;
-  
-  try {
-    router = useRouter();
-    isRouterAvailable = router && router.push;
-  } catch (error) {
-    console.warn('NextRouter not available in this context');
-  }
-  
+// Sensitive tools – visible only to super_admins (developers).
+const DEV_NAV = [
+  { path: "/idcards", icon: RiIdCardLine, label: "ID Cards" },
+  { path: "/data_tools", icon: RiDatabase2Line, label: "Data Tools" },
+  { path: "/auditlogs", icon: RiShieldCheckLine, label: "Audit Logs" },
+];
+
+// Settings stays available to all admins (not developer-gated).
+const SETTINGS = { path: "/setting", icon: RiSettings4Line, label: "Settings" };
+
+// Secretary: strictly the read-only view + attendance.
+const SECRETARY_NAV = [
+  { path: "/secretary", icon: RiShieldUserLine, label: "My View" },
+  { path: "/attendance", icon: RiCalendarCheckLine, label: "Attendance" },
+];
+
+const BottomNav = ({ isDev, isSecretary }) => {
+  const router = useRouter();
   const pathname = usePathname();
 
   const signOutUser = async () => {
     await supabase.auth.signOut();
-    if (isRouterAvailable) {
-      router.push("/login");
-    } else {
-      // Fallback to window.location for cases where router is not available
-      window.location.href = "/login";
-    }
+    router.push("/login");
   };
 
+  const items = isSecretary && !isDev
+    ? SECRETARY_NAV
+    : [...MAIN_NAV, ...(isDev ? DEV_NAV : []), SETTINGS];
+
   return (
-    <nav
-      style={{
-        position: "fixed",
-        bottom: 0,
-        left: 0,
-        width: "100%",
-        background: "#222",
-        borderTop: "1px solid #444",
-        display: "flex",
-        overflowX: "auto",
-        zIndex: 2000,
-        height: 75,
-      }}
-    >
-      {getNavItems(isTeacher, isAdmin, isSecretary).map((item) => (
-        <button
-          key={item.path}
-          onClick={() => {
-            if (isRouterAvailable) {
-              router.push(item.path);
-            } else {
-              // Fallback to window.location for cases where router is not available
-              window.location.href = item.path;
-            }
-          }}
-          style={{
-            flex: "1 0 80px",
-            background: "none",
-            border: "none",
-            color: pathname === item.path ? "#007bff" : "#fff",
-            fontSize: 24,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: 0,
-            cursor: "pointer",
-            minWidth: 80,
-          }}
-        >
-          {item.icon}
-          <span style={{ fontSize: 12 }}>{item.label}</span>
-        </button>
-      ))}
-      <button
-        onClick={signOutUser}
-        style={{
-          flex: "1 0 80px",
-          background: "none",
-          border: "none",
-          color: "#ff4d4f",
-          fontSize: 24,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: 0,
-          cursor: "pointer",
-          minWidth: 80,
-        }}
-      >
-        <FaSignOutAlt />
-        <span style={{ fontSize: 12 }}>Sign Out</span>
+    <nav className="bnav" role="navigation" aria-label="Mobile navigation">
+      {items.map((item) => {
+        const Icon = item.icon;
+        const active = pathname === item.path;
+        return (
+          <button
+            key={item.path}
+            type="button"
+            className={"bnav-item" + (active ? " active" : "")}
+            aria-current={active ? "page" : undefined}
+            onClick={() => router.push(item.path)}
+          >
+            <Icon />
+            <span>{item.label}</span>
+          </button>
+        );
+      })}
+      <button type="button" className="bnav-item bnav-signout" onClick={signOutUser} aria-label="Sign out">
+        <RiLogoutBoxRLine />
+        <span>Sign Out</span>
       </button>
     </nav>
   );

@@ -18,6 +18,7 @@ import {
   RiErrorWarningLine,
 } from 'react-icons/ri';
 import "../styles/AdminPages.css";
+import { DEV_EMAILS } from "../utils/authUtils";
 import * as XLSX from 'xlsx';
 
 export default function NewStudent() {
@@ -408,6 +409,10 @@ Token: ${student.token}`;
   const [userAuth, setUserAuth] = useState([]);
   const [devAuth, setDevAuth] = useState([]);
 
+  // Developer check: DEV_EMAILS list or devauth table (same logic as FullStudent)
+  const isDevUser = DEV_EMAILS.includes((user?.user_metadata?.email || "").toLowerCase()) ||
+    (devAuth || []).some((auth) => (auth.email || "").toLowerCase() === (user?.user_metadata?.email || "").toLowerCase());
+
   // Add the exportToExcel function here
   const exportToExcel = () => {
     // Since this is the NewStudent form, we don't have student data to export
@@ -511,8 +516,8 @@ Token: ${student.token}`;
                             )}
                           </label>
                         ))}
-                        {/* Show student token field only for devauth users */}
-                        {devAuth && devAuth.some && devAuth.some((auth) => auth.email === user?.user_metadata?.email) && (
+                        {/* Show student token field only for developers (admins cannot set tokens) */}
+                        {isDevUser && (
                           <label className="ap-field">
                             <span className="ap-label"><RiIdCardLine /> STUDENT TOKEN</span>
                             <input

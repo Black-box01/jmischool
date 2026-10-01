@@ -186,7 +186,7 @@ export default function StaffAssignments() {
           <option value="">All classes</option>
           {classes.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
-        <button className="ap-btn" onClick={load}><RiRefreshLine /> Refresh</button>
+        <button className="ap-btn ghost" onClick={load}><RiRefreshLine /> Refresh</button>
       </div>
 
       <div className="ap-card">
