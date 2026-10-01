@@ -121,6 +121,93 @@ html[data-theme="dark"] .text-muted {
   color: var(--text-secondary, #a0a0a0) !important;
 }
 
+/* =====================================================================
+   DARK MODE — native Bootstrap control layer (app-wide).
+   Bootstrap derives table / form / modal / list / dropdown colours from its
+   own fixed --bs-body-* / --bs-border-* variables, so on a dark background a
+   raw .table / .form-control / .modal-content renders dark-on-dark and is
+   unreadable. Redirecting those variables to the palette above fixes every
+   management page at once. :root is <html data-theme="...">, and react-
+   bootstrap modals/dropdowns portal underneath it, so the override cascades
+   to them too. `color-scheme: dark` additionally makes native widgets
+   (scrollbars, <select> popups, date/number inputs) follow the theme.
+   Printable documents (result card, ID card, lesson-plan doc) set explicit
+   light colours on their own cells and print @media rules, and the card
+   theads use .table-light — which we deliberately do NOT re-theme here — so
+   they stay white and are intentionally unaffected.
+   ===================================================================== */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bs-body-bg: var(--background);
+  --bs-body-color: var(--foreground);
+  --bs-emphasis-color: #ffffff;
+  --bs-border-color: var(--card-border);
+  --bs-secondary-bg: var(--input-bg);
+  --bs-tertiary-bg: var(--card-bg);
+  --bs-secondary-color: var(--text-secondary);
+  --bs-tertiary-color: var(--text-secondary);
+  --bs-link-color: #42aff8;
+  --bs-link-hover-color: #78c6ff;
+  --bs-code-color: #f7b6d2;
+  --bs-highlight-bg: #3d3520;
+}
+
+/* Explicit fallbacks for controls whose surfaces come from fixed values, and
+   for native dropdown option lists (which ignore variable inheritance on some
+   engines). Kept low-specificity so the ap / fs / settings dark rules, which
+   use !important or more specific selectors, still win on their own pages. */
+:root[data-theme="dark"] .form-control,
+:root[data-theme="dark"] .form-select,
+:root[data-theme="dark"] .input-group-text,
+:root[data-theme="dark"] textarea {
+  background-color: var(--input-bg);
+  color: var(--foreground);
+  border-color: var(--card-border);
+}
+
+:root[data-theme="dark"] .form-control::placeholder {
+  color: var(--text-secondary);
+  opacity: 0.8;
+}
+
+:root[data-theme="dark"] select option,
+:root[data-theme="dark"] select optgroup {
+  background-color: var(--input-bg);
+  color: var(--foreground);
+}
+
+:root[data-theme="dark"] .card,
+:root[data-theme="dark"] .modal-content,
+:root[data-theme="dark"] .offcanvas,
+:root[data-theme="dark"] .dropdown-menu,
+:root[data-theme="dark"] .list-group-item {
+  background-color: var(--card-bg);
+  color: var(--foreground);
+  border-color: var(--card-border);
+}
+
+:root[data-theme="dark"] .dropdown-item {
+  color: var(--foreground);
+}
+
+:root[data-theme="dark"] .dropdown-item:hover,
+:root[data-theme="dark"] .dropdown-item:focus {
+  background-color: var(--container-bg);
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .table:not(.redesigned-table) {
+  --bs-table-color: var(--foreground);
+  --bs-table-bg: transparent;
+  --bs-table-border-color: var(--card-border);
+  --bs-table-striped-bg: #232323;
+  --bs-table-striped-color: var(--foreground);
+  --bs-table-hover-bg: #2b2b2b;
+  --bs-table-hover-color: #ffffff;
+  color: var(--foreground);
+  border-color: var(--card-border);
+}
+
 /* Common container styles for dark mode support */
 .admin-container {
   background-color: var(--container-bg);

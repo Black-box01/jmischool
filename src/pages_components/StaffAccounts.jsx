@@ -481,7 +481,7 @@ export default function StaffAccounts() {
                           <img
                             src={picUrl(s.profile_pic)}
                             alt={s.name}
-                            style={{ width: 34, height: 34, borderRadius: "50%", objectFit: "cover", background: "#f1f5f9" }}
+                            style={{ width: 34, height: 34, borderRadius: "50%", objectFit: "cover", background: "var(--container-bg, #f1f5f9)" }}
                           />
                         </td>
                         <td>
@@ -621,7 +621,7 @@ export default function StaffAccounts() {
                 onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setDragOver(false); applyPicFile(e.dataTransfer?.files?.[0]); }}
                 style={{ display: "flex", alignItems: "center", gap: 14, padding: 12, borderRadius: 10, border: `1.5px dashed ${dragOver ? "#1e5128" : "#cbd5e1"}`, background: dragOver ? "rgba(30,81,40,.06)" : "transparent", transition: "border-color .15s ease, background .15s ease" }}
               >
-                <span style={{ position: "relative", width: 56, height: 56, borderRadius: "50%", overflow: "hidden", background: "#f1f5f9", display: "inline-flex", flex: "0 0 auto" }}>
+                <span style={{ position: "relative", width: 56, height: 56, borderRadius: "50%", overflow: "hidden", background: "var(--container-bg, #f1f5f9)", display: "inline-flex", flex: "0 0 auto" }}>
                   <img src={picFile ? URL.createObjectURL(picFile) : picUrl(form.profile_pic)} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                   <RiCameraLine style={{ position: "absolute", right: 4, bottom: 4, background: "rgba(30,81,40,.85)", color: "#fff", borderRadius: "50%", padding: 3, width: 18, height: 18 }} />
                 </span>
@@ -656,7 +656,7 @@ export default function StaffAccounts() {
         <Modal.Body className="ap-modal-body">
           <p style={{ margin: "0 0 10px" }}>Share this temporary password with the staff member. It is shown <b>only once</b> — use Reset Password to issue a new one later.</p>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <code style={{ fontSize: "1.15rem", fontWeight: 800, background: "#f1f5f9", padding: "10px 16px", borderRadius: 10, letterSpacing: 1 }}>{pwModal.password}</code>
+            <code style={{ fontSize: "1.15rem", fontWeight: 800, background: "var(--container-bg, #f1f5f9)", padding: "10px 16px", borderRadius: 10, letterSpacing: 1 }}>{pwModal.password}</code>
             <button className="ap-btn ghost" onClick={copyPassword}><RiFileCopyLine /> Copy</button>
           </div>
         </Modal.Body>

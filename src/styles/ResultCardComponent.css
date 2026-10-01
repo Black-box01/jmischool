@@ -11,6 +11,22 @@ body{
   font-family: Arial, sans-serif;
 }
 
+/* The result card is a printable white "paper" document and must look the
+   same in both themes. Its cells rely on inherited body colour, so in dark
+   mode they would go light-on-white and vanish; pin the whole sheet to a
+   light surface (mirrors LessonPlanDoc.css). Print @media below still wins. */
+html[data-theme="dark"] .result-doc {
+  background: #fff;
+  color: #111;
+}
+html[data-theme="dark"] .result-doc .section-title,
+html[data-theme="dark"] .result-doc h1,
+html[data-theme="dark"] .result-doc h5,
+html[data-theme="dark"] .result-doc h6,
+html[data-theme="dark"] .result-doc strong {
+  color: #111;
+}
+
 /* Header Section */
 .school-info h6 {
   margin: 0;

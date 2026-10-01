@@ -701,7 +701,7 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
 
   return (
     uploadResult ? (
-      <div className="container-fluid" style={{ fontSize: '10px', lineHeight: '1.1' }}>
+      <div className="container-fluid result-doc" style={{ fontSize: '10px', lineHeight: '1.1' }}>
         {/* Header Section */}
         <header className="row row-cols-auto mb-3" style={{ justifyContent: 'center', alignItems: 'center' }}>
           <div className="col-sm-2 text-center">
