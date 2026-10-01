@@ -34,6 +34,9 @@ import {
   RiMoonLine,
   RiMessage2Line,
   RiDraftLine,
+  RiBookOpenLine,
+  RiFileTextLine,
+  RiUserStarLine,
 } from "react-icons/ri";
 import { getEffectiveTheme, toggleTheme } from "../utils/theme";
 
@@ -351,6 +354,7 @@ const SideNav = ({ collapsed, setCollapsed }) => {
 
               <SectionTitle title="People & Enquiries" collapsed={collapsed} />
               <NavItem href="/staff_accounts" icon={RiTeamLine} label="Staff Accounts" active={isActive("/staff_accounts")} collapsed={collapsed} />
+                            <NavItem href="/staff_assignments" icon={RiUserStarLine} label="Staff Assignments" active={isActive("/staff_assignments")} collapsed={collapsed} />
               <NavItem href="/enquiries" icon={RiCustomerService2Line} label="Enquiries & Admissions" active={isActive("/enquiries")} collapsed={collapsed} />
               <NavItem href="/messages" icon={RiMessage2Line} label="Messages" active={isActive("/messages")} collapsed={collapsed} />
 
@@ -385,6 +389,8 @@ const SideNav = ({ collapsed, setCollapsed }) => {
               <NavItem href="/result" icon={RiBarChart2Line} label="Results" active={isActive("/result")} collapsed={collapsed} />
               <NavItem href="/result_archive" icon={RiArchiveStackLine} label="Result Archive" active={isActive("/result_archive")} collapsed={collapsed} />
               <NavItem href="/lesson_plans" icon={RiDraftLine} label="Lesson Plans" active={isActive("/lesson_plans")} collapsed={collapsed} />
+              <NavItem href="/notes" icon={RiBookOpenLine} label="Notes (E-Note)" active={isActive("/notes")} collapsed={collapsed} />
+              <NavItem href="/assignments" icon={RiFileTextLine} label="Assignments" active={isActive("/assignments")} collapsed={collapsed} />
 
               {/* Student & staff attendance records, data tools and audit logs – admin/developer only */}
               {canManageStaff && (

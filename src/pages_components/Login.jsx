@@ -1,56 +1,45 @@
-import React, { useEffect } from "react";
-import { Auth } from "@supabase/auth-ui-react";
-import { ThemeSupa } from "@supabase/auth-ui-shared";
-import { useRouter } from "next/router";
+"use client";
+
+import React, { useEffect, useState } from "react";
 import { supabase } from "../supabaseClient";
 import { ToastContainer, toast } from "react-toastify";
-import 'react-toastify/dist/ReactToastify.css';
+import "react-toastify/dist/ReactToastify.css";
 import { fetchAuthRoles, isAdmin, isDev, isSecretary } from "../utils/authUtils";
-// Using logo from public directory
+import {
+  RiLockPasswordLine,
+  RiMailLine,
+  RiEyeLine,
+  RiEyeOffLine,
+  RiArrowRightLine,
+  RiGoogleFill,
+} from "react-icons/ri";
+import "../styles/Login.css";
+
 const logo = "/logo.jpg";
-import { Image } from "react-bootstrap";
 
 export default function Login() {
-  // Safely initialize router
-  let router;
-  let isRouterAvailable = false;
-  
-  try {
-    router = useRouter();
-    isRouterAvailable = router && router.push;
-  } catch (error) {
-    console.warn('NextRouter not available in this context');
-  }
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPw, setShowPw] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  const go = (path) => {
-    if (isRouterAvailable) {
-      router.push(path);
-    } else {
-      // Fallback to window.location for cases where router is not available
-      window.location.href = path;
-    }
-  };
+  const go = (path) => { window.location.href = path; };
 
+  // Admin dashboard lockdown: only admin / super_admin (developer) and the
+  // secretary may enter. Teachers and other staff are signed back out — the
+  // Staff Portal (separate project) is their home. This also drives the redirect
+  // after a successful custom sign-in below.
   useEffect(() => {
     const { data: authListener } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (event === "SIGNED_IN" && session?.user) {
-        // Admin dashboard lockdown: only admin / super_admin (developer) and
-        // the secretary may enter. Teachers and other staff are signed back
-        // out here — the Staff Portal (separate project) is their home.
         try {
-          const email = session.user.user_metadata?.email || session.user.email;
+          const mail = session.user.user_metadata?.email || session.user.email;
           const roles = await fetchAuthRoles(supabase);
-          const allowedAdmin = isAdmin(email, roles.adminEmails) || isDev(email, roles.devEmails);
-          const allowedSecretary = !allowedAdmin && isSecretary(email, roles.secretaryEmails || []);
+          const allowedAdmin = isAdmin(mail, roles.adminEmails) || isDev(mail, roles.devEmails);
+          const allowedSecretary = !allowedAdmin && isSecretary(mail, roles.secretaryEmails || []);
 
-          if (allowedAdmin) {
-            go("/home");
-            return;
-          }
-          if (allowedSecretary) {
-            go("/secretary");
-            return;
-          }
+          if (allowedAdmin) { go("/home"); return; }
+          if (allowedSecretary) { go("/secretary"); return; }
 
           await supabase.auth.signOut();
           const staffPortalUrl = process.env.NEXT_PUBLIC_STAFF_PORTAL_URL;
@@ -61,41 +50,109 @@ export default function Login() {
           );
         } catch (err) {
           console.error("Role check failed after sign-in:", err);
-          // Fail closed: never drop an unverified user into the dashboard
           await supabase.auth.signOut();
           toast.error("Could not verify your role. Please check your internet connection and try again.");
         }
       }
-      // Don't redirect on SIGNED_OUT to avoid infinite loop on login page
     });
+    return () => { if (typeof authListener === "function") authListener(); };
+  }, []);
 
-    // Cleanup subscription on unmount
-    return () => {
-      if (typeof authListener === 'function') {
-        authListener(); // Call the function to unsubscribe
-      }
-    };
-  }, [router]); // Add router to dependency array
+  const onSubmit = async (e) => {
+    e.preventDefault();
+    if (submitting) return;
+    const mail = email.trim();
+    if (!mail || !password) { toast.warn("Enter your email and password."); return; }
+    setSubmitting(true);
+    const { error } = await supabase.auth.signInWithPassword({ email: mail, password });
+    setSubmitting(false);
+    if (error) {
+      toast.error(error.message || "Invalid email or password.");
+      return;
+    }
+    // Success: the onAuthStateChange listener above performs the role check + redirect.
+  };
+
+  const onGoogle = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/login` },
+    });
+    setSubmitting(false);
+    if (error) toast.error(error.message || "Google sign-in failed.");
+  };
 
   return (
-    <div>
-      <ToastContainer />
-      <div style={{ border: '1px solid #ccc', padding: '20px', borderRadius: '5px', boxShadow: '10px 12px 10px rgba(0,0,0,0.1)', margin: '5% auto', flex: 1, width: '25rem' }}>
-        <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-          <Image src={logo} alt="logo" width="100" height="100" />
-          <h2>Jeshurun Montessori International School</h2>
-          <h5 style={{ color: '#4e9f38', marginTop: 4 }}>Admin Dashboard</h5>
-          <p style={{ fontSize: 13, color: '#6b7280', marginTop: 6 }}>
+    <div className="adm-login-root">
+      <ToastContainer position="top-center" />
+
+      {/* Form panel */}
+      <main className="adm-login-main">
+        <form className="adm-login-card" onSubmit={onSubmit} noValidate>
+          <div className="adm-login-head">
+            <img src={logo} alt="JMIS logo" className="adm-login-logo" />
+            <h1>Admin Dashboard</h1>
+            <p>Sign in to continue to <b>Rhema E.S.</b></p>
+          </div>
+
+          <label className="adm-login-field">
+            <span className="adm-login-label">Email address</span>
+            <div className="adm-login-control">
+              <RiMailLine className="adm-login-ic" />
+              <input
+                type="email"
+                autoComplete="username"
+                placeholder="you@school.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </div>
+          </label>
+
+          <label className="adm-login-field">
+            <span className="adm-login-label">Password</span>
+            <div className="adm-login-control">
+              <RiLockPasswordLine className="adm-login-ic" />
+              <input
+                type={showPw ? "text" : "password"}
+                autoComplete="current-password"
+                placeholder="Enter your password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+              <button
+                type="button"
+                className="adm-login-eye"
+                onClick={() => setShowPw((v) => !v)}
+                aria-label={showPw ? "Hide password" : "Show password"}
+                title={showPw ? "Hide password" : "Show password"}
+              >
+                {showPw ? <RiEyeOffLine /> : <RiEyeLine />}
+              </button>
+            </div>
+          </label>
+
+          <button type="submit" className="adm-login-submit" disabled={submitting}>
+            {submitting ? "Signing in…" : "Sign in"}
+            {!submitting && <RiArrowRightLine />}
+          </button>
+
+          <div className="adm-login-divider"><span>or</span></div>
+
+          <button type="button" className="adm-login-google" onClick={onGoogle} disabled={submitting}>
+            <RiGoogleFill /> Continue with Google
+          </button>
+
+          <p className="adm-login-note">
             Access is restricted to administrators, the school secretary and developers.
+            Teachers and staff should use the Staff Portal.
           </p>
-        </div>
-        <Auth
-          supabaseClient={supabase}
-          appearance={{ theme: ThemeSupa }}
-          theme="dark"
-          providers={["google"]}
-        />
-      </div>
+        </form>
+      </main>
     </div>
-  )
+  );
 }

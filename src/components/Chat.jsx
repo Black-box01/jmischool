@@ -173,7 +173,7 @@ export default function Chat({ me, listFilter, loadContacts, getPeer, placeholde
       <div className="ap-head">
         <div>
           <h1 className="ap-title"><span className="ap-title-ic"><RiMessage2Line /></span>Messages</h1>
-          <p className="ap-sub">Secure chat between parents and the school.</p>
+          <p className="ap-sub">Secure chat between the school office, parents and staff.</p>
         </div>
         <div className="ap-actions"><button className="ap-btn primary" onClick={pickContact}><RiAddLine /> New chat</button></div>
       </div>
@@ -191,7 +191,7 @@ export default function Chat({ me, listFilter, loadContacts, getPeer, placeholde
           <div className="chat-convlist">
             {visibleConvs.length === 0 ? (
               <div style={{ padding: 16, color: "var(--text-secondary,#9ca3af)", fontSize: ".85rem", textAlign: "center" }}>
-                No chats yet. Use <b>New chat</b> to message the school office or your teacher.
+                No chats yet. Use <b>New chat</b> to message a staff member or a parent.
               </div>
             ) : visibleConvs.map((c) => {
               const p = getPeer(c);
@@ -199,7 +199,7 @@ export default function Chat({ me, listFilter, loadContacts, getPeer, placeholde
                 <div key={c.id} className={"chat-conv" + (active?.id === c.id ? " active" : "")} onClick={() => setActive(c)}>
                   <span className="chat-conv-title">{p.title}</span>
                   {p.subtitle && <span className="chat-conv-sub">{p.subtitle}</span>}
-                  <span className="chat-conv-badge">{c.school_type === "admin" ? "Admin/Office" : "Teacher"}</span>
+                  <span className="chat-conv-badge">{(typeof c.student_id === "string" && c.student_id.startsWith("staff:")) ? "Staff" : (c.school_type === "admin" ? "Admin/Office" : "Teacher")}</span>
                 </div>
               );
             })}
@@ -227,7 +227,7 @@ export default function Chat({ me, listFilter, loadContacts, getPeer, placeholde
               <div className="chat-scroll" ref={scrollRef}>
                 {loadingMsgs && <div style={{ textAlign: "center", color: "#9ca3af", fontSize: ".82rem" }}>Loading…</div>}
                 {msgs.map((m, i) => {
-                  const own = m.sender_side === me.side;
+                  const own = m.sender_key ? m.sender_key === me.key : m.sender_side === me.side;
                   const prevDay = i > 0 ? dayLabel(msgs[i - 1].created_at) : null;
                   const showDay = i === 0 || prevDay !== dayLabel(m.created_at);
                   const quoted = m.reply_to_id ? byId[m.reply_to_id] : null;

@@ -22,7 +22,6 @@ import {
   RiForbidLine,
   RiPauseCircleLine,
   RiPlayCircleLine,
-  RiBookOpenLine,
   RiInboxLine,
   RiErrorWarningLine,
   RiCloseLine,
@@ -66,7 +65,6 @@ export default function StaffAccounts() {
   const [ready, setReady] = useState(false);
 
   const [staff, setStaff] = useState([]);
-  const [assignments, setAssignments] = useState([]);
   const [session, setSession] = useState("");
   const [loadingData, setLoadingData] = useState(false);
 
@@ -83,10 +81,6 @@ export default function StaffAccounts() {
 
   // one-time password modal
   const [pwModal, setPwModal] = useState({ show: false, password: "", title: "" });
-
-  // assignments modal
-  const [assignModal, setAssignModal] = useState({ show: false, staffRow: null });
-  const [newAssign, setNewAssign] = useState({ class: "", subject: "", type: "class_teacher" });
 
   // custom confirmation modal — { show, title, message, confirmText, tone, action }
   // tone: confirm button style (green | blue | red | amber); action runs on Confirm
@@ -136,14 +130,12 @@ export default function StaffAccounts() {
   const loadStaff = async () => {
     setLoadingData(true);
     try {
-      const [staffRes, assignRes] = await Promise.all([
-        supabase.from("jmis_staff").select("*").order("name", { ascending: true }),
-        // table appears once platform_staff_management_setup.sql has run — never fatal
-        Promise.resolve(supabase.from("jmis_staff_assignments").select("*")).catch(() => ({ data: [], error: null })),
-      ]);
+      const staffRes = await supabase
+        .from("jmis_staff")
+        .select("*")
+        .order("name", { ascending: true });
       if (staffRes.error) throw staffRes.error;
       setStaff(staffRes.data || []);
-      setAssignments((assignRes && assignRes.data) || []);
     } catch (e) {
       console.error(e);
       toast.error("Failed to load staff: " + e.message);
@@ -349,7 +341,6 @@ export default function StaffAccounts() {
         delete next[row.id];
         return next;
       });
-      setAssignments((list) => list.filter((a) => a.staff_id !== row.id));
       logAction(supabase, {
         email, role: actorRole, action: "staff_delete", targetTable: "jmis_staff",
         recordId: row.id, details: { name: row.name, email: row.email, staff_no: row.staff_no },
@@ -370,88 +361,8 @@ export default function StaffAccounts() {
     });
   };
 
-  const assignmentsFor = (staffId) => assignments.filter((a) => a.staff_id === staffId);
-
-  const isUnassigned = (row) =>
-    !row.class_assigned && assignmentsFor(row.id).length === 0;
-
-  const openAssignments = (row) => {
-    setAssignModal({ show: true, staffRow: row });
-    setNewAssign({ class: "", subject: "", type: "class_teacher" });
-  };
-
-  const doAddAssignment = async () => {
-    const row = assignModal.staffRow;
-    const payload = {
-      staff_id: row.id,
-      class: newAssign.class,
-      subject: newAssign.type === "subject_teacher" ? newAssign.subject : null,
-      assignment_type: newAssign.type,
-      academic_session: session || null,
-    };
-    const { data, error } = await supabase.from("jmis_staff_assignments").insert(payload).select("*").single();
-    if (error) {
-      toast.error(
-        error.code === "23505"
-          ? "This exact assignment already exists for this staff member"
-          : "Save failed: " + error.message
-      );
-      return;
-    }
-    setAssignments((list) => [...list, data]);
-    logAction(supabase, {
-      email, role: actorRole, action: "staff_assignment_add", targetTable: "jmis_staff_assignments",
-      recordId: data.id, details: { staff: row.name, class: data.class, subject: data.subject, type: data.assignment_type },
-    });
-    toast.success("Assignment added");
-    setNewAssign({ class: "", subject: "", type: "class_teacher" });
-  };
-
-  const addAssignment = () => {
-    const row = assignModal.staffRow;
-    if (!row || !newAssign.class) {
-      toast.error("Pick a class for the assignment");
-      return;
-    }
-    if (newAssign.type === "subject_teacher" && !newAssign.subject) {
-      toast.error("Subject teachers need a subject");
-      return;
-    }
-    const what = newAssign.type === "class_teacher"
-      ? `class teacher for ${newAssign.class}`
-      : `subject teacher (${newAssign.subject}) in ${newAssign.class}`;
-    askConfirm({
-      title: "Add assignment",
-      message: `Assign ${row.name} as ${what} for ${session || "the current session"}? This grants them portal access to that class.`,
-      confirmText: "Yes, add assignment",
-      tone: "blue",
-      action: doAddAssignment,
-    });
-  };
-
-  const doRemoveAssignment = async (a) => {
-    const { error } = await supabase.from("jmis_staff_assignments").delete().eq("id", a.id);
-    if (error) {
-      toast.error("Delete failed: " + error.message);
-      return;
-    }
-    setAssignments((list) => list.filter((x) => x.id !== a.id));
-    logAction(supabase, {
-      email, role: actorRole, action: "staff_assignment_remove", targetTable: "jmis_staff_assignments",
-      recordId: a.id, details: { staff: assignModal.staffRow?.name, class: a.class, subject: a.subject },
-    });
-    toast.success("Assignment removed");
-  };
-
-  const removeAssignment = (a) => {
-    askConfirm({
-      title: "Delete assignment",
-      message: `Remove the ${a.assignment_type === "class_teacher" ? "class teacher" : "subject teacher"} assignment (${a.class}${a.subject ? ` · ${a.subject}` : ""})? The staff member loses portal access tied to it.`,
-      confirmText: "Yes, delete",
-      tone: "red",
-      action: () => doRemoveAssignment(a),
-    });
-  };
+  // NOTE: class/subject assignment management (jmis_staff_assignments) now lives
+  // on the dedicated Staff Assignments page (/staff_assignments), not here.
 
   const statusBadge = (status) => {
     const s = status || "active";
@@ -509,7 +420,7 @@ export default function StaffAccounts() {
               <span className="ap-title-ic"><RiTeamLine /></span>
               Staff Accounts
             </h1>
-            <p className="ap-sub">Create staff records with portal logins, reset passwords, block or suspend access, and manage class/subject assignments.</p>
+            <p className="ap-sub">Create staff records with portal logins, reset passwords, and block or suspend access.</p>
           </div>
           <div className="ap-actions">
             <span className="ap-pill blue"><RiTeamLine /> {staff.length} staff</span>
@@ -589,23 +500,9 @@ export default function StaffAccounts() {
                           </span>
                         </td>
                         <td>
-                          {isUnassigned(s) ? (
-                            <span className="ap-badge warn">Unassigned — portal gets limited access</span>
-                          ) : (
-                            <>
-                              {s.class_assigned && <div><b>{s.class_assigned}</b></div>}
-                              {assignmentsFor(s.id).slice(0, 3).map((a) => (
-                                <div key={a.id} className="ap-hint">
-                                  {a.assignment_type === "class_teacher" ? `${a.class} (class teacher)` : `${a.class} · ${a.subject}`}
-                                </div>
-                              ))}
-                              {assignmentsFor(s.id).length > 3 && (
-                                <div className="ap-hint">+{assignmentsFor(s.id).length - 3} more</div>
-                              )}
-                              {(s.subjects || []).length > 0 && !assignmentsFor(s.id).length && (
-                                <div className="ap-hint">{(s.subjects || []).join(", ")}</div>
-                              )}
-                            </>
+                          <div>{s.class_assigned || "—"}</div>
+                          {(s.subjects || []).length > 0 && (
+                            <div className="ap-hint">{(s.subjects || []).join(", ")}</div>
                           )}
                         </td>
                         <td>
@@ -622,9 +519,6 @@ export default function StaffAccounts() {
                             </button>
                             <button className="ap-btn sm ghost" title="Generate a new temporary password" onClick={() => handleResetPassword(s)} disabled={!s.auth_user_id}>
                               <RiKeyLine /> Reset Password
-                            </button>
-                            <button className="ap-btn sm ghost" title="Manage class and subject assignments" onClick={() => openAssignments(s)}>
-                              <RiBookOpenLine /> Assignments
                             </button>
                             {(s.status || "active") === "active" ? (
                               <>
@@ -773,78 +667,6 @@ export default function StaffAccounts() {
         </Modal.Body>
         <Modal.Footer className="ap-modal-foot">
           <button className="ap-btn primary" onClick={() => setPwModal({ show: false, password: "", title: "" })}>Done</button>
-        </Modal.Footer>
-      </Modal>
-
-      {/* Assignments modal */}
-      <Modal show={assignModal.show} onHide={() => setAssignModal({ show: false, staffRow: null })} centered contentClassName="ap-modal-content">
-        <Modal.Header className="ap-modal-head blue" closeButton closeVariant="white">
-          <Modal.Title style={{ fontSize: "1.05rem", fontWeight: 800 }}>
-            Assignments — {assignModal.staffRow?.name}
-          </Modal.Title>
-        </Modal.Header>
-        <Modal.Body className="ap-modal-body">
-          {assignmentsFor(assignModal.staffRow?.id).length === 0 ? (
-            <div className="ap-empty" style={{ padding: "18px 0" }}><RiInboxLine /> No class/subject assignments yet.</div>
-          ) : (
-            <div className="ap-tablewrap" style={{ marginBottom: 16 }}>
-              <table className="ap-table">
-                <thead>
-                  <tr><th>Class</th><th>Subject</th><th>Type</th><th>Session</th><th></th></tr>
-                </thead>
-                <tbody>
-                  {assignmentsFor(assignModal.staffRow?.id).map((a) => (
-                    <tr key={a.id}>
-                      <td><b>{a.class}</b></td>
-                      <td>{a.subject || "All subjects"}</td>
-                      <td>
-                        <span className={`ap-badge ${a.assignment_type === "class_teacher" ? "info" : "neutral"}`}>
-                          {a.assignment_type === "class_teacher" ? "Class Teacher" : "Subject Teacher"}
-                        </span>
-                      </td>
-                      <td>{a.academic_session || "—"}</td>
-                      <td style={{ textAlign: "right" }}>
-                        <button className="ap-btn sm ghost" title="Remove this assignment" style={{ color: "#a13834" }} onClick={() => removeAssignment(a)}>
-                          <RiDeleteBinLine /> Remove
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <div className="ap-divider" />
-          <div className="ap-form-grid three" style={{ alignItems: "end" }}>
-            <div className="ap-field">
-              <label className="ap-label">Class</label>
-              <select className="ap-input" value={newAssign.class} onChange={(e) => setNewAssign({ ...newAssign, class: e.target.value })}>
-                <option value="">Select class...</option>
-                {CLASS_OPTIONS.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </div>
-            <div className="ap-field">
-              <label className="ap-label">Subject (subject teachers)</label>
-              <select className="ap-input" value={newAssign.subject} disabled={newAssign.type === "class_teacher"} onChange={(e) => setNewAssign({ ...newAssign, subject: e.target.value })}>
-                <option value="">{newAssign.type === "class_teacher" ? "Whole class" : "Select subject..."}</option>
-                {ALL_SUBJECTS.map((s) => <option key={s} value={s}>{s}</option>)}
-              </select>
-            </div>
-            <div className="ap-field">
-              <label className="ap-label">Type</label>
-              <select className="ap-input" value={newAssign.type} onChange={(e) => setNewAssign({ ...newAssign, type: e.target.value })}>
-                <option value="class_teacher">Class Teacher</option>
-                <option value="subject_teacher">Subject Teacher</option>
-              </select>
-            </div>
-          </div>
-          <p className="ap-hint" style={{ marginTop: 8 }}>
-            Session: <b>{session || "current"}</b> · Class teachers get the full class in the staff portal; subject teachers only their subject.
-          </p>
-          <button className="ap-btn primary" onClick={addAssignment} style={{ marginTop: 4 }}><RiAddLine /> Add Assignment</button>
-        </Modal.Body>
-        <Modal.Footer className="ap-modal-foot">
-          <button className="ap-btn ghost" onClick={() => setAssignModal({ show: false, staffRow: null })}><RiCloseLine /> Close</button>
         </Modal.Footer>
       </Modal>
 

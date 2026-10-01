@@ -12,6 +12,9 @@ import {
   RiScanLine,
   RiArrowRightLine,
   RiCustomerService2Line,
+  RiDraftLine,
+  RiBookOpenLine,
+  RiFileTextLine,
 } from "react-icons/ri";
 import CardComponent from "../components/Card";
 import GraphComponent from "../components/GraphComponent";
@@ -120,6 +123,8 @@ export const Home = () => {
   const [attendance, setAttendance] = useState({ studentsToday: 0, staffToday: 0, studentsTerm: 0, staffTerm: 0 });
   const [recents, setRecents] = useState({ attendance: [], students: [], cbtResults: [], cbtQuestions: [] });
   const [enquiryStats, setEnquiryStats] = useState({ newCount: 0, overdue: 0, recent: [] });
+  // Recent teaching activity for the dashboard: lesson plans, notes, assignments.
+  const [academic, setAcademic] = useState({ lessonPlans: [], notes: [], assignments: [] });
 
   // Website enquiries widget — new leads + overdue follow-ups (Phase 3b).
   // Tolerates a missing jmis_enquiries table (SQL not run yet) by staying 0/empty.
@@ -228,6 +233,34 @@ export const Home = () => {
       });
     };
     loadRecents();
+  }, []);
+
+  // Teaching & learning widgets – recent lesson plans, notes and assignments.
+  // Each query is independent; missing/empty tables simply yield empty lists
+  // so the dashboard never breaks (admins and teachers both see these).
+  useEffect(() => {
+    const loadAcademic = async () => {
+      const [plans, notes, assigns] = await Promise.allSettled([
+        supabase
+          .from("jmis_lesson_plans")
+          .select("class, subject, topic, teacher_name, submitted_by, review_status, academic_session, term, updated_at")
+          .order("updated_at", { ascending: false })
+          .limit(8),
+        supabase
+          .from("jmis_notes")
+          .select("class, subject, title, uploaded_by, academic_session, term, created_at")
+          .order("created_at", { ascending: false })
+          .limit(8),
+        supabase
+          .from("jmis_assignments")
+          .select("class, subject, title, assignment_type, due_date, created_by, created_at")
+          .order("created_at", { ascending: false })
+          .limit(8),
+      ]);
+      const rows = (r) => (r.status === "fulfilled" && !r.value.error ? r.value.data || [] : []);
+      setAcademic({ lessonPlans: rows(plans), notes: rows(notes), assignments: rows(assigns) });
+    };
+    loadAcademic();
   }, []);
 
   const handleInputChange = (e) => setPay(e.target.value);
@@ -578,6 +611,88 @@ export const Home = () => {
                     name={q.subject || "Untitled"}
                     sub={`${q.class || "—"}${q.purpose ? ` · ${q.purpose}` : ""}${q.term ? ` · ${q.term}` : ""}`}
                     right={q.created_at ? fmtDay(q.created_at) : null}
+                  />
+                ))
+              )}
+            </div>
+          </Panel>
+        </Col>
+      </Row>
+
+      {/* Teaching & learning: lesson plans, notes, assignments (admins & teachers) */}
+      <Row className="g-3 mb-4">
+        <Col lg={4}>
+          <Panel
+            title="Lesson Plans"
+            icon={<RiDraftLine size={18} />}
+            tone="#4e73df"
+            chipBg="#e9effc"
+            className="h-100"
+            action={<Link href="/lesson_plans" className="panel-link">View all <RiArrowRightLine /></Link>}
+          >
+            <div className="mini-scroll" style={{ maxHeight: 320 }}>
+              {academic.lessonPlans.length === 0 ? (
+                <EmptyNote>No lesson plans submitted yet.</EmptyNote>
+              ) : (
+                academic.lessonPlans.map((p, idx) => (
+                  <MiniRow
+                    key={`lp-${idx}`}
+                    name={p.topic || p.class || "Untitled plan"}
+                    sub={`${p.class || "—"}${p.subject ? ` · ${p.subject}` : ""}`}
+                    badge={p.review_status || "pending"}
+                    badgeTone={p.review_status === "approved" ? "#1cc88a" : p.review_status === "revision" ? "#f6a623" : "#4e73df"}
+                    right={p.updated_at ? fmtDay(p.updated_at) : null}
+                  />
+                ))
+              )}
+            </div>
+          </Panel>
+        </Col>
+        <Col lg={4}>
+          <Panel
+            title="Notes (E-Note)"
+            icon={<RiBookOpenLine size={18} />}
+            tone="#1cc88a"
+            chipBg="#e5f8ef"
+            className="h-100"
+            action={<Link href="/notes" className="panel-link">View all <RiArrowRightLine /></Link>}
+          >
+            <div className="mini-scroll" style={{ maxHeight: 320 }}>
+              {academic.notes.length === 0 ? (
+                <EmptyNote>No notes shared yet.</EmptyNote>
+              ) : (
+                academic.notes.map((n, idx) => (
+                  <MiniRow
+                    key={`nt-${idx}`}
+                    name={n.title || "Untitled note"}
+                    sub={`${n.class || "—"}${n.subject ? ` · ${n.subject}` : ""}`}
+                    right={n.created_at ? fmtDay(n.created_at) : null}
+                  />
+                ))
+              )}
+            </div>
+          </Panel>
+        </Col>
+        <Col lg={4}>
+          <Panel
+            title="Assignments"
+            icon={<RiFileTextLine size={18} />}
+            tone="#f6a623"
+            chipBg="#fdf3e2"
+            className="h-100"
+            action={<Link href="/assignments" className="panel-link">View all <RiArrowRightLine /></Link>}
+          >
+            <div className="mini-scroll" style={{ maxHeight: 320 }}>
+              {academic.assignments.length === 0 ? (
+                <EmptyNote>No assignments given yet.</EmptyNote>
+              ) : (
+                academic.assignments.map((a, idx) => (
+                  <MiniRow
+                    key={`as-${idx}`}
+                    name={a.title || "Untitled assignment"}
+                    sub={`${a.class || "—"}${a.subject ? ` · ${a.subject}` : ""}${a.due_date ? ` · due ${fmtDay(a.due_date)}` : ""}`}
+                    badge={a.assignment_type}
+                    badgeTone={a.assignment_type === "project" ? "#a14ee7" : a.assignment_type === "assessment" ? "#e74a3b" : "#f6a623"}
                   />
                 ))
               )}
