@@ -9,7 +9,7 @@ const TERMS = ["First Term", "Second Term", "Third Term"];
 
 const AdminNotes = makeAdminAcademicsPage({
   table: "jmis_notes",
-  title: "Notes",
+  title: "E-Notes",
   singular: "note",
   icon: RiBookOpenLine,
   blurb: "All lesson notes / materials shared with classes across the school. Teachers author these in the Staff Portal; here you can review, edit and remove any of them.",

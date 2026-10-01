@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Modal, Button } from "react-bootstrap";
 import { supabase } from "../supabaseClient.js";
 import { logAction } from "../api/auditLog.js";
@@ -15,6 +15,7 @@ import {
   RiEditLine,
   RiDeleteBinLine,
   RiUploadCloud2Line,
+  RiAttachment2Line,
   RiCloseLine,
 } from "react-icons/ri";
 
@@ -39,6 +40,62 @@ async function uploadAcademicFile(file, folder = "misc") {
   if (error) throw error;
   const { data } = supabase.storage.from("cbt").getPublicUrl(path);
   return data.publicUrl;
+}
+
+// Theme-aware drag & drop attachment picker that replaces the raw browser
+// file input: click (or Enter/Space) opens the native dialog, dropping a file
+// runs the same upload. Once attached the file shows as a chip with an open
+// link and a remove button; a paste-a-link fallback stays available below.
+function FileDrop({ value, name, busy, onFile, onClear }) {
+  const inputRef = useRef(null);
+  const [drag, setDrag] = useState(false);
+  const fileName = name || (value ? decodeURIComponent(value.split("/").pop().split("?")[0]) : "");
+  const handleDrop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDrag(false);
+    const f = e.dataTransfer?.files?.[0];
+    if (f && !busy) onFile(f);
+  };
+  if (value && !busy) {
+    return (
+      <div className="ap-filechip">
+        <RiAttachment2Line />
+        <a href={value} target="_blank" rel="noopener noreferrer" title={fileName}>
+          {fileName || "Attached file"}
+        </a>
+        <button type="button" className="ap-filechip-x" title="Remove attachment" onClick={onClear}>
+          <RiCloseLine />
+        </button>
+      </div>
+    );
+  }
+  return (
+    <>
+      <div
+        className={`ap-dropzone${drag ? " drag" : ""}${busy ? " busy" : ""}`}
+        role="button"
+        tabIndex={0}
+        aria-label="Attach a file"
+        onClick={() => { if (!busy) inputRef.current?.click(); }}
+        onKeyDown={(e) => { if (!busy && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); inputRef.current?.click(); } }}
+        onDragEnter={(e) => { e.preventDefault(); e.stopPropagation(); if (!busy) setDrag(true); }}
+        onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); if (!busy) setDrag(true); }}
+        onDragLeave={(e) => { e.preventDefault(); e.stopPropagation(); setDrag(false); }}
+        onDrop={handleDrop}
+      >
+        <RiUploadCloud2Line className="ap-dropzone-ic" />
+        <div>
+          <div className="ap-dropzone-title">{busy ? "Uploading, please wait…" : "Drag & drop a file here"}</div>
+          <div className="ap-dropzone-sub">or click to browse (PDF, DOCX, images, video…)</div>
+        </div>
+      </div>
+      <input
+        ref={inputRef} type="file" hidden
+        onChange={(e) => { if (e.target.files?.[0]) onFile(e.target.files[0]); e.target.value = ""; }}
+      />
+    </>
+  );
 }
 
 const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString() : "—");
@@ -69,6 +126,7 @@ export function makeAdminAcademicsPage(config) {
     const [editing, setEditing] = useState(null);
     const [form, setForm] = useState({});
     const [fileBusy, setFileBusy] = useState(false);
+    const [fileNames, setFileNames] = useState({});
     const [pendingDelete, setPendingDelete] = useState(null);
 
     useEffect(() => {
@@ -112,6 +170,7 @@ export function makeAdminAcademicsPage(config) {
       try {
         const url = await uploadAcademicFile(file, config.table);
         setField(key, url);
+        setFileNames((n) => ({ ...n, [key]: file.name }));
         toast.success("File uploaded.");
       } catch (e) {
         toast.error("Upload failed: " + (e.message || "try pasting a link instead"));
@@ -267,14 +326,16 @@ export function makeAdminAcademicsPage(config) {
                     </select>
                   ) : f.type === "file" ? (
                     <div>
-                      <input className="ap-input" type="file" disabled={fileBusy} onChange={(e) => onPickFile(f.key, e.target.files?.[0])} />
-                      {form[f.key] ? (
-                        <a className="ap-muted" href={form[f.key]} target="_blank" rel="noopener noreferrer" style={{ fontSize: "0.8rem", display: "inline-block", marginTop: 4 }}>
-                          <RiUploadCloud2Line /> attached file — open
-                        </a>
-                      ) : fileBusy ? <span className="ap-muted" style={{ fontSize: "0.8rem" }}>Uploading…</span> : null}
+                      <FileDrop
+                        value={form[f.key]}
+                        name={fileNames[f.key]}
+                        busy={fileBusy}
+                        onFile={(file) => onPickFile(f.key, file)}
+                        onClear={() => { setField(f.key, ""); setFileNames((n) => ({ ...n, [f.key]: "" })); }}
+                      />
+                      <div className="ap-or">or paste a link</div>
                       <input
-                        className="ap-input" style={{ marginTop: 6 }} placeholder="…or paste a file link"
+                        className="ap-input" placeholder="https://… (file link)"
                         value={form[f.key] || ""} onChange={(e) => setField(f.key, e.target.value)}
                       />
                     </div>

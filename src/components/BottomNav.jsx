@@ -8,7 +8,6 @@ import {
   RiDashboardLine,
   RiCalendarCheckLine,
   RiTeamLine,
-  RiUserStarLine,
   RiCustomerService2Line,
   RiMessage2Line,
   RiMoneyDollarCircleLine,
@@ -40,7 +39,6 @@ const MAIN_NAV = [
   { path: "/home", icon: RiDashboardLine, label: "Home" },
   { path: "/attendance", icon: RiCalendarCheckLine, label: "Attendance" },
   { path: "/staff_accounts", icon: RiTeamLine, label: "Staff" },
-  { path: "/staff_assignments", icon: RiUserStarLine, label: "Assignments" },
   { path: "/enquiries", icon: RiCustomerService2Line, label: "Enquiries" },
   { path: "/messages", icon: RiMessage2Line, label: "Messages" },
   { path: "/payments", icon: RiMoneyDollarCircleLine, label: "New Payment" },
@@ -55,8 +53,8 @@ const MAIN_NAV = [
   { path: "/result", icon: RiBarChart2Line, label: "Results" },
   { path: "/result_archive", icon: RiArchiveStackLine, label: "Archive" },
   { path: "/lesson_plans", icon: RiDraftLine, label: "Lessons" },
-  { path: "/notes", icon: RiBookOpenLine, label: "Notes" },
-  { path: "/assignments", icon: RiFileTextLine, label: "Homework" },
+  { path: "/notes", icon: RiBookOpenLine, label: "E-Notes" },
+  { path: "/assignments", icon: RiFileTextLine, label: "Assignments" },
 ];
 
 // Sensitive tools – visible only to super_admins (developers).

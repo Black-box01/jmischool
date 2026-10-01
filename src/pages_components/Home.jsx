@@ -650,7 +650,7 @@ export const Home = () => {
         </Col>
         <Col lg={4}>
           <Panel
-            title="Notes (E-Note)"
+            title="E-Notes"
             icon={<RiBookOpenLine size={18} />}
             tone="#1cc88a"
             chipBg="#e5f8ef"
