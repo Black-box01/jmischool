@@ -4,6 +4,7 @@ import { supabase } from "../supabaseClient.js";
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { abbreviateSubject, getStandardRemarks, normalizeSubjectName, schoolSubjects } from '../utils/subjectUtils';
+import { CLASS_OPTIONS } from '../utils/classOptions';
 import Button from "react-bootstrap/Button";
 import Form from "react-bootstrap/Form";
 import Modal from "react-bootstrap/Modal";
@@ -70,16 +71,10 @@ ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 
 // Function to determine class level group - now using primary grading for all levels including early years
 const getClassLevelGroup = (classKey) => {
-  const lowerClassKey = classKey.toLowerCase();
-  if (lowerClassKey.includes("pre-nursery") || lowerClassKey.includes("nursery") || lowerClassKey.includes("creche")) {
-    return "primary"; // Use primary grading for early years
-  } else if (lowerClassKey.includes("year1") || lowerClassKey.includes("year2") || lowerClassKey.includes("year3") || 
-             lowerClassKey.includes("year4") || lowerClassKey.includes("year5") || lowerClassKey.includes("year6")) {
-    return "primary";
-  } else if (lowerClassKey.includes("year7") || lowerClassKey.includes("year8") || lowerClassKey.includes("year9")) {
-    return "secondary";
-  }
-  return "primary"; // default
+  const lowerClassKey = String(classKey || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const m = lowerClassKey.match(/year(\d+)/);
+  if (m) return Number(m[1]) >= 7 ? "secondary" : "primary";
+  return "primary"; // early years + default
 };
 
 // Resolve the subject list for a class label (used to measure result completeness)
@@ -423,12 +418,8 @@ export default function Result() {
     return matchedKey ? studentIdMap[matchedKey] : null;
   };
 
-  const classOptions = [
-    ...Array.from({ length: 1 }, (_, i) => `Creche`),
-    ...Array.from({ length: 2 }, (_, i) => `PreNursery${i + 1}`),
-    ...Array.from({ length: 2 }, (_, i) => `Nursery${i + 1}`),
-    ...Array.from({ length: 9 }, (_, i) => `Year${i + 1}`)
-  ];
+  // Canonical Creche → Year 12 list (see utils/classOptions.js)
+  const classOptions = CLASS_OPTIONS;
 
   
   useEffect(() => {
@@ -602,22 +593,18 @@ export default function Result() {
 
         const studentClass = studentClassFromDb || studentClassFilter;
 
-        // Normalize class name for subject lookup
+        // Normalize class name for subject lookup (numeric year check so
+        // Year 10-12 don't collapse onto year1 via an includes("year1") test)
         let classKey = studentClass.toLowerCase().replace(/\s+/g, '');
         
-        if (classKey.includes("pre-nursery1")) classKey = "pre-nursery1";
-        else if (classKey.includes("pre-nursery2")) classKey = "pre-nursery2";
-        else if (classKey.includes("pre-nursery")) classKey = "pre-nursery";
-        else if (classKey.includes("nursery")) classKey = "nursery";
-        else if (classKey.includes("year1")) classKey = "year1";
-        else if (classKey.includes("year2")) classKey = "year2";
-        else if (classKey.includes("year3")) classKey = "year3";
-        else if (classKey.includes("year4")) classKey = "year4";
-        else if (classKey.includes("year5")) classKey = "year5";
-        else if (classKey.includes("year6")) classKey = "year6";
-        else if (classKey.includes("year7")) classKey = "year7";
-        else if (classKey.includes("year8")) classKey = "year8";
-        else if (classKey.includes("year9")) classKey = "year9";
+        if (classKey.includes("creche")) classKey = "creche";
+        else if (classKey.includes("prenursery") || classKey.includes("pre-nursery")) {
+          classKey = classKey.endsWith("2") ? "pre-nursery2" : "pre-nursery1";
+        } else if (classKey.includes("nursery")) classKey = "nursery";
+        else {
+          const m = classKey.match(/year(\d+)/);
+          if (m) classKey = `year${Number(m[1])}`;
+        }
 
         const defaultSubjects = schoolSubjects[classKey] || [];
 
@@ -965,20 +952,16 @@ export default function Result() {
     setStudentClassFilter(newClass);
     let classKey = newClass.toLowerCase().replace(/\s+/g, '');
 
-    // For pre-nursery classes, we keep the specific class name instead of mapping to a generic one
-    if (classKey.includes("pre-nursery1")) classKey = "pre-nursery1";
-    else if (classKey.includes("pre-nursery2")) classKey = "pre-nursery2";
-    else if (classKey.includes("pre-nursery")) classKey = "pre-nursery";
-    else if (classKey.includes("nursery")) classKey = "nursery";
-    else if (classKey.includes("year1")) classKey = "year1";
-    else if (classKey.includes("year2")) classKey = "year2";
-    else if (classKey.includes("year3")) classKey = "year3";
-    else if (classKey.includes("year4")) classKey = "year4";
-    else if (classKey.includes("year5")) classKey = "year5";
-    else if (classKey.includes("year6")) classKey = "year6";
-    else if (classKey.includes("year7")) classKey = "year7";
-    else if (classKey.includes("year8")) classKey = "year8";
-    else if (classKey.includes("year9")) classKey = "year9";
+    // Map a class label to its schoolSubjects key; numeric check so Year 10-12
+    // resolve correctly (an includes("year1") test would match year10 first)
+    if (classKey.includes("creche")) classKey = "creche";
+    else if (classKey.includes("prenursery") || classKey.includes("pre-nursery")) {
+      classKey = classKey.endsWith("2") ? "pre-nursery2" : "pre-nursery1";
+    } else if (classKey.includes("nursery")) classKey = "nursery";
+    else {
+      const m = classKey.match(/year(\d+)/);
+      if (m) classKey = `year${Number(m[1])}`;
+    }
 
     const newSubjects = schoolSubjects[classKey] || [];
     setSubjects(newSubjects);

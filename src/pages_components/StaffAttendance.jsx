@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from "react";
 import { supabase } from "../supabaseClient.js";
+import { CLASS_OPTIONS, canonClass } from "../utils/classOptions";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import {
@@ -76,7 +77,8 @@ const AttendanceRecords = () => {
     init();
   }, []);
 
-  // distinct classes so the student view can be filtered by class
+  // raw distinct classes — maps the canonical dropdown labels back onto
+  // stored case variants ("YEAR 7" vs "Year 7") for the server-side filter
   useEffect(() => {
     if (!allowed) return;
     let active = true;
@@ -107,7 +109,11 @@ const AttendanceRecords = () => {
         // real last day of month — "-31" breaks short months (date out of range)
         q = q.gte("date", `${month}-01`).lte("date", endOfMonth(month));
       }
-      if (isStudent && classFilter) q = q.eq("class", classFilter);
+      if (isStudent && classFilter) {
+        // stored rows may use any casing of the label; match all of them
+        const variants = classes.filter((c) => canonClass(c) === classFilter);
+        q = q.in("class", variants.length ? variants : [classFilter]);
+      }
       // filter by student/staff name across all pages (case-insensitive partial match)
       if (nameSearch) q = q.ilike(nameCol, `%${nameSearch.replace(/[%,]/g, "")}%`);
       const { data, error } = await q;
@@ -119,7 +125,7 @@ const AttendanceRecords = () => {
     } finally {
       setLoading(false);
     }
-  }, [allowed, who, isStudent, table, nameCol, page, month, day, classFilter, nameSearch]);
+  }, [allowed, who, isStudent, table, nameCol, page, month, day, classFilter, nameSearch, classes]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -224,7 +230,7 @@ const AttendanceRecords = () => {
               <select className="ap-input" value={classFilter}
                 onChange={(e) => { setClassFilter(e.target.value); setPage(0); }}>
                 <option value="">All classes</option>
-                {classes.map((c) => (<option key={c} value={c}>{c}</option>))}
+                {CLASS_OPTIONS.map((c) => (<option key={c} value={c}>{c}</option>))}
               </select>
             </div>
           )}

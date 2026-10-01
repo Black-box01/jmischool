@@ -453,7 +453,7 @@ export default function Enquiries() {
                   onChange={(e) => setNoteText(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && addNote()}
                 />
-                <button type="button" className="ap-btn" onClick={addNote} disabled={busy || !noteText.trim()}>
+                <button type="button" className="ap-btn ghost" onClick={addNote} disabled={busy || !noteText.trim()}>
                   <RiAddLine /> Add
                 </button>
               </div>

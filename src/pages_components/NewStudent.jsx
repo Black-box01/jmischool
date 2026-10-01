@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import { NavbarComponent } from "../components/Navbar";
 import { supabase } from "../supabaseClient";
+import { CLASS_OPTIONS } from "../utils/classOptions";
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { sendEmailNotification } from "../api/emailNotificationService";
@@ -105,10 +106,8 @@ export default function NewStudent() {
     initializeData();
   }, [router]);
 
-  const classOptions = [
-    "Creche", "PreNursery1", "PreNursery2", "Nursery 1", "Nursery 2", "Year 1", "Year 2", "Year 3", "Year 4", "Year 5", "Year 6",
-    "Year 7", "Year 8", "Year 9", "Year 10", "Year 11", "Year 12"
-  ];
+  // Canonical Creche → Year 12 list (see utils/classOptions.js)
+  const classOptions = CLASS_OPTIONS;
 
   const sexOptions = ["Male", "Female"];
 

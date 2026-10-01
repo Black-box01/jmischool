@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { supabase } from "../supabaseClient.js";
+import { CLASS_OPTIONS, canonClass, canonicalizeClasses } from "../utils/classOptions";
 import { Container, Row, Col, Card, Form, Button, Table, Spinner, Badge } from "react-bootstrap";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -167,7 +168,8 @@ export default function ResultHistory() {
     [rows]
   );
   const classes = useMemo(
-    () => Array.from(new Set(rows.map((r) => r.studentClass).filter((c) => c && c !== "—"))).sort(),
+    // full canonical list (Creche → Year 12) plus any legacy labels in the archive
+    () => canonicalizeClasses([...CLASS_OPTIONS, ...rows.map((r) => r.studentClass).filter((c) => c && c !== "—")]),
     [rows]
   );
 
@@ -175,7 +177,7 @@ export default function ResultHistory() {
     const q = search.trim().toLowerCase();
     return rows.filter((r) => {
       if (sessionFilter && r.session !== sessionFilter) return false;
-      if (classFilter && r.studentClass !== classFilter) return false;
+      if (classFilter && canonClass(r.studentClass) !== classFilter) return false;
       if (q) {
         const hay = `${r.studentName} ${r.studentClass} ${r.studentId}`.toLowerCase();
         if (!hay.includes(q)) return false;

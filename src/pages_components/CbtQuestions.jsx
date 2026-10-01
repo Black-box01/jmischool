@@ -9,6 +9,7 @@ import Modal from 'react-bootstrap/Modal';
 import { sendEmailNotification } from '../api/emailNotificationService';
 import { logAction } from '../api/auditLog';
 import { schoolSubjects } from '../utils/subjectUtils';
+import { CLASS_OPTIONS, canonClass } from '../utils/classOptions';
 import {
   RiAddLine,
   RiDownloadLine,
@@ -977,7 +978,7 @@ ${questionsList}`;
 
   const visibleQuestions = (cbtQuestions || []).filter((q) => {
     if (purposeFilter && q.purpose !== purposeFilter) return false;
-    if (classFilter && q.class !== classFilter) return false;
+    if (classFilter && canonClass(q.class) !== classFilter) return false;
     if (subjectFilter && !q.subject?.toLowerCase().includes(subjectFilter.toLowerCase())) return false;
     if (termFilter && q.term !== termFilter) return false;
     if (sessionTypeFilter && q.sessionType !== sessionTypeFilter) return false;
@@ -1068,20 +1069,9 @@ ${questionsList}`;
               aria-label="Class filter"
             >
               <option value="">All Classes</option>
-              <option value="Creche">Creche</option>
-              <option value="PreNursery1">Pre-Nursery 1</option>
-              <option value="PreNursery2">Pre-Nursery 2</option>
-              <option value="Nursery1">Nursery 1</option>
-              <option value="Nursery2">Nursery 2</option>
-              <option value="Year 1">Year 1</option>
-              <option value="Year 2">Year 2</option>
-              <option value="Year 3">Year 3</option>
-              <option value="Year 4">Year 4</option>
-              <option value="Year 5">Year 5</option>
-              <option value="Year 6">Year 6</option>
-              <option value="Year 7">Year 7</option>
-              <option value="Year 8">Year 8</option>
-              <option value="Year 9">Year 9</option>
+              {CLASS_OPTIONS.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
             </Form.Select>
             <Form.Select
               value={termFilter}
@@ -1345,20 +1335,9 @@ ${questionsList}`;
                 
               >
                 <option value="">Select class</option>
-                <option value="Creche">Creche</option>
-                <option value="PreNursery1">Pre-Nursery 1</option>
-                <option value="PreNursery2">Pre-Nursery 2</option>
-                <option value="Nursery1">Nursery 1</option>
-                <option value="Nursery2">Nursery 2</option>
-                <option value="Year 1">Year 1</option>
-                <option value="Year 2">Year 2</option>
-                <option value="Year 3">Year 3</option>
-                <option value="Year 4">Year 4</option>
-                <option value="Year 5">Year 5</option>
-                <option value="Year 6">Year 6</option>
-                <option value="Year 7">Year 7</option>
-                <option value="Year 8">Year 8</option>
-                <option value="Year 9">Year 9</option>
+                {CLASS_OPTIONS.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
               </Form.Select>
             </Form.Group>
             <Form.Group controlId="formTerm">

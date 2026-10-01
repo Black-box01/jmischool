@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Bar, Pie, Line, Doughnut } from "react-chartjs-2";
 import { supabase } from "../supabaseClient";
+import { CLASS_OPTIONS } from "../utils/classOptions";
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -27,18 +28,12 @@ ChartJS.register(
   Title
 );
 
-const gradeLabels = [
-  "Daycare",
-  "PreNursery1",
-  "PreNursery2",
-  "Nursery 1",
-  "Nursery 2",
-  "Year 1",
-  "Year 2",
-  "Year 3",
-  "Year 4",
-  "Year 5"
-];
+// Legacy label kept ahead of the canonical Creche → Year 12 list
+const gradeLabels = ["Daycare", ...CLASS_OPTIONS];
+
+// Stored class values vary in case/spacing ("YEAR 7", "nursery1"), so match
+// on a stripped-lowercase key instead of raw string equality.
+const classKey = (v) => String(v || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 const AdminDashboardGraphs = () => {
   const [students, setStudents] = useState([]);
@@ -66,7 +61,7 @@ const AdminDashboardGraphs = () => {
 
   // 1. Students by Grade (Bar)
   const studentsByGrade = gradeLabels.map(
-    (label) => students.filter((s) => s.class === label).length
+    (label) => students.filter((s) => classKey(s.class) === classKey(label)).length
   );
 
   // 2. Payment Status (Pie)

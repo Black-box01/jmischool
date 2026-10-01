@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 // import { NavbarComponent } from '../components/Navbar'; // Unused import removed
 import { useRouter } from "next/router";
 import { supabase } from '../supabaseClient';
+import { CLASS_OPTIONS } from '../utils/classOptions';
 import '../styles/settings.css';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
@@ -285,11 +286,8 @@ const processImages = async (contentArray) => {
 };
 
 // ---------- F3/F5: Start New Session (archive results + optional promotion) ----------
-const CLASS_SEQUENCE = [
-  'Creche', 'PreNursery1', 'PreNursery2', 'Nursery 1', 'Nursery 2',
-  'Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Year 6',
-  'Year 7', 'Year 8', 'Year 9', 'Year 10', 'Year 11', 'Year 12',
-];
+// Promotion order comes from the shared canonical list (utils/classOptions.js).
+const CLASS_SEQUENCE = CLASS_OPTIONS;
 
 const [showSessionModal, setShowSessionModal] = useState(false);
 const [newSessionLabel, setNewSessionLabel] = useState('');

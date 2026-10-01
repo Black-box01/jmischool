@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { supabase } from "../supabaseClient.js";
+import { CLASS_OPTIONS, canonClass, canonicalizeClasses } from "../utils/classOptions";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { Button, Form, Spinner } from "react-bootstrap";
@@ -171,7 +172,9 @@ const AttendanceTaker = () => {
       .from("jmis_attendance")
       .select("id, check_out_time")
       .eq("student_name", name)
-      .eq("class", className)
+      // class labels are stored with inconsistent casing; ilike without
+      // wildcards is a case-insensitive equality match
+      .ilike("class", String(className || "").replace(/[%,]/g, ""))
       .eq("date", today)
       .maybeSingle();
 
@@ -343,7 +346,7 @@ const AttendanceTaker = () => {
     }
     setSubmitting(true);
     try {
-      const match = studentNames.find((s) => s.name === manualName && s.class === manualClass);
+      const match = studentNames.find((s) => s.name === manualName && canonClass(s.class) === canonClass(manualClass));
       await markStudentPresent(
         { id: match?.id, name: manualName, className: manualClass },
         "manual",
@@ -548,15 +551,16 @@ const AttendanceTaker = () => {
     );
   }
 
-  const classesList = [...new Set(studentNames.map((s) => s.class))].filter(Boolean).sort();
-  const namesForClass = manualClass ? studentNames.filter((s) => s.class === manualClass) : studentNames;
+  // full canonical list (Creche → Year 12) plus any legacy labels in the data
+  const classesList = canonicalizeClasses([...CLASS_OPTIONS, ...studentNames.map((s) => s.class)]);
+  const namesForClass = manualClass ? studentNames.filter((s) => canonClass(s.class) === canonClass(manualClass)) : studentNames;
   const activeStaff = staffList.filter((s) => (s.status || "active") === "active");
   // name|class -> "in" (still inside) | "out" (signed out) for today's rows
   const studentState = {};
-  todayList.forEach((r) => { studentState[`${r.student_name}|${r.class}`] = r.check_out_time ? "out" : "in"; });
+  todayList.forEach((r) => { studentState[`${r.student_name}|${canonClass(r.class)}`] = r.check_out_time ? "out" : "in"; });
   const staffState = {};
   todayStaff.forEach((r) => { staffState[r.staff_name] = r.check_out_time ? "out" : "in"; });
-  const manualSelectedState = manualName && manualClass ? studentState[`${manualName}|${manualClass}`] : undefined;
+  const manualSelectedState = manualName && manualClass ? studentState[`${manualName}|${canonClass(manualClass)}`] : undefined;
   const staffSelectedState = selectedStaff ? staffState[staffList.find((s) => s.id === selectedStaff)?.name] : undefined;
 
   return (
@@ -626,7 +630,7 @@ const AttendanceTaker = () => {
                     onChange={(e) => {
                       setManualClass(e.target.value);
                       // keep the name selection only if it still belongs to the new class
-                      if (manualName && !studentNames.some((s) => s.name === manualName && (!e.target.value || s.class === e.target.value))) {
+                      if (manualName && !studentNames.some((s) => s.name === manualName && (!e.target.value || canonClass(s.class) === canonClass(e.target.value)))) {
                         setManualName("");
                       }
                     }}

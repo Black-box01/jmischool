@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Modal, Button } from "react-bootstrap";
 import { supabase } from "../supabaseClient.js";
+import { CLASS_OPTIONS, canonClass } from "../utils/classOptions";
 import { logAction } from "../api/auditLog.js";
 import { schoolSubjects } from "../utils/subjectUtils.js";
 import { ToastContainer, toast } from "react-toastify";
@@ -19,12 +20,8 @@ import {
   RiErrorWarningLine,
 } from "react-icons/ri";
 
-// Canonical class list (matches Setting.jsx CLASS_SEQUENCE / Year 1-12 naming).
-const CLASSES = [
-  "Creche", "PreNursery1", "PreNursery2", "Nursery 1", "Nursery 2",
-  "Year 1", "Year 2", "Year 3", "Year 4", "Year 5", "Year 6",
-  "Year 7", "Year 8", "Year 9", "Year 10", "Year 11", "Year 12",
-];
+// Canonical class list — shared single source of truth (utils/classOptions.js).
+const CLASSES = CLASS_OPTIONS;
 
 // Every subject the school teaches (union of all class subject lists).
 const ALL_SUBJECTS = Array.from(new Set(Object.values(schoolSubjects).flat())).sort();
@@ -136,15 +133,10 @@ export default function StaffAssignments() {
     [staffMap]
   );
 
-  const classes = useMemo(
-    () => Array.from(new Set(rows.map((r) => r.class).filter(Boolean))).sort(),
-    [rows]
-  );
-
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
     return rows.filter((r) => {
-      if (clsFilter && r.class !== clsFilter) return false;
+      if (clsFilter && canonClass(r.class) !== clsFilter) return false;
       if (staffFilter && r.staff_id !== staffFilter) return false;
       if (!q) return true;
       const hay = `${staffName(r.staff_id)} ${r.class} ${r.subject || ""} ${r.assignment_type} ${r.academic_session || ""}`.toLowerCase();
@@ -184,7 +176,7 @@ export default function StaffAssignments() {
         </select>
         <select className="ap-input" value={clsFilter} onChange={(e) => setClsFilter(e.target.value)}>
           <option value="">All classes</option>
-          {classes.map((c) => <option key={c} value={c}>{c}</option>)}
+          {CLASSES.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
         <button className="ap-btn ghost" onClick={load}><RiRefreshLine /> Refresh</button>
       </div>

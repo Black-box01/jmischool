@@ -8,6 +8,7 @@
 
 import React, { useEffect, useState, useMemo } from "react";
 import { supabase } from "../supabaseClient.js";
+import { CLASS_OPTIONS, canonClass } from "../utils/classOptions";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import {
@@ -95,16 +96,11 @@ export default function SecretaryView() {
     load();
   }, [allowed]);
 
-  const classOptions = useMemo(
-    () => [...new Set(students.map((s) => s.class).filter(Boolean))].sort(),
-    [students]
-  );
-
   const filteredStudents = useMemo(() => {
     const q = search.toLowerCase();
     return students.filter(
       (s) =>
-        (!classFilter || s.class === classFilter) &&
+        (!classFilter || canonClass(s.class) === classFilter) &&
         (!q || (s.name || "").toLowerCase().includes(q) || (s.class || "").toLowerCase().includes(q))
     );
   }, [students, search, classFilter]);
@@ -183,7 +179,7 @@ export default function SecretaryView() {
           {tab === "students" && (
             <select className="ap-input" value={classFilter} onChange={(e) => setClassFilter(e.target.value)} style={{ maxWidth: 220 }}>
               <option value="">All classes</option>
-              {classOptions.map((c) => <option key={c} value={c}>{c}</option>)}
+              {CLASS_OPTIONS.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           )}
           <div style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
