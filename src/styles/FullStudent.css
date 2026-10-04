@@ -254,6 +254,17 @@ html[data-theme="dark"] .fs-badge.female { background: rgba(255, 123, 133, 0.16)
 
 .fs-btn.del:hover { background: rgba(240, 83, 94, 0.2); }
 
+.fs-btn.sign-in {
+  background: rgba(13, 110, 195, 0.10);
+  color: #0d6ec3;
+  border-color: rgba(13, 110, 195, 0.25);
+}
+
+.fs-btn.sign-in:hover { background: rgba(13, 110, 195, 0.2); }
+.fs-btn.sign-in:disabled { opacity: 0.5; cursor: not-allowed; }
+
+html[data-theme="dark"] .fs-btn.sign-in { background: rgba(90, 165, 235, 0.16); color: #6cb0f0; border-color: rgba(90, 165, 235, 0.35); }
+
 html[data-theme="dark"] .fs-btn.edit { background: rgba(78, 159, 56, 0.16); color: #7cc95e; border-color: rgba(78, 159, 56, 0.35); }
 html[data-theme="dark"] .fs-btn.del { color: #ff7b85; }
 

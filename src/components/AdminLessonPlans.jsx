@@ -12,6 +12,7 @@ import {
   emptyPlan, listPlans, savePlan, deletePlan, setReview, REVIEW_STATUSES,
 } from "../utils/lessonPlanApi.js";
 import LessonPlanDoc from "./LessonPlanDoc.jsx";
+import { exportLessonPlanToDocx } from "../utils/lessonPlanDocx.js";
 import "../styles/AdminPages.css";
 import {
   RiDraftLine,
@@ -25,6 +26,7 @@ import {
   RiDeleteBinLine,
   RiDeleteBackLine,
   RiSaveLine,
+  RiFileTextLine,
 } from "react-icons/ri";
 
 const STATUS_BADGE = { approved: "ok", reviewed: "info", revision: "warn", pending: "neutral" };
@@ -145,6 +147,17 @@ export default function AdminLessonPlans() {
     finally { setDeleting(false); }
   };
 
+  // Save a single plan to the user's device as a Word (.docx) file that mirrors
+  // the printable LessonPlanDoc layout.
+  const downloadDocx = async (plan) => {
+    try {
+      await exportLessonPlanToDocx(plan, { name: "Jeshurun Montessori International School", location: "Abuja-Ode · Jebba-Oko · Oyo State", logo: "/logo.jpg" });
+      toast.success("Lesson plan saved as DOCX.");
+    } catch (e) {
+      toast.error("DOCX export failed: " + (e?.message || e));
+    }
+  };
+
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
     return rows.filter((r) => {
@@ -221,6 +234,7 @@ export default function AdminLessonPlans() {
                     <td className="text-end">
                       <span className={"ap-badge " + (STATUS_BADGE[r.review_status] || "neutral")} style={{ marginRight: 8 }}>{r.review_status || "pending"}</span>
                       <button className="ap-btn sm ghost" title="Preview / Print" onClick={() => setPreview(r)}><RiEyeLine /> Preview</button>{" "}
+                      <button className="ap-btn sm ghost" title="Download as Word (.docx)" onClick={() => downloadDocx(r)}><RiFileTextLine /> DOCX</button>{" "}
                       <button className="ap-btn sm ghost" title="Edit" onClick={() => openEdit(r)}><RiEditLine /> Edit</button>{" "}
                       <button className="ap-btn sm red" title="Delete" onClick={() => setPendingDelete(r)}><RiDeleteBinLine /> Delete</button>
                     </td>
@@ -335,6 +349,7 @@ export default function AdminLessonPlans() {
             <b>Lesson Plan Preview</b>
             <div>
               <button className="ap-btn primary" onClick={() => window.print()}><RiPrinterLine /> Print / Save as PDF</button>
+              <button className="ap-btn ghost" onClick={() => downloadDocx(preview)}><RiFileTextLine /> Save as DOCX</button>
               <button className="ap-btn ghost" onClick={() => setPreview(null)}><RiCloseLine /> Close</button>
             </div>
           </div>

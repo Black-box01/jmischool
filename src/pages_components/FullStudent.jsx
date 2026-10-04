@@ -20,6 +20,7 @@ import {
   RiSaveLine,
   RiCloseLine,
   RiKey2Line,
+  RiLoginBoxLine,
 } from "react-icons/ri";
 import "../styles/FullStudent.css";
 // EMAIL FUNCTIONALITY COMMENTED OUT FOR VERCEL DEPLOYMENT
@@ -39,6 +40,7 @@ export default function FullStudent() {
   const [teacherAuth, setTeacherAuth] = useState([]);
   const [students, setStudents] = useState([]);
   const [editingStudent, setEditingStudent] = useState(null); // student row open in the edit modal
+  const [impersonateStudent, setImpersonateStudent] = useState(null); // student pending "Sign in as Student" confirm
   const [updatedData, setUpdatedData] = useState({});
   const [filter, setFilter] = useState("");
   const [enlargedImage, setEnlargedImage] = useState(null); // State for enlarged image view
@@ -160,6 +162,35 @@ export default function FullStudent() {
       devAuth.some(auth => auth.email === user?.email)
     ))
   );
+
+  // Call a service-role API route with the signed-in admin's bearer token.
+  const api = async (url, method, body) => {
+    const { data: { session: sess } } = await supabase.auth.getSession();
+    const res = await fetch(url, {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${sess?.access_token || ""}`,
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.error || `Request failed (${res.status})`);
+    return json;
+  };
+
+  const doImpersonate = async (row) => {
+    if (!row) return;
+    try {
+      const { url } = await api(`/api/student-accounts/${row.id}/impersonate`, "POST");
+      const w = window.open(url, "_blank");
+      if (!w) toast.error("Pop-up blocked — allow pop-ups for this site and try again.");
+    } catch (e) {
+      toast.error(e.message);
+    } finally {
+      setImpersonateStudent(null);
+    }
+  };
 
   const handleEditClick = (student) => {
     setEditingStudent(student);
@@ -677,6 +708,16 @@ Student Class: ${studentData.class}`;
                       </>
                     )}
                     <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                      {(isAdminUser || isDevUser) && (
+                        <button
+                          onClick={() => setImpersonateStudent(student)}
+                          disabled={!student.token}
+                          title={student.token ? "Open the student portal as this student in a new tab" : "This student has no access token yet"}
+                          className="fs-btn sign-in"
+                        >
+                          <RiLoginBoxLine /> Sign in
+                        </button>
+                      )}{" "}
                       {isAdminUser ? (
                         <>
                           <button onClick={() => handleEditClick(student)} className="fs-btn edit">
@@ -687,7 +728,7 @@ Student Class: ${studentData.class}`;
                           </button>
                         </>
                       ) : (
-                        <span className="fs-muted">—</span>
+                        !isDevUser && <span className="fs-muted">—</span>
                       )}
                     </td>
                   </tr>
@@ -834,6 +875,38 @@ Student Class: ${studentData.class}`;
           <button className="fs-save" onClick={handleSaveClick} disabled={saving}>
             {saving ? <span className="spinner-border spinner-border-sm" role="status" /> : <RiSaveLine />}
             {saving ? "Saving…" : "Save Changes"}
+          </button>
+        </Modal.Footer>
+      </Modal>
+
+      {/* ---------- "Sign in as Student" confirmation (non-destructive preview) ---------- */}
+      <Modal
+        show={!!impersonateStudent}
+        onHide={() => setImpersonateStudent(null)}
+        centered
+        contentClassName="fs-modal-content"
+      >
+        <Modal.Header className="fs-modal-head" closeButton closeVariant="white">
+          <Modal.Title>
+            <div className="t">Open student portal as {impersonateStudent?.name}</div>
+            <div className="s">{impersonateStudent?.class}</div>
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body className="fs-modal-body">
+          <p style={{ margin: 0 }}>
+            This opens the Student Portal in a new browser tab signed in as{" "}
+            <b>{impersonateStudent?.name}</b>. Their results, attendance and profile
+            open exactly as the student would see them. It is a live view, so actions
+            here (e.g. checking a result) affect the student's real record. Their access
+            token is unchanged. Close the tab when done.
+          </p>
+        </Modal.Body>
+        <Modal.Footer className="fs-modal-foot">
+          <button className="fs-cancel" onClick={() => setImpersonateStudent(null)}>
+            <RiCloseLine className="me-1" /> Cancel
+          </button>
+          <button className="fs-save" onClick={() => doImpersonate(impersonateStudent)}>
+            <RiLoginBoxLine /> Open as student
           </button>
         </Modal.Footer>
       </Modal>

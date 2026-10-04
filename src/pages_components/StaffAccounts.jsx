@@ -34,6 +34,7 @@ import {
   RiUploadLine,
   RiFileCopyLine,
   RiLoader4Line,
+  RiLoginBoxLine,
 } from "react-icons/ri";
 import "../styles/AdminPages.css";
 import { fetchAuthRoles, isAdmin, isDev } from "../utils/authUtils";
@@ -327,6 +328,30 @@ export default function StaffAccounts() {
     });
   };
 
+  // Open the staff portal as this person in a NEW TAB (server mints a one-time
+  // Supabase magiclink token; nothing about their password or session changes).
+  const doImpersonate = async (row) => {
+    try {
+      const { url } = await api(`/api/staff-accounts/${row.id}/impersonate`, "POST");
+      const w = window.open(url, "_blank");
+      if (!w) toast.error("Pop-up blocked — allow pop-ups for this site and try again.");
+    } catch (e) {
+      toast.error(e.message);
+    }
+  };
+
+  const handleImpersonate = (row) => {
+    askConfirm({
+      title: "Open staff portal as " + row.name,
+      message:
+        `This opens the Staff Portal in a new browser tab signed in as ${row.name}. `
+        + "Their own session and password are unchanged. Close the tab when done.",
+      confirmText: "Yes, open as staff",
+      tone: "blue",
+      action: () => doImpersonate(row),
+    });
+  };
+
   const doStatus = async (row, status) => {
     try {
       const { staff: updated } = await api(`/api/staff-accounts/${row.id}`, "PATCH", { action: "set_status", status });
@@ -585,6 +610,9 @@ export default function StaffAccounts() {
                             </button>
                             <button className="ap-btn sm ghost" title="Generate a new temporary password" onClick={() => handleResetPassword(s)} disabled={!s.auth_user_id}>
                               <RiKeyLine /> Reset Password
+                            </button>
+                            <button className="ap-btn sm ghost" title="Open the staff portal as this person in a new tab" onClick={() => handleImpersonate(s)} disabled={!s.auth_user_id}>
+                              <RiLoginBoxLine /> Sign in as Staff
                             </button>
                             {(s.status || "active") === "active" ? (
                               <>
