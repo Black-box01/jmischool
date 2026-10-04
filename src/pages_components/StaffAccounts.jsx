@@ -2,8 +2,12 @@
 
 // StaffAccounts — admin provisioning of staff records + portal logins
 // (requirement 10). Creating an account makes a Supabase auth user (via the
-// service-role API route), shows the auto-generated default password ONCE,
-// and stores the staff row with staff_no auto-filled by a DB trigger.
+// service-role API route), shows the auto-generated default password, and
+// stores the staff row with staff_no auto-filled by a DB trigger.
+// Developers (super_admin) additionally get a Password column holding the
+// password on record for every staff member, read from jmis_staff_credentials
+// through /api/staff-credentials. That route enforces the developer check —
+// the isDev test below only decides whether to ask for the list at all.
 // Admins can also reset passwords and block/suspend/activate staff here;
 // blocked staff are force-signed-out of the staff portal server-side.
 // Only admins/developers may open this page (secretary and staff cannot).
@@ -77,6 +81,12 @@ export default function StaffAccounts() {
   // one-time password modal
   const [pwModal, setPwModal] = useState({ show: false, password: "", title: "" });
 
+  // Developer-only: the password issued to each staff member, keyed by staff id.
+  // A staff member with no entry has changed their own password, so we no longer
+  // have anything true to show for them.
+  const [creds, setCreds] = useState({});
+  const [credsErr, setCredsErr] = useState("");
+
   // custom confirmation modal — { show, title, message, confirmText, tone, action }
   // tone: confirm button style (green | blue | red | amber); action runs on Confirm
   const [confirm, setConfirm] = useState(null);
@@ -95,6 +105,9 @@ export default function StaffAccounts() {
 
   const email = user?.user_metadata?.email;
   const allowed = isAdmin(email, roles.adminEmails) || isDev(email, roles.devEmails);
+  // Passwords are narrower than page access: only developers see them, and
+  // requireDevCaller on the server re-checks it independently of this flag.
+  const showPasswords = isDev(email, roles.devEmails);
   const actorRole = "admin"; // audit convention in this codebase (devs are not logged)
 
   useEffect(() => {
@@ -116,6 +129,7 @@ export default function StaffAccounts() {
   useEffect(() => {
     if (!allowed) return;
     loadStaff();
+    if (showPasswords) loadCredentials();
     supabase.from("jmis_settings").select("session").limit(1).then(({ data }) => {
       if (data?.[0]?.session) setSession(data[0].session);
     });
@@ -153,6 +167,26 @@ export default function StaffAccounts() {
     const json = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(json.error || `Request failed (${res.status})`);
     return json;
+  };
+
+  // Developers only: read back the passwords we issued. A non-dev calling this
+  // gets 403 from the route, so the column simply has no values to show.
+  const loadCredentials = async () => {
+    try {
+      const { credentials } = await api("/api/staff-credentials", "GET");
+      const map = {};
+      (credentials || []).forEach((c) => {
+        if (c?.staff_id) map[c.staff_id] = c;
+      });
+      setCreds(map);
+      setCredsErr("");
+    } catch (e) {
+      setCreds({});
+      // Most likely the credential table has not been created yet. Surface the
+      // route's message instead of letting every row claim "changed by staff".
+      setCredsErr(e.message);
+      toast.warn(e.message);
+    }
   };
 
   // Validate a chosen/dropped image and stage it for upload on save.
@@ -242,6 +276,7 @@ export default function StaffAccounts() {
           password: tempPassword,
           title: `Portal login created for ${created.name}${created.staff_no ? ` (${created.staff_no})` : ""}`,
         });
+        if (showPasswords) loadCredentials();
       }
       setFormOpen(false);
     } catch (e) {
@@ -261,7 +296,7 @@ export default function StaffAccounts() {
       title: editing ? "Save changes" : "Create staff account",
       message: editing
         ? `Update the profile for ${form.name.trim()}? Changes take effect immediately, including on the staff portal.`
-        : `Create the staff record for ${form.name.trim()} and a staff portal login? A system-generated password will be shown once after saving.`,
+        : `Create the staff record for ${form.name.trim()} and a staff portal login? A system-generated password will be shown after saving.`,
       confirmText: editing ? "Yes, save changes" : "Yes, create account",
       tone: "green",
       action: doSave,
@@ -276,6 +311,7 @@ export default function StaffAccounts() {
         recordId: row.id, details: { name: row.name },
       });
       setPwModal({ show: true, password: tempPassword, title: `New password for ${row.name}` });
+      if (showPasswords) loadCredentials();
     } catch (e) {
       toast.error(e.message);
     }
@@ -320,12 +356,14 @@ export default function StaffAccounts() {
     });
   };
 
-  const copyPassword = () => {
+  const copyText = (text, label) => {
     navigator.clipboard
-      .writeText(pwModal.password)
-      .then(() => toast.success("Copied to clipboard"))
+      .writeText(text || "")
+      .then(() => toast.success(label ? `Copied ${label}'s password` : "Copied to clipboard"))
       .catch(() => toast.error("Select and copy manually"));
   };
+
+  const copyPassword = () => copyText(pwModal.password);
 
   const doDeleteStaff = async (row) => {
     try {
@@ -444,6 +482,12 @@ export default function StaffAccounts() {
           </select>
         </div>
 
+        {showPasswords && credsErr && (
+          <div className="ap-hint" style={{ margin: "0 0 10px", display: "flex", alignItems: "center", gap: 6, color: "#a13834" }}>
+            <RiErrorWarningLine /> {credsErr}
+          </div>
+        )}
+
         {loadingData ? (
           <div className="ap-loading">
             <div className="ap-spinner" />
@@ -469,6 +513,7 @@ export default function StaffAccounts() {
                       <th>Role</th>
                       <th>Class &amp; Subjects</th>
                       <th>Contact</th>
+                      {showPasswords && <th style={{ minWidth: 190 }}>Password</th>}
                       <th>Status</th>
                       <th style={{ minWidth: 320 }}>Actions</th>
                     </tr>
@@ -504,6 +549,32 @@ export default function StaffAccounts() {
                           <div style={{ fontSize: "0.85rem" }}>{s.email || "—"}</div>
                           <div className="ap-hint">{s.phone || ""}</div>
                         </td>
+                        {showPasswords && (
+                          <td>
+                            {creds[s.id] ? (
+                              <>
+                                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                                  <code style={{ fontSize: "0.8rem", fontWeight: 800, background: "var(--container-bg, #f1f5f9)", padding: "4px 8px", borderRadius: 7, whiteSpace: "nowrap" }}>
+                                    {creds[s.id].password}
+                                  </code>
+                                  <button className="ap-btn sm ghost" title="Copy this password" onClick={() => copyText(creds[s.id].password, s.name)}>
+                                    <RiFileCopyLine />
+                                  </button>
+                                </div>
+                                <div className="ap-hint">
+                                  {creds[s.id].set_at ? `issued ${new Date(creds[s.id].set_at).toLocaleDateString()}` : "on record"}
+                                  {creds[s.id].set_by ? ` · by ${creds[s.id].set_by}` : ""}
+                                </div>
+                              </>
+                            ) : credsErr ? (
+                              <span className="ap-hint" title={credsErr}>unavailable</span>
+                            ) : s.auth_user_id ? (
+                              <span className="ap-badge neutral" title="They set their own password on the staff portal, so nothing is stored for them">changed by staff</span>
+                            ) : (
+                              <span className="ap-hint">no portal login</span>
+                            )}
+                          </td>
+                        )}
                         <td>{statusBadge(s.status)}</td>
                         <td>
                           {/* Grid keeps every action on one horizontal row (2 cols)
@@ -636,7 +707,8 @@ export default function StaffAccounts() {
           </div>
           {!editing && (
             <p className="ap-hint" style={{ marginTop: 12 }}>
-              A portal login will be created with a system-generated default password shown once after saving.
+              A portal login will be created with a system-generated default password shown after saving.
+              {showPasswords && " Developers can read it again in the Password column."}
             </p>
           )}
         </Modal.Body>
@@ -654,7 +726,12 @@ export default function StaffAccounts() {
           <Modal.Title style={{ fontSize: "1.05rem", fontWeight: 800 }}>{pwModal.title}</Modal.Title>
         </Modal.Header>
         <Modal.Body className="ap-modal-body">
-          <p style={{ margin: "0 0 10px" }}>Share this temporary password with the staff member. It is shown <b>only once</b> — use Reset Password to issue a new one later.</p>
+          <p style={{ margin: "0 0 10px" }}>
+            Share this temporary password with the staff member.
+            {showPasswords
+              ? " Developers also see it in the Password column until the staff member sets their own — at which point it is forgotten here."
+              : " It is shown here only; use Reset Password to issue a new one later."}
+          </p>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <code style={{ fontSize: "1.15rem", fontWeight: 800, background: "var(--container-bg, #f1f5f9)", padding: "10px 16px", borderRadius: 10, letterSpacing: 1 }}>{pwModal.password}</code>
             <button className="ap-btn ghost" onClick={copyPassword}><RiFileCopyLine /> Copy</button>

@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server';
 import { requireAdminCaller, serviceClient, generateTempPassword } from '@/src/utils/serverAdminAuth';
+import { saveStaffCredential } from '@/src/utils/staffCredentials';
 
 // POST /api/staff-accounts — admin creates a staff member + portal login.
 // The Supabase auth user is created with the service-role key (never exposed
-// to the browser); the auto-generated default password is returned ONCE to
-// the admin UI to hand to the staff member. Body:
+// to the browser); the auto-generated default password is returned to the
+// admin UI AND recorded in jmis_staff_credentials, which only a developer can
+// read back (see GET /api/staff-credentials). It is forgotten the moment the
+// staff member sets their own password. Body:
 // { name, sex, address, class_assigned, designation, department, subjects[],
 //   email, phone, profile_pic? }
 export async function POST(request: Request) {
@@ -63,6 +66,16 @@ export async function POST(request: Request) {
       try { await admin.auth.admin.deleteUser(created.user.id); } catch { /* best effort */ }
       return NextResponse.json({ error: 'Failed to save staff record: ' + insertErr.message }, { status: 500 });
     }
+
+    // Record the issued password for the developer-only column. Best effort:
+    // the login already works, so a credential-store hiccup must not fail the
+    // create (the password is still shown in the response).
+    await saveStaffCredential(admin, {
+      staffId: staffRow.id,
+      email,
+      password: tempPassword,
+      setBy: caller.email,
+    });
 
     return NextResponse.json({ staff: staffRow, tempPassword });
   } catch (error: any) {

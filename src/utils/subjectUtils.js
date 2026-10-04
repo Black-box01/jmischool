@@ -395,3 +395,20 @@ export const schoolSubjects = {
 schoolSubjects.year10 = schoolSubjects.year9;
 schoolSubjects.year11 = schoolSubjects.year9;
 schoolSubjects.year12 = schoolSubjects.year9;
+
+// Resolve the subjects actually taught in a class label. Every admin surface
+// that offers a subject picker (staff assignments, CBT, E-Notes…) must filter
+// through this instead of flattening schoolSubjects, so a Year 7 teacher is
+// never offered "Pre-writing" and a Creche teacher never "Physics".
+// Returns [] for labels outside the known set (e.g. legacy "Daycare").
+export function subjectsForClass(className) {
+  const key = String(className || "").toLowerCase().replace(/\s+/g, "");
+  if (!key) return [];
+  if (key.includes("creche")) return schoolSubjects.creche || [];
+  if (key.includes("prenursery") || key.includes("pre-nursery") || key.includes("nursery")) {
+    return schoolSubjects.nursery || [];
+  }
+  const m = key.match(/year(\d+)/);
+  if (m) return schoolSubjects[`year${Number(m[1])}`] || [];
+  return [];
+}

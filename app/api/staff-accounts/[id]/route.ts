@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
 import { requireAdminCaller, serviceClient, generateTempPassword } from '@/src/utils/serverAdminAuth';
+import { saveStaffCredential } from '@/src/utils/staffCredentials';
 
 // PATCH /api/staff-accounts/[id] — admin actions on one staff member:
 //  { action: 'update', profile: {...} }              → edit profile fields
-//  { action: 'reset_password' }                      → new temp password (returned once)
+//  { action: 'reset_password' }                      → new temp password (recorded
+//                                                      for the developer-only column)
 //  { action: 'set_status', status: 'active'|'suspended'|'blocked' }
 // 'blocked' also force-signs the user out of the staff portal.
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -88,6 +90,14 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       }
       // force a fresh login with the new password
       try { await admin.auth.admin.signOut(staff.auth_user_id); } catch { /* older API may not accept scope — ignore */ }
+      // Replace whatever we had on record: the old password is now dead, so
+      // keeping it would show developers a credential that no longer works.
+      await saveStaffCredential(admin, {
+        staffId: id,
+        email: staff.email,
+        password: tempPassword,
+        setBy: caller.email,
+      });
       return NextResponse.json({ tempPassword });
     }
 

@@ -111,6 +111,37 @@ export async function requireSuperOwner(request: Request): Promise<{ user: User;
   return { user, email };
 }
 
+// DEVELOPER (super_admin) ONLY — a strictly narrower gate than
+// requireAdminCaller. Note that requireAdminCaller reports `isDev: isDev || isAdmin`
+// (so every admin looks like a developer there), which makes it unusable for
+// anything that must distinguish the two. This mirrors the browser-side
+// isDev(email, devEmails) in src/utils/authUtils.js: DEV_EMAILS or devauth rows.
+// Used for surfaces that expose staff credentials.
+export async function requireDevCaller(request: Request): Promise<{ user: User; email: string } | null> {
+  const user = await getCaller(request);
+  if (!user) return null;
+  const email = (user.email || user.user_metadata?.email || '').toLowerCase();
+  if (!email) return null;
+
+  // A suspended account loses privileged reads too, same as requireAdminCaller.
+  if (email !== OWNER_EMAIL) {
+    const disabled = await fetchDisabledEmails();
+    if (disabled.has(email)) return null;
+  }
+
+  if (DEV_EMAILS.map((e) => e.toLowerCase()).includes(email)) return { user, email };
+
+  try {
+    const { data: dev } = await anonClient().from('devauth').select('email');
+    const member = !!dev?.some((r: { email?: string }) => (r.email || '').toLowerCase() === email);
+    return member ? { user, email } : null;
+  } catch {
+    // devauth unreadable: fail closed. Credentials stay hidden rather than
+    // leaking because a role lookup had a bad day.
+    return null;
+  }
+}
+
 // Simple unguessable one-time password: Jmi- + 8 chars from an unambiguous set.
 export function generateTempPassword(): string {
   const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
