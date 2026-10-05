@@ -101,6 +101,22 @@ const resultEntryHasScore = (entry, isMidterm) => {
   return num(entry.examination) > 0 || num(entry.test) > 0 || num(entry.project) > 0;
 };
 
+// The school's marking scheme is a hard ceiling on every result cell: Test 30,
+// Project 10, Examination 60, mid-term score 30. A typed number used to be stored
+// exactly as entered, which is how one subject could end up holding more marks
+// than the column can take.
+const SCORE_MAX = { test: 30, project: 10, examination: 60, midtermScore: 30 };
+
+const clampScore = (key, value) => {
+  const max = SCORE_MAX[key];
+  if (max === undefined) return { value, clamped: false };
+  const num = parseFloat(value);
+  if (!Number.isFinite(num)) return { value, clamped: false };   // empty / partial input
+  if (num < 0) return { value: "0", clamped: true };
+  if (num > max) return { value: String(max), clamped: true };
+  return { value, clamped: false };
+};
+
 // Main component: Handles student result entry, grading, and dynamic subject selection
 export default function Result() {
   const [user, setUser] = useState();
@@ -112,6 +128,7 @@ export default function Result() {
   const [subjects, setSubjects] = useState([]);
   const [studentsOptions, setStudentsOptions] = useState([]);
   const [studentIdMap, setStudentIdMap] = useState({});
+  const [clampedCells, setClampedCells] = useState({}); // cells capped by SCORE_MAX
   const [scores, setScores] = useState({
     debitAmount: { value: "" },
     // Initialize all psychomotor and affective domain fields
@@ -983,6 +1000,20 @@ export default function Result() {
 
 
   const handleInputChange = (field, key, value) => {
+    // Cap the score fields at the marks they can hold, and remember which cell was
+    // capped so the teacher can see why the number changed under the cursor
+    const capped = clampScore(key, value);
+    setClampedCells((prev) => {
+      const cellKey = `${field}::${key}`;
+      if (!capped.clamped) {
+        if (!prev[cellKey]) return prev;
+        const cleared = { ...prev };
+        delete cleared[cellKey];
+        return cleared;
+      }
+      return { ...prev, [cellKey]: SCORE_MAX[key] };
+    });
+
     setScores((prevScores) => {
       let newScores;
       
@@ -998,7 +1029,7 @@ export default function Result() {
           ...prevScores,
           [field]: {
             ...prevScores[field],
-            [key]: value,
+            [key]: capped.value,
           }
         };
       }
@@ -1007,6 +1038,25 @@ export default function Result() {
       return newScores;
     });
   }
+
+  // Props for a score cell: the allowed maximum plus the warning styling that
+  // stays on the input until the teacher edits it again
+  const scoreCellProps = (subject, key) => {
+    const max = SCORE_MAX[key];
+    const cappedAt = clampedCells[`${subject}::${key}`];
+    return {
+      max: max !== undefined ? max : undefined,
+      min: max !== undefined ? 0 : undefined,
+      style: cappedAt
+        ? { borderColor: "#dc3545", boxShadow: "0 0 0 2px rgba(220, 53, 69, 0.2)" }
+        : undefined,
+      title: cappedAt
+        ? `Capped at ${max} marks — a ${key} entry cannot hold more`
+        : max !== undefined
+          ? `Maximum ${max} marks`
+          : undefined,
+    };
+  };
   const calculateTotal = (subjectScores, classLevelGroup) => {
     // For all classes including early years: Test + Project + Examination = Total
     const test = parseFloat(subjectScores.test || 0);
@@ -1798,6 +1848,7 @@ Number of Subjects: ${termSubjects.length}`;
                         type="number"
                         className="form-control"
                         placeholder="Score (30)"
+                        {...scoreCellProps(subject, "midtermScore")}
                         value={scores[subject]?.midtermScore ?? ""}
                         onChange={(e) =>
                           handleInputChange(subject, "midtermScore", e.target.value)
@@ -1876,6 +1927,7 @@ Number of Subjects: ${termSubjects.length}`;
                         type="number"
                         className="form-control"
                         placeholder="Test (30)"
+                        {...scoreCellProps(subject, "test")}
                         value={scores[subject]?.test ?? ""}
                         onChange={(e) =>
                           handleInputChange(subject, "test", e.target.value)
@@ -1887,6 +1939,7 @@ Number of Subjects: ${termSubjects.length}`;
                         type="number"
                         className="form-control"
                         placeholder="Project (10)"
+                        {...scoreCellProps(subject, "project")}
                         value={scores[subject]?.project ?? ""}
                         onChange={(e) =>
                           handleInputChange(subject, "project", e.target.value)
@@ -1898,6 +1951,7 @@ Number of Subjects: ${termSubjects.length}`;
                         type="number"
                         className="form-control"
                         placeholder="Examination (60)"
+                        {...scoreCellProps(subject, "examination")}
                         value={scores[subject]?.examination ?? ""}
                         onChange={(e) =>
                           handleInputChange(subject, "examination", e.target.value)

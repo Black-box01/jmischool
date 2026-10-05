@@ -10,6 +10,7 @@ import { sendEmailNotification } from '../api/emailNotificationService';
 import { logAction } from '../api/auditLog';
 import { schoolSubjects } from '../utils/subjectUtils';
 import { CLASS_OPTIONS, canonClass } from '../utils/classOptions';
+import { normalizePurpose, sectionMaxFor } from '../utils/cbtScoring';
 import {
   RiAddLine,
   RiDownloadLine,
@@ -90,7 +91,13 @@ const CbtQuestions = () => {
   const [sessionType, setSessionType] = useState('objective'); // Session type: objective, completion, essay
   const [sessionTypeFilter, setSessionTypeFilter] = useState(''); // Filter by session type
   const [showArchived, setShowArchived] = useState(false); // Toggle archived items
+  const [newMaxScore, setNewMaxScore] = useState(''); // Marks this paper is worth
   // const [adminEmail, setAdminEmail] = useState(''); // State for admin email - Unused
+
+  // Section the paper feeds and the marks that section can hold, so the editor can
+  // warn before a teacher declares a maximum the result sheet cannot store
+  const purposeSection = normalizePurpose(newPurpose);
+  const purposeSectionMax = purposeSection ? sectionMaxFor(purposeSection) : 0;
 
   // Get current user's email for audit trail
   const getCurrentUserEmail = () => {
@@ -325,6 +332,7 @@ const CbtQuestions = () => {
     setNewClass('');
     setNewTerm(''); // Reset term state
     setNewDuration('');
+    setNewMaxScore('');
     setNewPurpose('practice'); // Reset purpose state
     setNewImage(null);
     setImageFile(null);
@@ -510,6 +518,7 @@ const CbtQuestions = () => {
           setNewSubject('');
           setNewClass('');
           setNewDuration('');
+          setNewMaxScore('');
           setNewImage(null);
           setImageFile(null);
           setShowModal(true); // Open the main modal with parsed questions
@@ -529,6 +538,7 @@ const CbtQuestions = () => {
     setNewClass(question.class);
     setNewTerm(question.term || '');
     setNewDuration(question.duration);
+    setNewMaxScore(question.maxScore ?? '');
     setNewPurpose(question.purpose || 'practice');
     setNewImage(question.image);
     setSessionType(question.sessionType || 'objective'); // Set session type
@@ -634,11 +644,24 @@ Class: ${questionData.class}`;
         purpose: newPurpose, // Include purpose in update data
         image: imageUrl,
       };
+      // Only sent when the teacher set it: until jmis_cbt_max_score.sql has been
+      // run the column does not exist and an unknown column would fail the save
+      const declaredMaxScore = Number(newMaxScore);
+      if (Number.isFinite(declaredMaxScore) && declaredMaxScore > 0) updateData.maxScore = declaredMaxScore;
 
-      const { data, error } = await supabase
+      let saveEdit = await supabase
         .from('jmis_cbtQuestions')
         .update(updateData)
         .eq('id', currentQuestionId);
+      if (saveEdit.error && updateData.maxScore !== undefined && /maxScore/i.test(saveEdit.error.message || '')) {
+        delete updateData.maxScore;
+        saveEdit = await supabase
+          .from('jmis_cbtQuestions')
+          .update(updateData)
+          .eq('id', currentQuestionId);
+        toast.warn('Saved without the maximum score. Run jmis_cbt_max_score.sql in the Supabase SQL Editor to enable it.');
+      }
+      const { data, error } = saveEdit;
       if (error) throw error;
       
       // Check if data exists and has at least one element before accessing data[0]
@@ -655,6 +678,7 @@ Class: ${questionData.class}`;
       setNewSubject('');
       setNewClass(''); // Reset class state
       setNewDuration('');
+      setNewMaxScore('');
       setNewImage(null);
       setImageFile(null);
       toast.success("Question updated successfully!");
@@ -759,10 +783,23 @@ ${questionsList}`;
         image: newImage ? await uploadImage(imageFile) : null,
         questions: questionsData,
       };
+      // Only sent when the teacher set it: until jmis_cbt_max_score.sql has been
+      // run the column does not exist and an unknown column would reject the paper
+      const declaredInsertMax = Number(newMaxScore);
+      if (Number.isFinite(declaredInsertMax) && declaredInsertMax > 0) newQuestionData.maxScore = declaredInsertMax;
 
-      const { data, error } = await supabase
+      let insertAttempt = await supabase
         .from(targetTable)
         .insert([newQuestionData]);
+      if (insertAttempt.error && newQuestionData.maxScore !== undefined && /maxScore/i.test(insertAttempt.error.message || '')) {
+        delete newQuestionData.maxScore;
+        insertAttempt = await supabase
+          .from(targetTable)
+          .insert([newQuestionData]);
+        toast.warn('Saved without the maximum score. Run jmis_cbt_max_score.sql in the Supabase SQL Editor to enable it.');
+      }
+
+      const { data, error } = insertAttempt;
 
       if (error) {
         throw error;
@@ -1221,7 +1258,7 @@ ${questionsList}`;
                         <span className="cbtq-meta"><RiGraduationCapLine /> {question.class || '—'}</span>
                         <span className="cbtq-meta cbtq-purpose"><RiBookOpenLine /> {question.purpose || 'practice'}</span>
                         <span className="cbtq-meta"><RiTimeLine /> {formatDuration(question.duration)}</span>
-                        <span className="cbtq-meta"><RiFileListLine /> {question.questions?.length || 0} question(s)</span>
+                        <span className="cbtq-meta"><RiFileListLine /> {question.questions?.length || 0} question(s) · max {Number(question.maxScore) > 0 ? question.maxScore : (question.questions?.length || 0)}</span>
                       </div>
                     </div>
                     <div className="cbtq-cardfoot">
@@ -1373,6 +1410,40 @@ ${questionsList}`;
                     className="form-control"
                 
               />
+            </Form.Group>
+            <Form.Group controlId="formMaxScore">
+              <Form.Label  className="form-label">Maximum score (marks):</Form.Label>
+              <Form.Control
+                type="number"
+                min="0"
+                placeholder={`Defaults to ${questionsData.length}`}
+                value={newMaxScore}
+                    onChange={(e) => setNewMaxScore(e.target.value)}
+                    className="form-control"
+                
+              />
+              <Form.Text className="text-muted">
+                {`Defaults to ${questionsData.length} (1 mark per question); `}
+                {purposeSection
+                  ? `${newPurpose} papers contribute at most ${purposeSectionMax} to the result`
+                  : 'practice papers are not written to a result'}
+              </Form.Text>
+              {purposeSection && Number(newMaxScore) > purposeSectionMax && (
+                <div
+                  style={{
+                    marginTop: '8px',
+                    padding: '8px 10px',
+                    borderRadius: '4px',
+                    color: '#856404',
+                    backgroundColor: '#fff3cd',
+                    border: '1px solid #ffeeba',
+                  }}
+                >
+                  ⚠️ A {newPurpose} paper writes into the {purposeSection === 'exam' ? 'Examination' : 'Test'} column, which
+                  holds at most {purposeSectionMax} marks. A declared {newMaxScore} will be capped at {purposeSectionMax},
+                  so no student can score above that here.
+                </div>
+              )}
             </Form.Group>
             <Form.Group controlId="formPurpose">
               <Form.Label  className="form-label">Purpose:</Form.Label>
