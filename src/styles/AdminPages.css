@@ -1355,3 +1355,66 @@ html[data-theme="dark"] .sa-switch-state.on { color: #86efac; }
 html[data-theme="dark"] .sa-note, html[data-theme="dark"] .sa-cell-btn { color: #86efac; }
 html[data-theme="dark"] .sa-cell-row { background: #232837; border-color: #3a4150; color: #e5e7eb; }
 html[data-theme="dark"] .sa-stickybar { background: rgba(224, 168, 0, 0.16); }
+
+/* Staff Accounts modal: class/subject assignment editor */
+.sa-ac-adder {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+  padding: 12px;
+  border-radius: 12px;
+  margin-bottom: 10px;
+  border: 1px solid var(--card-border, #e5e7eb);
+  background: var(--container-bg, #f1f5f9);
+}
+.sa-ac-adder > div { flex: 1 1 150px; min-width: 140px; }
+.sa-ac-adder .ap-field-label { display: block; font-size: 0.78rem; font-weight: 800; margin-bottom: 4px; color: var(--text-secondary, #6b7280); text-transform: uppercase; letter-spacing: 0.03em; }
+.sa-ac-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 158px;
+  overflow-y: auto;
+  border: 1px solid var(--card-border, #e5e7eb);
+  border-radius: 10px;
+  padding: 10px;
+  background: var(--card-bg, #fff);
+}
+.sa-ac-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 5px 5px 11px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  background: rgba(78, 159, 56, 0.12);
+  border: 1px solid #4e9f38;
+  color: #1e5128;
+  line-height: 1.2;
+}
+.sa-ac-chip.form {
+  background: rgba(224, 168, 0, 0.16);
+  border-color: #e0a800;
+  color: #8a6100;
+}
+.sa-ac-chip .x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+.sa-ac-chip .x:hover { background: rgba(161, 56, 52, 0.15); color: #a13834; }
+html[data-theme="dark"] .sa-ac-adder { background: #1b1f2a; border-color: #3a4150; }
+html[data-theme="dark"] .sa-ac-chips { background: #1b1f2a; border-color: #3a4150; }
+html[data-theme="dark"] .sa-ac-chip { background: rgba(78, 159, 56, 0.22); border-color: #4e9f38; color: #86efac; }
+html[data-theme="dark"] .sa-ac-chip.form { background: rgba(224, 168, 0, 0.18); border-color: #e0a800; color: #fbbf24; }

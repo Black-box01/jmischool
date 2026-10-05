@@ -16,10 +16,10 @@ export const OWNER_EMAIL = 'blackboxinfo01@gmail.com';
 
 // Emails the owner has suspended (jmis_disabled_accounts). A missing table is
 // treated as empty so access is never accidentally blocked by a DDL that has
-// not run yet. SELECT is permitted for anon by the table's RLS policy.
+// not run yet. Read via roleClient because RLS hides the rows from anon.
 async function fetchDisabledEmails(): Promise<Set<string>> {
   try {
-    const { data } = await anonClient().from('jmis_disabled_accounts').select('email');
+    const { data } = await roleClient().from('jmis_disabled_accounts').select('email');
     return new Set((data || []).map((r: { email?: string }) => (r.email || '').toLowerCase()));
   } catch {
     return new Set();
@@ -40,6 +40,21 @@ export function serviceClient(): SupabaseClient {
   return createClient(SUPABASE_URL, key, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+}
+
+// Client for server-side ROLE/DISABLED-email reads. RLS hides jmis_userauth,
+// devauth and jmis_disabled_accounts rows from the anon role (an anon SELECT
+// returns [] even though rows exist), which made requireAdminCaller reject
+// every non-developer admin with 401. The service-role key sees the real rows
+// and this file only ever runs server-side, never in the browser bundle.
+function roleClient(): SupabaseClient {
+  try {
+    return serviceClient();
+  } catch {
+    // No service key configured: fall back to anon rather than throwing, so
+    // role checks fail the same way they used to instead of crashing routes.
+    return anonClient();
+  }
 }
 
 // Resolve the caller from the Authorization bearer token the browser app
@@ -76,7 +91,7 @@ export async function requireAdminCaller(request: Request): Promise<CallerCheck 
     if (disabled.has(email)) return null;
   }
 
-  const client = anonClient();
+  const client = roleClient();
   const isDev = DEV_EMAILS.includes(email);
 
   let isAdmin = false;
@@ -132,7 +147,7 @@ export async function requireDevCaller(request: Request): Promise<{ user: User; 
   if (DEV_EMAILS.map((e) => e.toLowerCase()).includes(email)) return { user, email };
 
   try {
-    const { data: dev } = await anonClient().from('devauth').select('email');
+    const { data: dev } = await roleClient().from('devauth').select('email');
     const member = !!dev?.some((r: { email?: string }) => (r.email || '').toLowerCase() === email);
     return member ? { user, email } : null;
   } catch {

@@ -35,12 +35,13 @@ import {
   RiFileCopyLine,
   RiLoader4Line,
   RiLoginBoxLine,
+  RiShieldStarLine,
 } from "react-icons/ri";
 import "../styles/AdminPages.css";
 import { fetchAuthRoles, isAdmin, isDev } from "../utils/authUtils";
 import { logAction } from "../api/auditLog.js";
-import { schoolSubjects } from "../utils/subjectUtils";
-import { CLASS_OPTIONS } from "../utils/classOptions";
+import { schoolSubjects, subjectsForClass } from "../utils/subjectUtils";
+import { CLASS_OPTIONS, canonClass } from "../utils/classOptions";
 
 const ALL_SUBJECTS = Array.from(new Set(Object.values(schoolSubjects).flat())).sort();
 
@@ -56,7 +57,7 @@ const picUrl = (file) => {
 
 const emptyForm = {
   name: "", sex: "", address: "", class_assigned: "", designation: "",
-  department: "Academic", subjects: [], email: "", phone: "", profile_pic: "",
+  department: "Academic", subjects: [], assignments: [], email: "", phone: "", profile_pic: "",
 };
 
 export default function StaffAccounts() {
@@ -65,6 +66,10 @@ export default function StaffAccounts() {
   const [ready, setReady] = useState(false);
 
   const [staff, setStaff] = useState([]);
+  const [assignmentsByStaff, setAssignmentsByStaff] = useState({});
+  // False when the last assignment load FAILED — saving while stale would diff
+  // against an empty seed and delete real rows, so doSave skips the sync then.
+  const [assignmentsOk, setAssignmentsOk] = useState(true);
   const [session, setSession] = useState("");
   const [loadingData, setLoadingData] = useState(false);
 
@@ -75,6 +80,7 @@ export default function StaffAccounts() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null); // staff row when editing
   const [form, setForm] = useState(emptyForm);
+  const [assignDraft, setAssignDraft] = useState({ class: "", subject: "", formTeacher: false });
   const [picFile, setPicFile] = useState(null);
   const [dragOver, setDragOver] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -140,12 +146,26 @@ export default function StaffAccounts() {
   const loadStaff = async () => {
     setLoadingData(true);
     try {
-      const staffRes = await supabase
-        .from("jmis_staff")
-        .select("*")
-        .order("name", { ascending: true });
+      // Assignments come through the service-role API: the browser's own
+      // Supabase role can only see a staff member's OWN assignment rows, so a
+      // direct read here would look empty and the edit modal would seed nothing.
+      const [staffRes, assignJson] = await Promise.all([
+        supabase.from("jmis_staff").select("*").order("name", { ascending: true }),
+        api("/api/staff-assignments", "GET").then((j) => { setAssignmentsOk(true); return j; })
+          .catch((e) => {
+            setAssignmentsOk(false);
+            toast.warn("Could not load class/subject assignments: " + e.message);
+            return { rows: [] };
+          }),
+      ]);
       if (staffRes.error) throw staffRes.error;
       setStaff(staffRes.data || []);
+      const byStaff = {};
+      (assignJson?.rows || []).forEach((r) => {
+        if (!r.staff_id) return;
+        (byStaff[r.staff_id] ||= []).push(r);
+      });
+      setAssignmentsByStaff(byStaff);
     } catch (e) {
       console.error(e);
       toast.error("Failed to load staff: " + e.message);
@@ -215,13 +235,25 @@ export default function StaffAccounts() {
 
   const openCreate = () => {
     setEditing(null);
-    setForm(emptyForm);
+    setForm({ ...emptyForm, assignments: [] });
+    setAssignDraft({ class: "", subject: "", formTeacher: false });
     setPicFile(null);
     setFormOpen(true);
   };
 
   const openEdit = (row) => {
     setEditing(row);
+    // Seed the inline editor from this staff member's session-scoped
+    // jmis_staff_assignments rows so the diff on save only touches real changes.
+    const seeded = (assignmentsByStaff[row.id] || [])
+      .filter((a) => !a.academic_session || !session || a.academic_session === session)
+      .map((a) => ({
+        key: a.id || `${a.class}-${a.subject}`,
+        id: a.id,
+        class: canonClass(a.class) || a.class,
+        subject: a.subject ?? null,
+        assignment_type: a.assignment_type,
+      }));
     setForm({
       name: row.name || "",
       sex: row.sex || "",
@@ -230,20 +262,65 @@ export default function StaffAccounts() {
       designation: row.designation || "",
       department: row.department || "Academic",
       subjects: Array.isArray(row.subjects) ? row.subjects : [],
+      assignments: seeded,
       email: row.email || "",
       phone: row.phone || "",
       profile_pic: row.profile_pic || "",
     });
+    setAssignDraft({ class: "", subject: "", formTeacher: false });
     setPicFile(null);
     setFormOpen(true);
   };
 
-  const toggleSubject = (subj) => {
-    setForm((f) => ({
-      ...f,
-      subjects: f.subjects.includes(subj) ? f.subjects.filter((s) => s !== subj) : [...f.subjects, subj],
-    }));
+  const normSub = (v) => String(v || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const keyOf = (a) =>
+    a.assignment_type === "class_teacher"
+      ? `CT|${canonClass(a.class)}`
+      : `ST|${canonClass(a.class)}|${normSub(a.subject)}`;
+
+  // Subjects offered follow the class picked in the adder, so a Year 7 pick
+  // never lists Creche-only subjects; unknown/legacy labels fall back to all.
+  const assignSubjects = useMemo(() => {
+    const list = subjectsForClass(assignDraft.class);
+    return list.length ? list : ALL_SUBJECTS;
+  }, [assignDraft.class]);
+
+  const addAssignment = () => {
+    const cls = canonClass(assignDraft.class);
+    if (!cls) { toast.error("Select a class first."); return; }
+    if (!assignDraft.formTeacher && !assignDraft.subject) {
+      toast.error("Select a subject (or tick Form teacher).");
+      return;
+    }
+    const entry = assignDraft.formTeacher
+      ? { key: `k-${Date.now()}`, class: cls, subject: null, assignment_type: "class_teacher" }
+      : { key: `k-${Date.now()}`, class: cls, subject: assignDraft.subject, assignment_type: "subject_teacher" };
+    setForm((f) => {
+      const list = f.assignments || [];
+      if (list.some((a) => keyOf(a) === keyOf(entry))) {
+        toast.info("That assignment is already listed.");
+        return f;
+      }
+      // A form teacher owns every subject in the class: adding one drops the
+      // now-redundant subject rows for the same class, and a subject row is
+      // refused where the class is already covered by a form teacher.
+      if (entry.assignment_type === "class_teacher") {
+        const next = list.filter(
+          (a) => !(canonClass(a.class) === cls && a.assignment_type === "subject_teacher")
+        );
+        return { ...f, assignments: [...next, entry] };
+      }
+      if (list.some((a) => a.assignment_type === "class_teacher" && canonClass(a.class) === cls)) {
+        toast.info(`${cls} is already a form-teacher class — it covers all subjects.`);
+        return f;
+      }
+      return { ...f, assignments: [...list, entry] };
+    });
+    setAssignDraft((d) => ({ ...d, subject: "", formTeacher: false }));
   };
+
+  const removeAssignment = (key) =>
+    setForm((f) => ({ ...f, assignments: (f.assignments || []).filter((a) => a.key !== key) }));
 
   const doSave = async () => {
     setSaving(true);
@@ -252,11 +329,30 @@ export default function StaffAccounts() {
       if (picFile) {
         picPath = await uploadPic(picFile);
       }
+      // Only Academic staff carry class/subject assignments. The authoritative
+      // per-class access lives in jmis_staff_assignments; the flat subjects /
+      // class_assigned columns are kept as a derived snapshot for the directory
+      // display and the staff portal's legacy fallback.
+      const isAcademic = form.department === "Academic";
+      const assignments = isAcademic ? (form.assignments || []) : [];
+      const derivedSubjects = [...new Set(assignments.filter((a) => a.subject).map((a) => a.subject))];
+      const ctClass = assignments.find((a) => a.assignment_type === "class_teacher")?.class || "";
+      const profileFields = { ...form };
+      delete profileFields.assignments;
+      const profile = {
+        ...profileFields,
+        subjects: derivedSubjects,
+        class_assigned: form.class_assigned || ctClass || "",
+        profile_pic: picPath,
+      };
+
+      let staffId = editing?.id;
       if (editing) {
         const { staff: updated } = await api(`/api/staff-accounts/${editing.id}`, "PATCH", {
           action: "update",
-          profile: { ...form, profile_pic: picPath },
+          profile,
         });
+        staffId = updated.id;
         setStaff((list) => list.map((s) => (s.id === editing.id ? updated : s)));
         logAction(supabase, {
           email, role: actorRole, action: "staff_update", targetTable: "jmis_staff",
@@ -264,9 +360,8 @@ export default function StaffAccounts() {
         });
         toast.success("Staff record updated");
       } else {
-        const { staff: created, tempPassword } = await api("/api/staff-accounts", "POST", {
-          ...form, profile_pic: picPath,
-        });
+        const { staff: created, tempPassword } = await api("/api/staff-accounts", "POST", profile);
+        staffId = created.id;
         setStaff((list) => [...list, created].sort((a, b) => (a.name || "").localeCompare(b.name || "")));
         logAction(supabase, {
           email, role: actorRole, action: "staff_add", targetTable: "jmis_staff",
@@ -279,6 +374,38 @@ export default function StaffAccounts() {
         });
         if (showPasswords) loadCredentials();
       }
+
+      // Write class/subject rows — the staff portal reads exactly these.
+      // The API route reconciles jmis_staff_assignments with the service-role
+      // key, so the write succeeds regardless of the browser session's role.
+      // Skipped when the current assignment list failed to load: diffing
+      // against a stale/empty seed would wrongly delete stored rows.
+      if (staffId) {
+        if (!assignmentsOk) {
+          toast.warn("Assignments could not be loaded, so class/subject changes were NOT saved. Close this modal and press Reload (or refresh) then try again.");
+        } else {
+          const res = await api("/api/staff-assignments", "POST", { staffId, session, assignments });
+          if ((res.errors || []).length) {
+            toast.warn(`Saved, but ${res.errors.length} assignment change(s) failed: ${(res.errors || []).slice(0, 2).join(" · ")}`);
+          } else {
+            if ((res.added || 0) + (res.removed || 0) > 0) {
+              logAction(supabase, {
+                email, role: actorRole, action: "staff_assignments_sync", targetTable: "jmis_staff_assignments",
+                recordId: staffId, details: { added: res.added, removed: res.removed },
+              });
+            }
+            // Explicit confirmation — if this toast never appears after a save,
+            // the tab is running stale code and needs a hard refresh.
+            toast.success(
+              (res.added || 0) + (res.removed || 0) > 0
+                ? `Class/subject assignments saved (${res.added} added, ${res.removed} removed).`
+                : "Class/subject assignments already up to date."
+            );
+          }
+          loadStaff();
+        }
+      }
+
       setFormOpen(false);
     } catch (e) {
       console.error(e);
@@ -419,13 +546,53 @@ export default function StaffAccounts() {
     });
   };
 
-  // NOTE: class/subject assignment management (jmis_staff_assignments) now lives
-  // on the dedicated Staff Assignments page (/staff_assignments), not here.
+  // Class/subject assignment is edited inline via the "Class & Subjects" editor
+  // in the modal (syncStaffAssignments writes jmis_staff_assignments). The
+  // dedicated School-wide Staff Assignments page (/staff_assignments) manages
+  // the same rows for bulk / cross-staff work.
 
   const statusBadge = (status) => {
     const s = status || "active";
     const cls = s === "active" ? "ok" : s === "suspended" ? "warn" : "danger";
     return <span className={`ap-badge ${cls}`}>{s}</span>;
+  };
+
+  // Directory cell: subjects grouped by the class they apply to, straight from
+  // jmis_staff_assignments. Falls back to the legacy flat fields when a staff
+  // has no assignment rows.
+  const assignmentCell = (s) => {
+    const rows = (assignmentsByStaff[s.id] || []).filter(
+      (a) => !a.academic_session || !session || a.academic_session === session
+    );
+    if (rows.length === 0) {
+      return (
+        <>
+          <div>{s.class_assigned || "—"}</div>
+          {(s.subjects || []).length > 0 && (
+            <div className="ap-hint">{(s.subjects || []).join(", ")}</div>
+          )}
+        </>
+      );
+    }
+    const byCls = {};
+    rows.forEach((r) => {
+      const c = canonClass(r.class) || r.class || "—";
+      (byCls[c] ||= { form: false, subjects: [] });
+      if (r.assignment_type === "class_teacher") byCls[c].form = true;
+      else if (r.subject) byCls[c].subjects.push(r.subject);
+    });
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        {Object.entries(byCls).map(([c, v]) => (
+          <div key={c}>
+            <div style={{ fontWeight: 700 }}>{c}</div>
+            <div className="ap-hint">
+              {v.form ? "Form teacher — all subjects" : v.subjects.join(", ")}
+            </div>
+          </div>
+        ))}
+      </div>
+    );
   };
 
   const filtered = useMemo(() => {
@@ -564,12 +731,7 @@ export default function StaffAccounts() {
                             {s.department || "Academic"}
                           </span>
                         </td>
-                        <td>
-                          <div>{s.class_assigned || "—"}</div>
-                          {(s.subjects || []).length > 0 && (
-                            <div className="ap-hint">{(s.subjects || []).join(", ")}</div>
-                          )}
-                        </td>
+                        <td>{assignmentCell(s)}</td>
                         <td>
                           <div style={{ fontSize: "0.85rem" }}>{s.email || "—"}</div>
                           <div className="ap-hint">{s.phone || ""}</div>
@@ -681,11 +843,12 @@ export default function StaffAccounts() {
               </select>
             </div>
             <div className="ap-field">
-              <label className="ap-label">Class (if any)</label>
+              <label className="ap-label">Class (primary / form-teacher)</label>
               <select className="ap-input" value={form.class_assigned} onChange={(e) => setForm({ ...form, class_assigned: e.target.value })}>
                 <option value="">No specific class</option>
                 {CLASS_OPTIONS.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
+              <span className="ap-hint">Optional, informational — the authoritative class/subject access is set in &quot;Class &amp; Subjects&quot; below.</span>
             </div>
             <div className="ap-field">
               <label className="ap-label">Email *</label>
@@ -701,15 +864,64 @@ export default function StaffAccounts() {
               <input className="ap-input" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} placeholder="Home address" />
             </div>
             <div className="ap-field" style={{ gridColumn: "1 / -1" }}>
-              <label className="ap-label">Subjects</label>
-              <div style={{ maxHeight: 140, overflowY: "auto", border: "1px solid var(--card-border, #e5e7eb)", borderRadius: 10, padding: "8px 12px", display: "flex", flexWrap: "wrap", gap: "4px 18px" }}>
-                {ALL_SUBJECTS.map((subj) => (
-                  <label key={subj} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "0.85rem", cursor: "pointer" }}>
-                    <input type="checkbox" checked={form.subjects.includes(subj)} onChange={() => toggleSubject(subj)} />
-                    {subj}
-                  </label>
-                ))}
-              </div>
+              <label className="ap-label">Class &amp; Subjects</label>
+              {form.department === "Academic" ? (
+                <>
+                  <div className="sa-ac-adder">
+                    <div>
+                      <span className="ap-field-label">Class</span>
+                      <select className="ap-input" value={assignDraft.class} onChange={(e) => setAssignDraft((d) => ({ ...d, class: e.target.value, subject: "" }))}>
+                        <option value="">Select class…</option>
+                        {CLASS_OPTIONS.map((c) => <option key={c} value={c}>{c}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <span className="ap-field-label">Subject</span>
+                      <select className="ap-input" value={assignDraft.subject} disabled={assignDraft.formTeacher || !assignDraft.class} onChange={(e) => setAssignDraft((d) => ({ ...d, subject: e.target.value }))}>
+                        <option value="">{assignDraft.formTeacher ? "All subjects (form teacher)" : assignDraft.class ? "Select subject…" : "Pick a class first"}</option>
+                        {!assignDraft.formTeacher && assignSubjects.map((s) => <option key={s} value={s}>{s}</option>)}
+                      </select>
+                    </div>
+                    <label className="sa-switch" style={{ marginBottom: 6 }} title="A form teacher covers every subject in the class — no subject pick needed">
+                      <input
+                        type="checkbox"
+                        className="sa-switch-input"
+                        checked={assignDraft.formTeacher}
+                        onChange={(e) => setAssignDraft((d) => ({ ...d, formTeacher: e.target.checked, subject: e.target.checked ? "" : d.subject }))}
+                      />
+                      <span className="sa-switch-track"><span className="sa-switch-thumb" /></span>
+                      <span className={"sa-switch-state" + (assignDraft.formTeacher ? " on" : "")}>
+                        {assignDraft.formTeacher ? "Form teacher" : "Subject teacher"}
+                      </span>
+                    </label>
+                    <button type="button" className="ap-btn primary" onClick={addAssignment} style={{ marginBottom: 2 }}>
+                      <RiAddLine /> Add assignment
+                    </button>
+                  </div>
+                  <div className="sa-ac-chips">
+                    {(form.assignments || []).length === 0 ? (
+                      <span className="ap-hint">No class/subject assignments yet — pick a class and subject above and press Add.</span>
+                    ) : (form.assignments || []).map((a) => {
+                      const isForm = a.assignment_type === "class_teacher";
+                      return (
+                        <span key={a.key} className={"sa-ac-chip" + (isForm ? " form" : "")}>
+                          {isForm && <RiShieldStarLine />}
+                          <b>{a.class}</b>
+                          <span>{isForm ? "Form teacher · all subjects" : a.subject}</span>
+                          <button type="button" className="x" title={isForm ? `Remove form teacher for ${a.class}` : `Remove ${a.subject} · ${a.class}`} onClick={() => removeAssignment(a.key)}>
+                            <RiCloseLine />
+                          </button>
+                        </span>
+                      );
+                    })}
+                  </div>
+                  <span className="ap-hint" style={{ marginTop: 6, display: "block" }}>
+                    Each assignment binds a subject to a specific class — different classes can share a subject with different teachers. A <b>Form teacher</b> covers every subject in that class.
+                  </span>
+                </>
+              ) : (
+                <span className="ap-hint">Subject/class assignment is only available for <b>Academic</b> staff.</span>
+              )}
             </div>
             <div className="ap-field" style={{ gridColumn: "1 / -1" }}>
               <label className="ap-label">Profile Picture</label>
