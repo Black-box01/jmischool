@@ -16,6 +16,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Rhema E.S.",
+  icons: { apple: "/apple-touch-icon.png" },
   description: "Rhema Expert Solutions School Management System",
   other: {
     'google-adsense-account': 'ca-pub-3606100080552541',
