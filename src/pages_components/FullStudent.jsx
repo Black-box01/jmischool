@@ -8,6 +8,7 @@ import { Modal } from "react-bootstrap";
 import { sendEmailNotification } from "../api/emailNotificationService";
 import { logAction } from "../api/auditLog";
 import { DEV_EMAILS } from "../utils/authUtils";
+import { CLASS_OPTIONS, canonClass } from "../utils/classOptions";
 import {
   RiSearchLine,
   RiDownloadLine,
@@ -572,6 +573,21 @@ Student Class: ${studentData.class}`;
     (student.name || "").toLowerCase().includes(filter.toLowerCase()) || // Filter by name
     (student.class || "").toLowerCase().includes(filter.toLowerCase()) // Filter by class
   );
+  // Order by canonical class sequence (Creche → Year 12), then alphabetically
+  // by name. canonClass normalises messy stored variants ("YEAR 7", "PRE-NURSERY 2",
+  // "Year 2") so the ordering is stable regardless of how the row was saved.
+  const classRank = (cls) => {
+    const canonical = canonClass(cls);
+    const idx = canonical ? CLASS_OPTIONS.indexOf(canonical) : -1;
+    return idx >= 0 ? idx : CLASS_OPTIONS.length; // unknown/legacy sinks to the end
+  };
+  filtered.sort((a, b) => {
+    const ra = classRank(a.class), rb = classRank(b.class);
+    if (ra !== rb) return ra - rb;
+    const na = (a.name || "").toLowerCase(), nb = (b.name || "").toLowerCase();
+    if (na !== nb) return na < nb ? -1 : 1;
+    return 0;
+  });
 
   // Passport src shown in the editor, reflecting pending upload/remove
   const editorPassportSrc =

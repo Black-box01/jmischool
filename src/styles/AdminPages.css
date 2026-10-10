@@ -858,6 +858,13 @@ html[data-theme="dark"] .ap-divider {
   width: 100%;
 }
 
+/* Wider dialog used by the staff create/edit modal so the Class & Subjects
+   picker gets more room (classes and subjects both more visible). */
+.ap-modal-xl {
+  max-width: 1080px;
+  width: 100%;
+}
+
 /* ---------- Enquiries page (Phase 3b) ---------- */
 .ap-muted {
   color: var(--muted, #6b7280);
