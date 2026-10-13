@@ -19,7 +19,8 @@ const Footer = () => {
     >
       {/* Footer Navigation Links */}
 
-      <div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: '8px' }}>
+        <img src="/rhema.png" alt="Rhema Expert Solutions logo" style={{ height: 40, width: 40, borderRadius: '50%', background: '#fff', objectFit: 'contain', padding: 4 }} />
         <p style={{ marginBottom: '0px' }}>Powered by Rhema Expert Solutions</p>
       </div>
 
