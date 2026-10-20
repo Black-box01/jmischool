@@ -74,6 +74,7 @@ DROP TABLE IF EXISTS jmis_auditlogs CASCADE;
 CREATE TABLE jmis_auditlogs (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   email TEXT NOT NULL,
+  actor_name TEXT,                      -- human-readable snapshot of the actor (staff name)
   role TEXT,
   action TEXT NOT NULL,                 -- e.g. 'student_add', 'result_update'
   target_table TEXT,
