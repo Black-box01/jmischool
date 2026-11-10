@@ -92,6 +92,15 @@ const emptyForm = {
   can_edit_cbt_scores: false,
 };
 
+// Derive a login email from a staff name, e.g. "Obi Kalu" -> "obikalu@jmischool.com".
+const emailFromName = (name) => {
+  const base = String(name || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '')
+    .trim();
+  return base ? base + '@jmischool.com' : '';
+};
+
 export default function StaffAccounts() {
   const [user, setUser] = useState(null);
   const [roles, setRoles] = useState({ adminEmails: [], devEmails: [] });
@@ -976,7 +985,14 @@ export default function StaffAccounts() {
           <div className="ap-form-grid">
             <div className="ap-field">
               <label className="ap-label">Full Name *</label>
-              <input className="ap-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Mrs. Jane Doe" />
+              <input className="ap-input" value={form.name} onChange={(e) => {
+                const n = e.target.value;
+                setForm((f) => {
+                  const next = { ...f, name: n };
+                  if (!editing && !f.email && n.trim()) next.email = emailFromName(n);
+                  return next;
+                });
+              }} placeholder="e.g. Mrs. Jane Doe" />
             </div>
             <div className="ap-field">
               <label className="ap-label">Sex</label>
@@ -1038,8 +1054,8 @@ export default function StaffAccounts() {
             </div>
             <div className="ap-field">
               <label className="ap-label">Email *</label>
-              <input className="ap-input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="staff@jmisschool.edu.ng" disabled={!!editing} />
-              {editing && <span className="ap-hint">Login email is fixed here — the staff member can replace it themselves on their portal Profile page. Staff can also always sign in with their full name.</span>}
+              <input className="ap-input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="staff@jmisschool.edu.ng" />
+              {editing && <span className="ap-hint">Change the login email here if needed — the staff member can sign in with their full name too.</span>}
             </div>
             <div className="ap-field">
               <label className="ap-label">Phone Number</label>

@@ -20,21 +20,35 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { name, sex, address, class_assigned, designation, department, subjects, email, phone, profile_pic, date_of_appointment } = body || {};
 
-    if (!name || !email) {
-      return NextResponse.json({ error: 'NAME and EMAIL are required' }, { status: 400 });
+    if (!name) {
+      return NextResponse.json({ error: 'NAME is required' }, { status: 400 });
+    }
+
+    // Auto-derive the login email from the staff name when none is given,
+    // e.g. "Obi Kalu" -> "obikalu@jmischool.com".
+    let resolvedEmail = email;
+    if (!resolvedEmail) {
+      resolvedEmail = String(name)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '')
+        .trim();
+      if (!resolvedEmail) {
+        return NextResponse.json({ error: 'Could not derive an email from the staff name' }, { status: 400 });
+      }
+      resolvedEmail += '@jmischool.com';
     }
 
     const admin = serviceClient();
 
     // Reject duplicate staff emails early (both in directory and auth)
-    const { data: existing } = await admin.from('jmis_staff').select('id, email').ilike('email', email).maybeSingle();
+    const { data: existing } = await admin.from('jmis_staff').select('id, email').ilike('email', resolvedEmail).maybeSingle();
     if (existing) {
       return NextResponse.json({ error: 'A staff member with this email already exists' }, { status: 409 });
     }
 
     const tempPassword = generateTempPassword();
     const { data: created, error: createErr } = await admin.auth.admin.createUser({
-      email,
+      email: resolvedEmail,
       password: tempPassword,
       email_confirm: true,
       user_metadata: { full_name: name, role: 'staff' },
@@ -53,7 +67,7 @@ export async function POST(request: Request) {
         designation: designation || null,
         department: department || 'Academic',
         subjects: Array.isArray(subjects) ? subjects : subjects ? [subjects] : [],
-        email,
+        email: resolvedEmail,
         phone: phone || null,
         profile_pic: profile_pic || null,
         // DATE column: only a real YYYY-MM-DD value is written, anything the
@@ -75,7 +89,7 @@ export async function POST(request: Request) {
     // create (the password is still shown in the response).
     await saveStaffCredential(admin, {
       staffId: staffRow.id,
-      email,
+      email: resolvedEmail,
       password: tempPassword,
       setBy: caller.email,
     });
