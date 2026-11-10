@@ -24,6 +24,7 @@ export default function AdminAssignmentSubmissions() {
   const [ready, setReady] = useState(false);
   const [subs, setSubs] = useState([]);
   const [assignments, setAssignments] = useState([]);
+  const [expanded, setExpanded] = useState(new Set());
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [classFilter, setClassFilter] = useState("");
@@ -204,9 +205,30 @@ export default function AdminAssignmentSubmissions() {
                     </td>
                     <td>{a.assignment_type || "—"}</td>
                     <td style={{ maxWidth: 300 }}>
-                      <span style={{ whiteSpace: "pre-wrap", display: "-webkit-box", overflow: "hidden", WebkitLineClamp: 3, WebkitBoxOrient: "vertical" }}>
-                        {s.submission_text || <span className="ap-muted">—</span>}
-                      </span>
+                      <div style={{ position: "relative" }}>
+                        <span
+                          style={{
+                            whiteSpace: "pre-wrap",
+                            display: "-webkit-box",
+                            overflow: "hidden",
+                            WebkitLineClamp: expanded.has(s.id) ? "unset" : 3,
+                            WebkitBoxOrient: "vertical",
+                            cursor: "pointer",
+                          }}
+                          onClick={() => {
+                            if (expanded.has(s.id)) setExpanded((prev) => { prev.delete(s.id); return new Set(prev); });
+                            else setExpanded((prev) => { prev.add(s.id); return new Set(prev); });
+                          }}
+                        >
+                          {s.submission_text || <span className="ap-muted">—</span>}
+                        </span>
+                        {s.submission_text && !expanded.has(s.id) && (
+                          <span className="ap-toggle">Show more</span>
+                        )}
+                        {s.submission_text && expanded.has(s.id) && (
+                          <span className="ap-toggle">Show less</span>
+                        )}
+                      </div>
                     </td>
                     <td>
                       {list.length ? (

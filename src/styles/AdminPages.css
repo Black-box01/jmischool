@@ -1425,3 +1425,27 @@ html[data-theme="dark"] .sa-ac-adder { background: #1b1f2a; border-color: #3a415
 html[data-theme="dark"] .sa-ac-chips { background: #1b1f2a; border-color: #3a4150; }
 html[data-theme="dark"] .sa-ac-chip { background: rgba(78, 159, 56, 0.22); border-color: #4e9f38; color: #86efac; }
 html[data-theme="dark"] .sa-ac-chip.form { background: rgba(224, 168, 0, 0.18); border-color: #e0a800; color: #fbbf24; }
+
+/* Toggle for expanding collapsed assignment answer */
+.ap-toggle {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #4e9f38;
+  cursor: pointer;
+  margin-top: 4px;
+  display: inline-block;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+}
+
+.ap-toggle:hover {
+  color: #448a2e;
+}
+
+html[data-theme="dark"] .ap-toggle {
+  color: #86efac;
+}
+
+html[data-theme="dark"] .ap-toggle:hover {
+  color: #a7f3d0;
+}
