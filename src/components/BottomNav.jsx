@@ -10,6 +10,7 @@ import {
   RiTeamLine,
   RiCustomerService2Line,
   RiMessage2Line,
+  RiInboxLine,
   RiMoneyDollarCircleLine,
   RiUserAddLine,
   RiWallet3Line,
@@ -30,6 +31,7 @@ import {
   RiShieldUserLine,
   RiShieldKeyholeLine,
   RiRocketLine,
+  RiBriefcaseLine,
   RiLogoutBoxRLine,
 } from "react-icons/ri";
 
@@ -40,6 +42,7 @@ import {
 const MAIN_NAV = [
   { path: "/home", icon: RiDashboardLine, label: "Home" },
   { path: "/attendance", icon: RiCalendarCheckLine, label: "Attendance" },
+  { path: "/staff_attendance", icon: RiBriefcaseLine, label: "Staff Att" },
   { path: "/staff_accounts", icon: RiTeamLine, label: "Staff" },
   { path: "/enquiries", icon: RiCustomerService2Line, label: "Enquiries" },
   { path: "/messages", icon: RiMessage2Line, label: "Messages" },
@@ -57,6 +60,7 @@ const MAIN_NAV = [
   { path: "/lesson_plans", icon: RiDraftLine, label: "Lessons" },
   { path: "/notes", icon: RiBookOpenLine, label: "E-Notes" },
   { path: "/assignments", icon: RiFileTextLine, label: "Assignments" },
+  { path: "/assignment_submissions", icon: RiInboxLine, label: "Assn Subs" },
 ];
 
 // Sensitive tools – visible only to super_admins (developers).
