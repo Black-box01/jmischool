@@ -248,7 +248,7 @@ function ScratchCardFront({ s }) {
         <div style={{ marginTop: "0.5mm", fontWeight: "bold", color: "#FFE600", fontSize: "11px" }}>
           NOTE: This card is not transferrable, replaceable, One user only.
         </div>
-        <div style={{ marginTop: "0.3mm", fontSize: "10px", color "#FFFFFF" }}>
+        <div style={{ marginTop: "0.3mm", fontSize: "10px", color: "#FFFFFF" }}>
           Accessibility: 3 times login per term.
         </div>
       </div>
