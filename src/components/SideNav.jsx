@@ -401,6 +401,7 @@ const SideNav = ({ collapsed, setCollapsed }) => {
                         <NavItem href="/auditlogs" icon={RiShieldCheckLine} label="Audit Logs" active={isActive("/auditlogs")} collapsed={collapsed} />
                         <NavItem href="/idcards" icon={RiIdCardLine} label="ID Cards" active={isActive("/idcards")} collapsed={collapsed} />
                         <NavItem href="/session_tools" icon={RiRocketLine} label="Session Tools" active={isActive("/session_tools")} collapsed={collapsed} />
+                        <NavItem href="/scratch_cards" icon={RiIdCardLine} label="Scratch Cards" active={isActive("/scratch_cards")} collapsed={collapsed} />
                         {isOwnerUser && (
                           <NavItem href="/roles_access" icon={RiShieldKeyholeLine} label="Roles & Access" active={isActive("/roles_access")} collapsed={collapsed} />
                         )}
