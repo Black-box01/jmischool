@@ -799,8 +799,8 @@ html[data-theme="dark"] .text-muted {
 }
 
 .scratch-thumb {
-  width: 324px;
-  height: 204px;
+  width: 85.6mm;
+  height: 54mm;
   margin: 0 auto;
   overflow: hidden;
   border-radius: 3mm;
@@ -946,14 +946,25 @@ html[data-theme="dark"] .text-muted {
   }
 }
 
-@media (max-width: 340px) {
+@media (max-width: 380px) {
   .scratch-thumb {
-    width: 252px;
-    height: 159px;
+    width: 266px;
+    height: 168px;
   }
 
   .scratch-thumb-inner {
-    transform: scale(0.78);
+    transform: scale(0.82);
+  }
+}
+
+@media (max-width: 340px) {
+  .scratch-thumb {
+    width: 227px;
+    height: 143px;
+  }
+
+  .scratch-thumb-inner {
+    transform: scale(0.7);
   }
 }
 
