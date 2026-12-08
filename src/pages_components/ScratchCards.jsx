@@ -106,6 +106,7 @@ function AutoFitText({
         textAlign: align,
         whiteSpace: "nowrap",
         overflow: "hidden",
+        textOverflow: "ellipsis",
         ...style,
       }}
     >
@@ -543,7 +544,7 @@ const ScratchCardFront = React.forwardRef(function ScratchCardFront(
                 padding: "0 1mm",
               }}
             >
-              Keep this PIN private · One student only
+              Keep private · One student only · Not transferable
             </div>
 
             {/* corner ticks */}
