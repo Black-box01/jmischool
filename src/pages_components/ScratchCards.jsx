@@ -69,9 +69,8 @@ function AutoFitText({
 }) {
   const ref = useRef(null);
   const maxPx = maxMm * MM_PX;
+  const [px, setPx] = useState(maxPx);
 
-  // Shrink to fit directly on the node: html2canvas captures the inline size,
-  // so the PDF matches the screen without an extra React render.
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -82,6 +81,15 @@ function AutoFitText({
       size = Math.max(minPx, size - 0.25);
       el.style.fontSize = `${size}px`;
     }
+    // scrollWidth clamps to clientWidth when the text fits, so the loop can
+    // stop with the final glyph right on the edge. Nudge one safe step.
+    if (size > minPx) {
+      size = Math.max(minPx, size - 0.5);
+      el.style.fontSize = `${size}px`;
+    }
+    // Persist in state so later parent renders cannot restore the max size.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPx(size);
   }, [text, maxMm, minMm, maxPx]);
 
   return (
@@ -90,7 +98,7 @@ function AutoFitText({
       title={text}
       style={{
         width: "100%",
-        fontSize: `${maxPx}px`,
+        fontSize: `${px}px`,
         fontWeight: weight,
         color,
         letterSpacing,
@@ -109,6 +117,7 @@ function AutoFitText({
 function AutoFitPin({ pin }) {
   const ref = useRef(null);
   const maxPx = 11.5 * MM_PX;
+  const [px, setPx] = useState(maxPx);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -120,6 +129,12 @@ function AutoFitPin({ pin }) {
       size = Math.max(minPx, size - 0.25);
       el.style.fontSize = `${size}px`;
     }
+    if (size > minPx) {
+      size = Math.max(minPx, size - 0.5);
+      el.style.fontSize = `${size}px`;
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPx(size);
   }, [pin, maxPx]);
 
   return (
@@ -127,7 +142,7 @@ function AutoFitPin({ pin }) {
       ref={ref}
       style={{
         width: "100%",
-        fontSize: `${maxPx}px`,
+        fontSize: `${px}px`,
         fontFamily: "'Arial Black', 'Arial Bold', Arial, sans-serif",
         fontWeight: 900,
         color: BRAND.forest,
@@ -260,20 +275,16 @@ const ScratchCardFront = React.forwardRef(function ScratchCardFront(
         </div>
 
         <div style={{ flex: 1, minWidth: 0, position: "relative" }}>
-          <div
-            style={{
-              fontFamily: "Georgia, 'Times New Roman', serif",
-              fontSize: "3.05mm",
-              lineHeight: 1.04,
-              fontWeight: 900,
-              color: "#FFFFFF",
-              letterSpacing: "0.05mm",
-              whiteSpace: "nowrap",
-              overflow: "hidden",
-            }}
-          >
-            JESHURUN MONTESSORI
-          </div>
+          <AutoFitText
+            text="JESHURUN MONTESSORI"
+            maxMm={3.05}
+            minMm={2.1}
+            weight={900}
+            color="#FFFFFF"
+            letterSpacing="0.05mm"
+            lineHeight={1.04}
+            style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+          />
           <div
             style={{
               marginTop: "0.35mm",
@@ -355,7 +366,7 @@ const ScratchCardFront = React.forwardRef(function ScratchCardFront(
             position: "relative",
             display: "flex",
             flexDirection: "column",
-            padding: "2.2mm 3mm 1.8mm",
+            padding: "2.2mm 2.2mm 1.8mm",
             background: `linear-gradient(180deg, #FFFDF6 0%, ${BRAND.cream} 100%)`,
             overflow: "hidden",
           }}
@@ -492,6 +503,8 @@ const ScratchCardFront = React.forwardRef(function ScratchCardFront(
                 alignItems: "center",
                 justifyContent: "center",
                 background: BRAND.forest,
+                borderTopLeftRadius: "1.3mm",
+                borderTopRightRadius: "1.3mm",
               }}
             >
               <span
