@@ -524,8 +524,8 @@ const ScratchCardFront = React.forwardRef(function ScratchCardFront(
               style={{
                 width: "100%",
                 paddingTop: "3.4mm",
-                paddingLeft: "2.2mm",
-                paddingRight: "2.2mm",
+                paddingLeft: "1.2mm",
+                paddingRight: "1.2mm",
                 boxSizing: "border-box",
               }}
             >
