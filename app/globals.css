@@ -494,3 +494,476 @@ html[data-theme="dark"] .text-muted {
 .idcard-select-check.checked .form-check-label {
   color: #fff;
 }
+
+/* ============================================================
+   Scratch Cards page (src/pages_components/ScratchCards.jsx)
+   Brand: forest green + gold, sampled from the school crest.
+   ============================================================ */
+
+.scratch-page {
+  --scratch-green: #0b3d16;
+  --scratch-green-2: #14532d;
+  --scratch-green-3: #1e6b2e;
+  --scratch-gold: #d4a017;
+  --scratch-gold-2: #f2c94c;
+}
+
+/* ---------- Page hero ---------- */
+.scratch-hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding: 22px 24px;
+  margin-bottom: 18px;
+  border-radius: 18px;
+  color: #fff;
+  background: linear-gradient(
+    120deg,
+    #082f11 0%,
+    #14532d 55%,
+    #1e6b2e 100%
+  );
+  box-shadow: 0 14px 30px rgba(11, 61, 22, 0.22);
+}
+
+.scratch-hero::after {
+  content: "";
+  position: absolute;
+  right: -70px;
+  top: -110px;
+  width: 260px;
+  height: 260px;
+  border-radius: 50%;
+  border: 1px solid rgba(242, 201, 76, 0.28);
+  pointer-events: none;
+}
+
+.scratch-hero::before {
+  content: "";
+  position: absolute;
+  right: 24px;
+  bottom: -120px;
+  width: 190px;
+  height: 190px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  pointer-events: none;
+}
+
+.scratch-hero-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 720px;
+}
+
+.scratch-eyebrow {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 2.2px;
+  text-transform: uppercase;
+  color: var(--scratch-gold-2);
+}
+
+.scratch-hero h2 {
+  margin: 6px 0;
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+
+.scratch-hero p {
+  margin: 0;
+  max-width: 660px;
+  color: #dcebd5;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.scratch-hero-meta {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.scratch-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(242, 201, 76, 0.4);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 12.5px;
+}
+
+.scratch-hero-badge b {
+  color: var(--scratch-gold-2);
+  font-size: 14px;
+}
+
+.scratch-hero-session {
+  font-size: 11.5px;
+  letter-spacing: 0.3px;
+  color: #cfe3c7;
+}
+
+/* ---------- Toolbar ---------- */
+.scratch-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 18px;
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+  background: var(--card-bg);
+}
+
+.scratch-search {
+  position: relative;
+  flex: 1 1 240px;
+  max-width: 340px;
+}
+
+.scratch-search > svg {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  z-index: 2;
+  transform: translateY(-50%);
+  color: var(--text-secondary);
+  font-size: 15px;
+}
+
+.scratch-search .form-control {
+  padding-left: 33px;
+  background: var(--input-bg);
+  border-color: var(--card-border);
+  color: var(--foreground);
+}
+
+.scratch-search .form-control:focus {
+  border-color: #4e9f38;
+  box-shadow: 0 0 0 0.2rem rgba(78, 159, 56, 0.18);
+}
+
+.scratch-toolbar-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.scratch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.scratch-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.scratch-btn svg {
+  font-size: 14px;
+}
+
+.scratch-btn-primary {
+  background: #1e5128;
+  border-color: #1e5128;
+  color: #fff;
+  box-shadow: 0 4px 10px rgba(30, 81, 40, 0.22);
+}
+
+.scratch-btn-primary:hover:not(:disabled) {
+  background: #16401f;
+  border-color: #16401f;
+}
+
+.scratch-btn-outline {
+  background: transparent;
+  border-color: #1e5128;
+  color: #1e5128;
+}
+
+.scratch-btn-outline:hover:not(:disabled) {
+  background: rgba(30, 81, 40, 0.08);
+}
+
+.scratch-btn-ghost {
+  background: var(--container-bg);
+  border-color: var(--card-border);
+  color: var(--text-primary);
+}
+
+.scratch-btn-ghost:hover:not(:disabled) {
+  border-color: var(--scratch-gold);
+  color: #8a6a00;
+}
+
+[data-theme="dark"] .scratch-btn-outline {
+  border-color: #6dbb57;
+  color: #a7e095;
+}
+
+[data-theme="dark"] .scratch-btn-outline:hover:not(:disabled) {
+  background: rgba(109, 187, 87, 0.12);
+}
+
+[data-theme="dark"] .scratch-btn-ghost:hover:not(:disabled) {
+  color: var(--scratch-gold-2);
+}
+
+/* ---------- Card grid ---------- */
+.scratch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+  gap: 18px;
+  align-items: start;
+  justify-items: center;
+}
+
+.scratch-tile {
+  width: 100%;
+  max-width: 344px;
+  padding: 10px;
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+  background: var(--card-bg);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s,
+    transform 0.15s;
+}
+
+.scratch-tile:hover {
+  border-color: var(--scratch-gold);
+  box-shadow: 0 12px 28px rgba(11, 61, 22, 0.14);
+  transform: translateY(-2px);
+}
+
+.scratch-tile.selected {
+  border-color: #1e5128;
+  box-shadow:
+    0 0 0 2px rgba(30, 81, 40, 0.28),
+    0 12px 28px rgba(11, 61, 22, 0.16);
+}
+
+[data-theme="dark"] .scratch-tile.selected {
+  border-color: #6dbb57;
+  box-shadow:
+    0 0 0 2px rgba(109, 187, 87, 0.32),
+    0 12px 28px rgba(0, 0, 0, 0.35);
+}
+
+.scratch-select-surface {
+  display: block;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  outline-offset: 3px;
+}
+
+.scratch-select-surface:focus-visible {
+  outline: 2px solid #4e9f38;
+}
+
+.scratch-thumb {
+  width: 324px;
+  height: 204px;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 3mm;
+}
+
+.scratch-thumb-inner {
+  transform-origin: top left;
+}
+
+.scratch-tile-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.scratch-select-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 1px solid var(--card-border);
+  border-radius: 999px;
+  background: var(--container-bg);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+
+.scratch-select-state.on {
+  background: #1e5128;
+  border-color: #1e5128;
+  color: #fff;
+}
+
+.scratch-select-state.on:hover {
+  background: #16401f;
+}
+
+.scratch-tile-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.scratch-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--card-border);
+  border-radius: 9px;
+  background: var(--container-bg);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+
+.scratch-icon-btn:hover:not(:disabled) {
+  border-color: #1e5128;
+  color: #1e5128;
+  background: rgba(30, 81, 40, 0.07);
+}
+
+[data-theme="dark"] .scratch-icon-btn:hover:not(:disabled) {
+  border-color: #6dbb57;
+  color: #a7e095;
+}
+
+.scratch-icon-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---------- Empty / load more ---------- */
+.scratch-empty {
+  padding: 48px 20px;
+  border: 1px dashed var(--card-border);
+  border-radius: 16px;
+  background: var(--card-bg);
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.scratch-empty b {
+  color: var(--text-primary);
+}
+
+.scratch-loadmore {
+  padding: 22px 0 6px;
+  text-align: center;
+}
+
+/* ---------- Preview modal ---------- */
+.scratch-preview-stage {
+  width: 502px;
+  height: 317px;
+  margin: 0 auto;
+}
+
+.scratch-preview-scale {
+  transform: scale(1.55);
+  transform-origin: top left;
+}
+
+/* ---------- Small screens ---------- */
+@media (max-width: 767px) {
+  .scratch-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .scratch-hero {
+    align-items: flex-start;
+    padding: 18px;
+  }
+
+  .scratch-hero h2 {
+    font-size: 1.35rem;
+  }
+
+  .scratch-hero-meta {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 420px) {
+  .scratch-thumb {
+    width: 279px;
+    height: 176px;
+  }
+
+  .scratch-thumb-inner {
+    transform: scale(0.86);
+  }
+}
+
+@media (max-width: 340px) {
+  .scratch-thumb {
+    width: 252px;
+    height: 159px;
+  }
+
+  .scratch-thumb-inner {
+    transform: scale(0.78);
+  }
+}
+
+@media (max-width: 600px) {
+  .scratch-preview-stage {
+    width: 324px;
+    height: 205px;
+  }
+
+  .scratch-preview-scale {
+    transform: none;
+  }
+}

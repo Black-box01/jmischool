@@ -4,57 +4,101 @@ import React, { useEffect, useLayoutEffect, useState, useCallback, useMemo, useR
 import { supabase } from "../supabaseClient.js";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
-import { Container, Row, Col, Card, Button, Form, Spinner, Modal, Nav } from "react-bootstrap";
-import { fetchAuthRoles, isDev, isAdmin } from "../utils/authUtils";
-import { Container as CssContainer, Row as CssRow, Col as CssCol } from "react-bootstrap";
+import { Container, Form, Spinner, Modal, Button } from "react-bootstrap";
+import { fetchAuthRoles, isDev } from "../utils/authUtils";
+import {
+  FiCheck,
+  FiCreditCard,
+  FiDownload,
+  FiEye,
+  FiPrinter,
+  FiSearch,
+} from "react-icons/fi";
 
-// scratch card: landscape, credit-card size at 96dpi ≈ 1000 x 600 px;
-// we render at 4× scale for PDF export, so the CSS pixel size stays fixed.
-// Card dimensions: 85mm × 54mm (portrait) → landscape flips to 54mm × 85mm
-// But the spec says "landscape" so we use 85mm width × 54mm height (horizontal card)
-// At 96 dpi: 1mm ≈ 3.78px → 85mm × 3.78 ≈ 321px wide, 54mm × 3.78 ≈ 204px tall
-// For PDF export we use jsPDF with format [54, 85.6] but landscape → [85.6, 54]
-// However the spec mentions 3.5 x 2 inches → 89 × 51 mm at 300dpi; we keep the 85×54mm base.
+// ============================================================
+// SCHOOL / CARD CONSTANTS
+// ============================================================
 
-// === Scratch card dimensions (landscape: width × height in mm) ===
-const CARD_W = "85mm";   // width
-const CARD_H = "54mm";   // height
+const SCHOOL = {
+  name: "Jeshurun Montessori International School",
+  motto: "Godliness • Care • Excellence",
+  address:
+    "Everlasting Grace Estate, beside Princess Favour Hotel, Eze T.O.A Ejekwu Road, Atali, Rivers State",
+  phone: "+234 913 718 4534, +234 907 880 8642",
+  email: "jeshurunmontessori@gmail.com",
+};
 
-const MM_PX = 96 / 25.4; // CSS pixels per millimetre (96dpi)
+const RESULT_URL = "https://student.jmischool.com";
+const RESULT_HOST = "student.jmischool.com";
 
-// Auto-fit name to one line within card width (landscape version)
-function AutoFitNameLandscape({ text, maxMm = 4, minMm = 1.5 }) {
+// Brand palette sampled from the school crest.
+const BRAND = {
+  forest: "#0B3D16",
+  deep: "#14532D",
+  green: "#1E6B2E",
+  lime: "#6DBE45",
+  gold: "#D4A017",
+  goldLight: "#F2C94C",
+  cream: "#FBF7EC",
+  ink: "#12351B",
+  muted: "#5F6F5C",
+};
+
+// CR80 landscape: 85.6 × 54 mm.
+const CARD_W_MM = 85.6;
+const CARD_H_MM = 54;
+const CARD_W = `${CARD_W_MM}mm`;
+const CARD_H = `${CARD_H_MM}mm`;
+const MM_PX = 96 / 25.4;
+const PAGE_SIZE = 50;
+
+// ============================================================
+// AUTO-FIT TEXT (keeps long names / PINs inside the card)
+// ============================================================
+
+function AutoFitText({
+  text,
+  maxMm,
+  minMm,
+  weight = 800,
+  color = BRAND.ink,
+  letterSpacing = "0",
+  lineHeight = 1.1,
+  align = "left",
+  style = {},
+}) {
   const ref = useRef(null);
-  const [px, setPx] = useState(maxMm * MM_PX);
+  const maxPx = maxMm * MM_PX;
 
+  // Shrink to fit directly on the node: html2canvas captures the inline size,
+  // so the PDF matches the screen without an extra React render.
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el || !el.clientWidth) return;
-    const maxPx = maxMm * MM_PX;
+    if (!el) return;
     const minPx = minMm * MM_PX;
     let size = maxPx;
     el.style.fontSize = `${size}px`;
-    // shrink until it fits or hit floor
-    while (el.clientWidth > 0 && el.scrollWidth > el.clientWidth && size > minPx) {
-      size = Math.max(minPx, size - 0.2);
+    while (size > minPx && el.scrollWidth > el.clientWidth) {
+      size = Math.max(minPx, size - 0.25);
       el.style.fontSize = `${size}px`;
     }
-    setPx(size);
-  }, [text, maxMm, minMm]);
+  }, [text, maxMm, minMm, maxPx]);
 
   return (
     <div
       ref={ref}
+      title={text}
       style={{
         width: "100%",
-        fontSize: `${px}px`,
-        fontWeight: "bold",
-        marginTop: "0.5mm",
-        marginBottom: "0.2mm",
-        textAlign: "center",
+        fontSize: `${maxPx}px`,
+        fontWeight: weight,
+        color,
+        letterSpacing,
+        lineHeight,
+        textAlign: align,
         whiteSpace: "nowrap",
         overflow: "hidden",
-        lineHeight: 1.2,
+        ...style,
       }}
     >
       {text}
@@ -62,244 +106,674 @@ function AutoFitNameLandscape({ text, maxMm = 4, minMm = 1.5 }) {
   );
 }
 
-// === Scratch card PIN input ===
-function PinBox({ pin }) {
+function AutoFitPin({ pin }) {
+  const ref = useRef(null);
+  const maxPx = 11.5 * MM_PX;
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const minPx = 5.5 * MM_PX;
+    let size = maxPx;
+    el.style.fontSize = `${size}px`;
+    while (size > minPx && el.scrollWidth > el.clientWidth) {
+      size = Math.max(minPx, size - 0.25);
+      el.style.fontSize = `${size}px`;
+    }
+  }, [pin, maxPx]);
+
   return (
-    <div style={{
-      width: "100%",
-      height: "30mm",
-      background: "#fff",
-      borderRadius: "2mm",
-      padding: "2mm",
-      marginTop: "1mm",
-      boxSizing: "border-box",
-      position: "relative",
-      overflow: "hidden",
-    }}>
-      <span style={{
-        position: "absolute",
-        left: "2mm",
-        top: "1mm",
-        fontWeight: "bold",
-        color: "#FF0000",
-        fontSize: "24px",
-      }}>
-        PIN:
-      </span>
-      <span
+    <div
+      ref={ref}
+      style={{
+        width: "100%",
+        fontSize: `${maxPx}px`,
+        fontFamily: "'Arial Black', 'Arial Bold', Arial, sans-serif",
+        fontWeight: 900,
+        color: BRAND.forest,
+        letterSpacing: "0.04em",
+        lineHeight: 1,
+        textAlign: "center",
+        whiteSpace: "nowrap",
+        overflow: "hidden",
+        fontVariantNumeric: "tabular-nums",
+      }}
+    >
+      {pin}
+    </div>
+  );
+}
+
+// ============================================================
+// SCRATCH CARD FACE — 85.6 × 54 mm, print-ready
+// ============================================================
+
+const ScratchCardFront = React.forwardRef(function ScratchCardFront(
+  { s, session = "", term = "" },
+  ref
+) {
+  const pin = (s?.token && String(s.token).trim()) || "------";
+  const name = s?.name || "Student Name";
+  const studentClass = s?.class || "—";
+  const rawId = String(s?.id ?? "").replace(/[^a-zA-Z0-9]/g, "");
+  const cardNo = rawId
+    ? `JMIS-${rawId.slice(-8).toUpperCase().padStart(6, "0")}`
+    : "JMIS-000000";
+  const validity = [term, session].filter(Boolean).join(" · ") || "Current session";
+
+  const steps = [
+    "Visit the result portal below",
+    'Tap "Check Result"',
+    "Enter the PIN shown above",
+    "View & download your result",
+  ];
+
+  return (
+    <div
+      ref={ref}
+      style={{
+        width: CARD_W,
+        height: CARD_H,
+        boxSizing: "border-box",
+        position: "relative",
+        display: "flex",
+        flexDirection: "column",
+        overflow: "hidden",
+        borderRadius: "2.4mm",
+        border: `0.4mm solid ${BRAND.gold}`,
+        background: BRAND.cream,
+        color: BRAND.ink,
+        fontFamily: "Arial, Helvetica, sans-serif",
+        WebkitFontSmoothing: "antialiased",
+      }}
+    >
+      {/* Top brand accent */}
+      <div
         style={{
-          position: "absolute",
-          right: "2mm",
-          top: "1mm",
-          fontWeight: "bold",
-          color: "#FF0000",
-          fontSize: "24px",
+          height: "1.1mm",
+          flexShrink: 0,
+          background: `linear-gradient(90deg, ${BRAND.goldLight} 0%, ${BRAND.gold} 28%, ${BRAND.lime} 62%, ${BRAND.deep} 100%)`,
+        }}
+      />
+
+      {/* HEADER */}
+      <div
+        style={{
+          height: "12.2mm",
+          flexShrink: 0,
+          boxSizing: "border-box",
+          position: "relative",
+          display: "flex",
+          alignItems: "center",
+          gap: "2.2mm",
+          padding: "0 3mm",
+          background: `linear-gradient(120deg, #072F10 0%, ${BRAND.deep} 58%, ${BRAND.green} 100%)`,
+          overflow: "hidden",
         }}
       >
-        {pin || "______"}
-      </span>
-    </div>
-  );
-}
-
-// === Instructions list ===
-function InstructionsList() {
-  return (
-    <div style={{
-      marginTop: "1mm",
-      paddingLeft: "2mm",
-    }}>
-      <div style={{
-        fontWeight: "bold",
-        color: "#FF0000",
-        fontSize: "14px",
-        marginBottom: "0.5mm",
-        textTransform: "uppercase",
-        letterSpacing: "0.5px",
-      }}>
-        HOW TO USE
-      </div>
-      <div style={{ fontStyle: "italic", fontSize: "12px", color: "#fff", lineHeight: 1.6 }}>
-        1. Log On To: <span style={{ color: "#FFE600", fontWeight: "bold" }} style={{ whiteSpace: "nowrap" }}>&nbsp;www.student.jmischool.com</span><br />
-        2. Click on Result<br />
-        3. Enter the 6 digit pin<br />
-        4. View &amp; Download your result.
-      </div>
-      <div style={{
-        marginTop: "0.5mm",
-        fontWeight: "bold",
-        color: "#FFE600",
-        fontSize: "12px",
-        marginBottom: "0.3mm",
-      }}>
-        NOTE: This card is not transferrable, replaceable, One user only.
-      </div>
-      <div style={{ marginTop: "0.3mm", fontSize: "11px", color: "#fff" }}>
-        Accessibility: 3 times login per term.
-      </div>
-    </div>
-  );
-}
-
-// === Scratch card front component ===
-function ScratchCardFront({ s }) {
-  const pin = s.token || "______";
-
-  return (
-    <div style={{
-      width: CARD_W,
-      height: CARD_H,
-      borderRadius: "2mm",
-      overflow: "hidden",
-      display: "flex",
-      flexDirection: "column",
-      fontFamily: "Arial, Helvetica, sans-serif",
-      background: "#1A1A1A", // deep charcoal
-      color: "#FFFFFF",
-      position: "relative",
-      margin: "0 auto",
-    }}>
-      // Header / school branding (top left, within the 60% left area)
-      <div style={{
-        padding: "1mm 1.5mm",
-        display: "flex",
-        alignItems: "flex-start",
-        gap: "1mm",
-        minHeight: "15mm",
-      }}>
-        // School logo placeholder
-        <img
-          src="/logo.png"
-          alt="logo"
-          crossOrigin="anonymous"
+        <div
           style={{
-            width: "8mm",
-            height: "8mm",
-            borderRadius: "4mm",
-            objectFit: "cover",
-            flexShrink: 0,
+            position: "absolute",
+            right: "-9mm",
+            top: "-13mm",
+            width: "28mm",
+            height: "28mm",
+            borderRadius: "50%",
+            border: "0.3mm solid rgba(242, 201, 76, 0.28)",
           }}
         />
-        <div style={{
+        <div
+          style={{
+            position: "absolute",
+            right: "2mm",
+            top: "-16mm",
+            width: "22mm",
+            height: "22mm",
+            borderRadius: "50%",
+            border: "0.3mm solid rgba(255, 255, 255, 0.12)",
+          }}
+        />
+
+        <div
+          style={{
+            width: "9.2mm",
+            height: "9.2mm",
+            flexShrink: 0,
+            boxSizing: "border-box",
+            padding: "0.55mm",
+            borderRadius: "1.4mm",
+            background: "#FFFFFF",
+            boxShadow: "0 0 0 0.35mm rgba(242, 201, 76, 0.55)",
+          }}
+        >
+          <img
+            src="/logo.png"
+            alt="School crest"
+            crossOrigin="anonymous"
+            style={{
+              width: "100%",
+              height: "100%",
+              objectFit: "contain",
+              display: "block",
+            }}
+          />
+        </div>
+
+        <div style={{ flex: 1, minWidth: 0, position: "relative" }}>
+          <div
+            style={{
+              fontFamily: "Georgia, 'Times New Roman', serif",
+              fontSize: "3.05mm",
+              lineHeight: 1.04,
+              fontWeight: 900,
+              color: "#FFFFFF",
+              letterSpacing: "0.05mm",
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+            }}
+          >
+            JESHURUN MONTESSORI
+          </div>
+          <div
+            style={{
+              marginTop: "0.35mm",
+              fontSize: "2.05mm",
+              lineHeight: 1.1,
+              fontWeight: 700,
+              letterSpacing: "0.32mm",
+              color: BRAND.goldLight,
+              whiteSpace: "nowrap",
+            }}
+          >
+            INTERNATIONAL SCHOOL
+          </div>
+          <div
+            style={{
+              marginTop: "0.3mm",
+              fontSize: "1.55mm",
+              lineHeight: 1.1,
+              fontStyle: "italic",
+              color: "#DCEBD5",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {SCHOOL.motto}
+          </div>
+        </div>
+
+        <div
+          style={{
+            flexShrink: 0,
+            boxSizing: "border-box",
+            padding: "0.8mm 1.4mm",
+            borderRadius: "1mm",
+            border: `0.28mm solid ${BRAND.goldLight}`,
+            background: "rgba(0, 0, 0, 0.2)",
+            textAlign: "center",
+          }}
+        >
+          <div
+            style={{
+              fontSize: "1.5mm",
+              lineHeight: 1.15,
+              fontWeight: 700,
+              letterSpacing: "0.38mm",
+              color: BRAND.goldLight,
+            }}
+          >
+            RESULT
+          </div>
+          <div
+            style={{
+              fontSize: "2.35mm",
+              lineHeight: 1.12,
+              fontWeight: 900,
+              letterSpacing: "0.12mm",
+              color: "#FFFFFF",
+              whiteSpace: "nowrap",
+            }}
+          >
+            SCRATCH CARD
+          </div>
+        </div>
+      </div>
+
+      {/* BODY */}
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          display: "flex",
+          position: "relative",
+        }}
+      >
+        {/* Student + PIN column */}
+        <div
+          style={{
+            width: "59%",
+            boxSizing: "border-box",
+            position: "relative",
+            display: "flex",
+            flexDirection: "column",
+            padding: "2.2mm 3mm 1.8mm",
+            background: `linear-gradient(180deg, #FFFDF6 0%, ${BRAND.cream} 100%)`,
+            overflow: "hidden",
+          }}
+        >
+          {/* faint security guilloche */}
+          <div
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              backgroundImage:
+                "repeating-linear-gradient(45deg, rgba(11, 61, 22, 0.028) 0 0.3mm, transparent 0.3mm 1.15mm)",
+              pointerEvents: "none",
+            }}
+          />
+
+          <div
+            style={{
+              position: "relative",
+              display: "flex",
+              alignItems: "flex-start",
+              gap: "2mm",
+            }}
+          >
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div
+                style={{
+                  fontSize: "1.4mm",
+                  lineHeight: 1.2,
+                  fontWeight: 700,
+                  letterSpacing: "0.42mm",
+                  color: BRAND.muted,
+                }}
+              >
+                STUDENT NAME
+              </div>
+              <AutoFitText
+                text={name}
+                maxMm={4}
+                minMm={2.2}
+                weight={800}
+                color={BRAND.forest}
+                lineHeight={1.06}
+                style={{ marginTop: "0.35mm" }}
+              />
+            </div>
+
+            <div style={{ flexShrink: 0, textAlign: "right", maxWidth: "17mm" }}>
+              <div
+                style={{
+                  fontSize: "1.4mm",
+                  lineHeight: 1.2,
+                  fontWeight: 700,
+                  letterSpacing: "0.42mm",
+                  color: BRAND.muted,
+                }}
+              >
+                CLASS
+              </div>
+              <div
+                style={{
+                  marginTop: "0.35mm",
+                  fontSize: "2.35mm",
+                  lineHeight: 1.15,
+                  fontWeight: 800,
+                  color: BRAND.forest,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {studentClass}
+              </div>
+            </div>
+          </div>
+
+          <div
+            style={{
+              position: "relative",
+              display: "flex",
+              alignItems: "center",
+              gap: "1.6mm",
+              marginTop: "0.6mm",
+              fontSize: "1.5mm",
+              lineHeight: 1.2,
+              color: BRAND.muted,
+              whiteSpace: "nowrap",
+            }}
+          >
+            <span>
+              CARD NO.{" "}
+              <b style={{ color: BRAND.ink, letterSpacing: "0.12mm" }}>{cardNo}</b>
+            </span>
+            <span
+              style={{
+                width: "0.22mm",
+                height: "2mm",
+                background: "rgba(11, 61, 22, 0.22)",
+                flexShrink: 0,
+              }}
+            />
+            <span>
+              SESSION <b style={{ color: BRAND.ink }}>{session || "—"}</b>
+            </span>
+          </div>
+
+          {/* PIN PANEL */}
+          <div
+            style={{
+              position: "relative",
+              flex: 1,
+              minHeight: 0,
+              marginTop: "1.4mm",
+              boxSizing: "border-box",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              overflow: "hidden",
+              background: "#FFFFFF",
+              border: `0.45mm solid ${BRAND.gold}`,
+              borderRadius: "1.8mm",
+              boxShadow: "inset 0 0 0 0.55mm #FFF8E6",
+            }}
+          >
+            <div
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                right: 0,
+                height: "3.4mm",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                background: BRAND.forest,
+              }}
+            >
+              <span
+                style={{
+                  fontSize: "1.55mm",
+                  lineHeight: 1,
+                  fontWeight: 800,
+                  letterSpacing: "0.55mm",
+                  color: BRAND.goldLight,
+                }}
+              >
+                RESULT PIN
+              </span>
+            </div>
+
+            <div
+              style={{
+                width: "100%",
+                paddingTop: "3.4mm",
+                paddingLeft: "2.2mm",
+                paddingRight: "2.2mm",
+                boxSizing: "border-box",
+              }}
+            >
+              <AutoFitPin pin={pin} />
+            </div>
+
+            <div
+              style={{
+                marginTop: "0.55mm",
+                fontSize: "1.25mm",
+                lineHeight: 1.2,
+                fontWeight: 600,
+                color: BRAND.muted,
+                textAlign: "center",
+                padding: "0 1mm",
+              }}
+            >
+              Keep this PIN private · One student only
+            </div>
+
+            {/* corner ticks */}
+            <div
+              style={{
+                position: "absolute",
+                left: "1mm",
+                bottom: "1mm",
+                width: "1.2mm",
+                height: "1.2mm",
+                borderLeft: `0.25mm solid ${BRAND.gold}`,
+                borderBottom: `0.25mm solid ${BRAND.gold}`,
+              }}
+            />
+            <div
+              style={{
+                position: "absolute",
+                right: "1mm",
+                bottom: "1mm",
+                width: "1.2mm",
+                height: "1.2mm",
+                borderRight: `0.25mm solid ${BRAND.gold}`,
+                borderBottom: `0.25mm solid ${BRAND.gold}`,
+              }}
+            />
+          </div>
+        </div>
+
+        {/* Instructions column */}
+        <div
+          style={{
+            width: "41%",
+            boxSizing: "border-box",
+            position: "relative",
+            display: "flex",
+            flexDirection: "column",
+            padding: "2.4mm 3mm 2mm",
+            borderLeft: `0.35mm solid ${BRAND.gold}`,
+            background: `linear-gradient(155deg, ${BRAND.forest} 0%, ${BRAND.deep} 68%, ${BRAND.green} 100%)`,
+            overflow: "hidden",
+          }}
+        >
+          <div
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              backgroundImage:
+                "repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.035) 0 0.4mm, transparent 0.4mm 1.4mm)",
+              pointerEvents: "none",
+            }}
+          />
+
+          <div style={{ position: "relative" }}>
+            <div
+              style={{
+                fontSize: "1.9mm",
+                lineHeight: 1.12,
+                fontWeight: 800,
+                letterSpacing: "0.24mm",
+                color: BRAND.goldLight,
+              }}
+            >
+              HOW TO CHECK
+              <br />
+              YOUR RESULT
+            </div>
+
+            <div
+              style={{
+                marginTop: "1mm",
+                display: "flex",
+                flexDirection: "column",
+                gap: "0.45mm",
+              }}
+            >
+              {steps.map((step, i) => (
+                <div
+                  key={step}
+                  style={{
+                    display: "flex",
+                    alignItems: "flex-start",
+                    gap: "1.1mm",
+                  }}
+                >
+                  <div
+                    style={{
+                      width: "2.55mm",
+                      height: "2.55mm",
+                      flexShrink: 0,
+                      borderRadius: "50%",
+                      background: BRAND.goldLight,
+                      color: BRAND.forest,
+                      fontSize: "1.55mm",
+                      lineHeight: "2.55mm",
+                      fontWeight: 900,
+                      textAlign: "center",
+                    }}
+                  >
+                    {i + 1}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: "1.68mm",
+                      lineHeight: 1.22,
+                      color: "#EAF2E6",
+                      paddingTop: "0.18mm",
+                    }}
+                  >
+                    {step}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div
+              style={{
+                marginTop: "1.2mm",
+                padding: "0.8mm 1.1mm",
+                borderRadius: "1mm",
+                background: BRAND.goldLight,
+                boxShadow: "0 0.35mm 0 rgba(0, 0, 0, 0.28)",
+                textAlign: "center",
+              }}
+            >
+              <div
+                style={{
+                  fontSize: "1.25mm",
+                  lineHeight: 1.2,
+                  fontWeight: 700,
+                  letterSpacing: "0.22mm",
+                  color: "#5C4500",
+                }}
+              >
+                RESULT PORTAL
+              </div>
+              <div
+                style={{
+                  fontSize: "2.2mm",
+                  lineHeight: 1.15,
+                  fontWeight: 900,
+                  color: BRAND.forest,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {RESULT_HOST}
+              </div>
+            </div>
+
+            <div
+              style={{
+                marginTop: "0.9mm",
+                fontSize: "1.25mm",
+                lineHeight: 1.25,
+                color: "#C9DCC2",
+              }}
+            >
+              Valid: {validity}
+              <br />
+              3 logins per term
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* FOOTER */}
+      <div
+        style={{
+          height: "7.4mm",
+          flexShrink: 0,
+          boxSizing: "border-box",
+          position: "relative",
           display: "flex",
           flexDirection: "column",
-          justifyContent: "flex-start",
-          width: "60%",
-        }}>
-          <div style={{
-            fontWeight: "bold",
-            fontSize: "14px",
-            color: "#FFFFFF",
-            textTransform: "uppercase",
-            letterSpacing: "1px",
-          }}>
-            JESHURUN MONTESSORI INTERNATIONAL SCHOOL
-          </div>
-          <div style={{
-            fontSize: "11px",
-            color: "#B0B0B0",
-            marginTop: "0.3mm",
-          }}>
-            Everlasting Grace Estate besides, Princess Favour Hotel, Atali, Rivers State.
-          </div>
+          alignItems: "center",
+          justifyContent: "center",
+          gap: "0.25mm",
+          padding: "0 2mm",
+          borderTop: `0.3mm solid ${BRAND.gold}`,
+          background: "#072F10",
+          overflow: "hidden",
+        }}
+      >
+        <div
+          style={{
+            fontSize: "1.35mm",
+            lineHeight: 1.2,
+            color: "#C9DCC2",
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+          }}
+        >
+          {SCHOOL.address}
         </div>
-      </div>
-
-      // Main title
-      <div style={{
-        position: "absolute",
-        top: "3mm",
-        left: "50%",
-        transform: "translateX(-50%)",
-        fontWeight: "bold",
-        fontSize: "20px",
-        color: "#FF8C00", // orange highlight
-        textTransform: "uppercase",
-        letterSpacing: "2px",
-        whiteSpace: "nowrap",
-      }}>
-        RESULT SCRATCH CARD
-      </div>
-
-      // PIN box (mid-left)
-      <PinBox pin={pin} />
-
-      // Instructions (bottom left)
-      <div style={{
-        marginTop: "2mm",
-        paddingLeft: "2mm",
-      }}>
-        <div style={{
-          fontWeight: "bold",
-          color: "#FF0000",
-          fontSize: "13px",
-          textTransform: "uppercase",
-          letterSpacing: "1px",
-          marginBottom: "0.5mm",
-        }}>
-          HOW TO USE
+        <div
+          style={{
+            fontSize: "1.4mm",
+            lineHeight: 1.2,
+            fontWeight: 700,
+            color: BRAND.goldLight,
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+          }}
+        >
+          TEL {SCHOOL.phone} &nbsp;•&nbsp; {SCHOOL.email} &nbsp;•&nbsp; {RESULT_URL}
         </div>
-        <div style={{ fontStyle: "italic", fontSize: "11px", color: "#CCCCCC", lineHeight: 1.5 }}>
-          1. Log On To: <span style={{ color: "#FFE600", fontWeight: "bold", whiteSpace: "nowrap" }}>&nbsp;www.student.jmischool.com</span><br />
-          2. Click on Result<br />
-          3. Enter the 6 digit pin<br />
-          4. View &amp; Download your result.
-        </div>
-        <div style={{ marginTop: "0.5mm", fontWeight: "bold", color: "#FFE600", fontSize: "11px" }}>
-          NOTE: This card is not transferrable, replaceable, One user only.
-        </div>
-        <div style={{ marginTop: "0.3mm", fontSize: "10px", color: "#FFFFFF" }}>
-          Accessibility: 3 times login per term.
-        </div>
+        <div
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: "0.3mm",
+            background: `linear-gradient(90deg, transparent 0%, ${BRAND.goldLight} 50%, transparent 100%)`,
+          }}
+        />
       </div>
     </div>
   );
-}
+});
 
-// === Staff card front (not used, kept for structure consistency) ===
-function StaffScratchCardFront({ s }) {
-  return null;
-}
+// ============================================================
+// HELPERS
+// ============================================================
 
-// === Build a single PDF for the given students ===
-const downloadScratchPdf = async (list) => {
-  if (list.length === 0) {
-    toast.warn("No cards selected");
-    return;
-  }
-  setBusyPdf(true);
-  try {
-    const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
-      import("html2canvas"),
-      import("jspdf"),
-    ]);
-    // Landscape format: width > height. Format [54, 85.6] is portrait;
-    // for landscape we use [85.6, 54] but jsPDF expects [width, height].
-    // Our card is 85mm × 54mm landscape → width=85, height=54
-    const doc = new jsPDF({ unit: "mm", format: [85.6, 54] });
-    for (let i = 0; i < list.length; i++) {
-      const s = list[i];
-      const nodes = exportRefs.current[String(s.id)];
-      if (!nodes || !nodes.front) continue;
-      if (i > 0) doc.addPage([85.6, 54], "landscape");
-      const canvas = await html2canvas(nodes.front, { scale: 4, useCORS: true, backgroundColor: "#1A1A1A" });
-      const img = canvas.toDataURL("image/png");
-      doc.addImage(img, "PNG", 0, 0, 85.6, 54);
-    }
-    const fname = list.length === 1 ? `ScratchCard-${list[0].name}.pdf` : `scratch-cards-${list.length}.pdf`;
-    doc.save(fname);
-    toast.success("PDF downloaded");
-  } catch (e) {
-    console.error(e);
-    toast.error("PDF generation failed: " + e.message);
-  } finally {
-    setBusyPdf(false);
-  }
-};
+const fileSafe = (n) =>
+  (n || "student").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-") ||
+  "student";
+
+// ============================================================
+// MAIN PAGE
+// ============================================================
 
 const ScratchCards = () => {
   const [user, setUser] = useState(null);
-  const [roles, setRoles] = useState({ adminEmails: [], teacherEmails: [], devEmails: [] });
+  const [roles, setRoles] = useState({
+    adminEmails: [],
+    teacherEmails: [],
+    devEmails: [],
+    disabledEmails: [],
+  });
   const [ready, setReady] = useState(false);
 
   const [students, setStudents] = useState([]);
@@ -307,24 +781,25 @@ const ScratchCards = () => {
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
-
-  const [qrMap, setQrMap] = useState({});
-  const [frameMap, setFrameMap] = useState({});
+  const [sessionInfo, setSessionInfo] = useState({ session: "", term: "" });
 
   const [selected, setSelected] = useState({});
   const [preview, setPreview] = useState(null);
   const [busyPdf, setBusyPdf] = useState(false);
 
   const exportRefs = useRef({});
+  const loadedOnce = useRef(false);
 
-  const email = user?.user_metadata?.email;
-  // Requirement: scratch cards visible only to dev auth (super admin)
-  const allowed = isDev(email, roles.devEmails);
+  const email = user?.user_metadata?.email || user?.email;
+  // Scratch cards stay a developer/super-admin tool (same as the sidebar link).
+  const allowed = isDev(email, roles.devEmails, roles.disabledEmails);
 
   useEffect(() => {
     const init = async () => {
       try {
-        const { data: { user: cu } } = await supabase.auth.getUser();
+        const {
+          data: { user: cu },
+        } = await supabase.auth.getUser();
         setUser(cu);
         const r = await fetchAuthRoles(supabase);
         setRoles(r);
@@ -337,204 +812,463 @@ const ScratchCards = () => {
     init();
   }, []);
 
-  useEffect(() => {
-    if (!allowed) return;
-    const loadPage = async (p) => {
-      setLoadingMore(true);
-      try {
-        const { data, error } = await supabase
-          .from("jmis_student")
-          .select("id, name, class, sex, token, passport")
-          .order("id")
-          .range(p * 50, p * 50 + 49);
-        if (error) throw error;
-        const rows = data || [];
-        setStudents((prev) => (p === 0 ? rows : [...prev, ...rows]));
-        setHasMore(rows.length === 50);
-        setPage(p);
-      } catch (e) {
-        console.error(e);
-        toast.error("Failed to load students: " + e.message);
-      } finally {
-        setLoadingMore(false);
-      }
-    };
-    loadPage(0);
-  }, [allowed]);
-
-  // Generate QR codes for selected students (token data)
-  const generateQrs = useCallback(async (rows) => {
+  const loadPage = useCallback(async (p) => {
+    setLoadingMore(true);
     try {
-      const QRCode = (await import("qrcode")).default || (await import("qrcode"));
-      const entries = await Promise.all(
-        rows.map(async (s) => {
-          const payload = JSON.stringify({ sid: s.id, name: s.name, token: s.token });
-          const url = await QRCode.toDataURL(payload, { margin: 1, width: 800 });
-          return [String(s.id), url];
-        })
-      );
-      setQrMap((prev) => ({ ...prev, ...Object.fromEntries(entries) }));
+      const { data, error } = await supabase
+        .from("jmis_student")
+        .select("id, name, class, token")
+        .order("id")
+        .range(p * PAGE_SIZE, p * PAGE_SIZE + PAGE_SIZE - 1);
+      if (error) throw error;
+      const rows = data || [];
+      setStudents((prev) => (p === 0 ? rows : [...prev, ...rows]));
+      setHasMore(rows.length === PAGE_SIZE);
+      setPage(p);
     } catch (e) {
-      console.error("QR generation failed:", e);
-      toast.error("Failed to generate QR codes");
+      console.error(e);
+      toast.error("Failed to load students: " + e.message);
+    } finally {
+      setLoadingMore(false);
     }
   }, []);
 
   useEffect(() => {
-    if (students.length && Object.keys(qrMap).length === 0) generateQrs(students);
-  }, [students, generateQrs, Object.keys(qrMap).length]);
+    if (!allowed || loadedOnce.current) return;
+    loadedOnce.current = true;
+    loadPage(0);
+  }, [allowed, loadPage]);
 
-  // Visible students after search
+  // Current session/term shown on the card.
+  useEffect(() => {
+    if (!allowed) return;
+    let alive = true;
+    (async () => {
+      try {
+        const { data } = await supabase
+          .from("jmis_settings")
+          .select("session, term")
+          .limit(1);
+        if (alive && data && data[0]) {
+          setSessionInfo({
+            session: data[0].session || "",
+            term: data[0].term || "",
+          });
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [allowed]);
+
   const visibleStudents = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
-    return q ? students.filter((s) => (s.name || "").toLowerCase().includes(q)) : students;
+    if (!q) return students;
+    return students.filter((s) => {
+      return (
+        (s.name || "").toLowerCase().includes(q) ||
+        (s.class || "").toLowerCase().includes(q) ||
+        String(s.token || "").toLowerCase().includes(q)
+      );
+    });
   }, [students, searchTerm]);
 
-  // Selected list
-  const selectedList = useMemo(() => visibleStudents.filter((s) => selected[s.id]), [visibleStudents, selected]);
+  const selectedList = useMemo(
+    () => students.filter((s) => selected[s.id]),
+    [students, selected]
+  );
 
-  // PDF download
-  const handleDownloadPdf = async () => {
-    if (selectedList.length === 0) {
+  const allVisibleSelected =
+    visibleStudents.length > 0 && visibleStudents.every((s) => selected[s.id]);
+
+  const toggle = useCallback((id) => {
+    setSelected((prev) => ({ ...prev, [id]: !prev[id] }));
+  }, []);
+
+  const toggleAllVisible = () => {
+    if (allVisibleSelected) {
+      setSelected((prev) => {
+        const next = { ...prev };
+        visibleStudents.forEach((s) => {
+          delete next[s.id];
+        });
+        return next;
+      });
+    } else {
+      setSelected((prev) => {
+        const next = { ...prev };
+        visibleStudents.forEach((s) => {
+          next[s.id] = true;
+        });
+        return next;
+      });
+    }
+  };
+
+  const clearSelection = () => setSelected({});
+
+  // Build a print-ready PDF: one 85.6 × 54 mm page per card.
+  const downloadScratchPdf = async (list, mode = "selected") => {
+    if (!list.length) {
       toast.warn("No cards selected");
       return;
     }
-    await downloadScratchPdf(selectedList);
-  };
 
-  // Download all
-  const handleDownloadAllPdf = async () => {
-    if (visibleStudents.length === 0) {
-      toast.warn("No students to export");
-      return;
+    setBusyPdf(true);
+    try {
+      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+        import("html2canvas"),
+        import("jspdf"),
+      ]);
+
+      const doc = new jsPDF({
+        unit: "mm",
+        format: [CARD_W_MM, CARD_H_MM],
+        orientation: "landscape",
+      });
+
+      let added = 0;
+      for (const s of list) {
+        const node = exportRefs.current[String(s.id)];
+        if (!node) continue;
+
+        if (added > 0) doc.addPage([CARD_W_MM, CARD_H_MM], "landscape");
+
+        const canvas = await html2canvas(node, {
+          scale: 4,
+          useCORS: true,
+          backgroundColor: BRAND.cream,
+          logging: false,
+        });
+        doc.addImage(
+          canvas.toDataURL("image/png"),
+          "PNG",
+          0,
+          0,
+          CARD_W_MM,
+          CARD_H_MM
+        );
+        added += 1;
+      }
+
+      if (!added) throw new Error("No rendered cards found");
+
+      const fname =
+        mode === "single"
+          ? `ScratchCard-${fileSafe(list[0].name)}.pdf`
+          : mode === "all"
+            ? `scratch-cards-${added}.pdf`
+            : `scratch-cards-selected-${added}.pdf`;
+
+      doc.save(fname);
+      toast.success(`${added} card${added === 1 ? "" : "s"} downloaded`);
+    } catch (e) {
+      console.error(e);
+      toast.error("PDF generation failed: " + e.message);
+    } finally {
+      setBusyPdf(false);
     }
-    await downloadScratchPdf(visibleStudents);
   };
 
-  if (!ready) return <div className="p-5 text-center"><Spinner animation="border" /></div>;
+  const handleDownloadSelectedPdf = () => downloadScratchPdf(selectedList, "selected");
+  const handleDownloadAllPdf = () => downloadScratchPdf(visibleStudents, "all");
+
+  if (!ready) {
+    return (
+      <div className="p-5 text-center">
+        <Spinner animation="border" />
+      </div>
+    );
+  }
+
   if (!allowed) {
     return (
       <div className="p-5 text-center">
         <h4>Access denied</h4>
-        <p className="text-muted">This page is reserved for developer/auth administrator accounts.</p>
+        <p className="text-muted">
+          This page is reserved for developer/auth administrator accounts.
+        </p>
       </div>
     );
   }
 
   return (
-    <Container className="py-4" style={{ maxWidth: 1200 }}>
+    <Container className="py-2 scratch-page" style={{ maxWidth: 1240 }}>
       <ToastContainer />
-      <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-        <div>
-          <h3 className="mb-0">Student Scratch Cards</h3>
-          <span className="text-muted">
-            {students.length} students available
-          </span>
+
+      {/* Branded page header */}
+      <div className="scratch-hero">
+        <div className="scratch-hero-copy">
+          <div className="scratch-eyebrow">Result Access · Admin</div>
+          <h2>Student Scratch Cards</h2>
+          <p>
+            Print-ready result PIN cards branded for {SCHOOL.name}. Click any
+            card to select it, preview it, or export a print-ready PDF.
+          </p>
         </div>
-        <div className="d-flex gap-2 flex-wrap align-items-center">
-          <Form.Control
-            type="text"
-            size="sm"
-            placeholder="Search student by name..."
-            value={searchTerm}
-            onChange={(e) => { setSearchTerm(e.target.value); }}
-            style={{ width: 220 }}
-          />
-          <Button variant="outline-primary" size="sm" onClick={() => setSelected(Object.fromEntries(visibleStudents.map(s => [s.id, true])))}>Select All</Button>
-          <Button variant="outline-secondary" size="sm" disabled={busyPdf || selectedList.length === 0} onClick={handleDownloadPdf}>
-            {busyPdf ? <Spinner size="sm" animation="border" /> : `Download Selected (${selectedList.length})`}
-          </Button>
-          <Button variant="primary" size="sm" disabled={busyPdf} onClick={handleDownloadAllPdf}>
-            Download All ({visibleStudents.length})
-          </Button>
+        <div className="scratch-hero-meta">
+          <div className="scratch-hero-badge">
+            <FiCreditCard />
+            <span>
+              <b>{students.length}</b> cards loaded
+            </span>
+          </div>
+          {(sessionInfo.term || sessionInfo.session) && (
+            <div className="scratch-hero-session">
+              {[sessionInfo.term, sessionInfo.session].filter(Boolean).join(" · ")}
+            </div>
+          )}
         </div>
       </div>
 
-      <Row xs={2} md={3} lg={4} className="g-3">
-        {visibleStudents.map((s) => (
-          <Col key={s.id} style={{ marginBottom: "20px" }}>
-            <Card
-              className="text-center"
-              style={{
-                width: "100%",
-                borderRadius: "4px",
-                overflow: "hidden",
-                //: selected[s.id]
-                //   ? { borderColor: "#198754", boxShadow: "0 0 0 2px rgba(25, 135, 84, 0.25)" }
-                //   : undefined
-              }}
+      {/* Toolbar */}
+      <div className="scratch-toolbar">
+        <div className="scratch-search">
+          <FiSearch />
+          <Form.Control
+            type="text"
+            size="sm"
+            placeholder="Search by name, class or PIN..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        </div>
+
+        <div className="scratch-toolbar-actions">
+          <button
+            type="button"
+            className="scratch-btn scratch-btn-ghost"
+            onClick={toggleAllVisible}
+            disabled={!visibleStudents.length}
+          >
+            {allVisibleSelected ? (
+              <>
+                <FiCheck /> Clear shown
+              </>
+            ) : (
+              "Select all shown"
+            )}
+          </button>
+
+          {selectedList.length > 0 && (
+            <button
+              type="button"
+              className="scratch-btn scratch-btn-ghost"
+              onClick={clearSelection}
             >
-              <Card.Body style={{ padding: 10 }}>
+              Clear all
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="scratch-btn scratch-btn-outline"
+            disabled={busyPdf || selectedList.length === 0}
+            onClick={handleDownloadSelectedPdf}
+          >
+            {busyPdf ? <Spinner size="sm" animation="border" /> : <FiDownload />}
+            Download selected ({selectedList.length})
+          </button>
+
+          <button
+            type="button"
+            className="scratch-btn scratch-btn-primary"
+            disabled={busyPdf || visibleStudents.length === 0}
+            onClick={handleDownloadAllPdf}
+          >
+            {busyPdf ? <Spinner size="sm" animation="border" /> : <FiPrinter />}
+            Download all ({visibleStudents.length})
+          </button>
+        </div>
+      </div>
+
+      {/* Cards */}
+      {visibleStudents.length === 0 ? (
+        <div className="scratch-empty">
+          {students.length === 0 ? (
+            <>
+              <b>No students loaded yet.</b>
+              <div className="mt-1">Pull the first page of students to begin.</div>
+            </>
+          ) : (
+            <>
+              <b>No cards match “{searchTerm}”.</b>
+              <div className="mt-1">Try a different name, class or PIN.</div>
+            </>
+          )}
+        </div>
+      ) : (
+        <div className="scratch-grid">
+          {visibleStudents.map((s) => {
+            const isSel = !!selected[s.id];
+            return (
+              <div
+                key={s.id}
+                className={"scratch-tile" + (isSel ? " selected" : "")}
+              >
                 <div
-                  style={{
-                    position: "relative",
-                    cursor: "pointer",
+                  className="scratch-select-surface"
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={isSel}
+                  aria-label={`Select scratch card for ${s.name}`}
+                  onClick={() => toggle(s.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      toggle(s.id);
+                    }
                   }}
                 >
-                  <div style={{ width: CARD_W, height: CARD_H, margin: "0 auto", overflow: "hidden" }}>
-                    <div style={{ position: "relative", width: "100%", height: "100%" }}>
-                      {/* Scratch card front - landscape */}
-                      <ScratchCardFront s={s} />
+                  <div className="scratch-thumb">
+                    <div className="scratch-thumb-inner">
+                      <ScratchCardFront
+                        s={s}
+                        session={sessionInfo.session}
+                        term={sessionInfo.term}
+                      />
                     </div>
                   </div>
-                  {/* Select overlay */}
-                  <Form.Check
-                    type="checkbox"
-                    className={"scratch-select-check" + (selected[s.id] ? " checked" : "")}
-                    checked={!!selected[s.id]}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={() => toggle(s.id)}
-                    label="Select"
-                  />
                 </div>
-              </Card.Body>
-            </Card>
-          </Col>
-        ))}
-      </Row>
 
-      {/* Pagination */}
-      {hasMore && !loadingMore && (
-        <div className="text-center py-3">
-          <Button variant="outline-secondary" size="sm" onClick={() => loadPage(page + 1)}>
-            Load More Students
-          </Button>
+                <div className="scratch-tile-actions">
+                  <button
+                    type="button"
+                    className={"scratch-select-state" + (isSel ? " on" : "")}
+                    aria-pressed={isSel}
+                    onClick={() => toggle(s.id)}
+                  >
+                    {isSel ? (
+                      <>
+                        <FiCheck /> Selected
+                      </>
+                    ) : (
+                      "Click card to select"
+                    )}
+                  </button>
+
+                  <div className="scratch-tile-buttons">
+                    <button
+                      type="button"
+                      className="scratch-icon-btn"
+                      title="Preview card"
+                      aria-label={`Preview scratch card for ${s.name}`}
+                      onClick={() => setPreview(s)}
+                    >
+                      <FiEye />
+                    </button>
+                    <button
+                      type="button"
+                      className="scratch-icon-btn"
+                      title="Download this card as PDF"
+                      aria-label={`Download scratch card for ${s.name}`}
+                      disabled={busyPdf}
+                      onClick={() => downloadScratchPdf([s], "single")}
+                    >
+                      <FiDownload />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 
-      {/* Preview modal */}
-      <Modal show={!!preview} onHide={() => setPreview(null)} size="xl" centered>
-        {preview && (() => {
-          const PF = ScratchCardFront;
-          return (
-            <>
-              <Modal.Header closeButton>
-                <Modal.Title style={{ fontSize: 18 }}>Scratch Card Preview — {preview.name}</Modal.Title>
-              </Modal.Header>
-              <Modal.Body style={{ background: "#f0f2f5", overflowX: "auto" }}>
-                <PF s={preview} />
-              </Modal.Body>
-              <Modal.Footer className="justify-content-between">
-                <span className="text-muted small">Landscape scratch card · actual size</span>
-                <Button variant="success" size="sm" disabled={busyPdf} onClick={() => downloadScratchPdf([preview])}>
-                  {busyPdf ? <Spinner size="sm" animation="border" /> : "Download PDF"}
-                </Button>
-              </Modal.Footer>
-            </>
-          );
-        })()}
+      {/* Load more */}
+      {hasMore && (
+        <div className="scratch-loadmore">
+          {loadingMore ? (
+            <Spinner animation="border" size="sm" />
+          ) : (
+            <button
+              type="button"
+              className="scratch-btn scratch-btn-outline"
+              onClick={() => loadPage(page + 1)}
+            >
+              Load more students
+            </button>
+          )}
+        </div>
+      )}
+
+      {!hasMore && students.length > 0 && (
+        <div className="scratch-loadmore text-muted small">
+          All {students.length} loaded students are shown.
+        </div>
+      )}
+
+      {/* Preview */}
+      <Modal
+        show={!!preview}
+        onHide={() => setPreview(null)}
+        size="xl"
+        centered
+      >
+        {preview && (
+          <>
+            <Modal.Header closeButton>
+              <Modal.Title style={{ fontSize: 18 }}>
+                Scratch Card Preview — {preview.name}
+              </Modal.Title>
+            </Modal.Header>
+            <Modal.Body
+              style={{ background: "#eef3ea", overflowX: "auto" }}
+            >
+              <div className="scratch-preview-stage">
+                <div className="scratch-preview-scale">
+                  <ScratchCardFront
+                    s={preview}
+                    session={sessionInfo.session}
+                    term={sessionInfo.term}
+                  />
+                </div>
+              </div>
+            </Modal.Body>
+            <Modal.Footer className="justify-content-between">
+              <span className="text-muted small">
+                85.6 × 54 mm · print-ready landscape
+              </span>
+              <Button
+                variant="success"
+                size="sm"
+                disabled={busyPdf}
+                onClick={() => downloadScratchPdf([preview], "single")}
+              >
+                {busyPdf ? (
+                  <Spinner size="sm" animation="border" />
+                ) : (
+                  "Download PDF"
+                )}
+              </Button>
+            </Modal.Footer>
+          </>
+        )}
       </Modal>
 
-      {/* Hidden full-size nodes for html2canvas PDF export */}
-      <div style={{ position: "fixed", left: -9999, top: 0, height: 0, width: 0, overflow: "hidden" }}>
+      {/* Hidden full-size cards used by html2canvas */}
+      <div
+        style={{ position: "fixed", left: -10000, top: 0, pointerEvents: "none" }}
+        aria-hidden="true"
+      >
         {students.map((s) => (
-          <div key={s.id} style={{ position: "absolute", left: 0, top: 0, width: 0, height: 0 }}>
-            <ScratchCardFront s={s} ref={(el) => { if (el) exportRefs.current[String(s.id)] = { ...(exportRefs.current[String(s.id)] || {}), front: el }; }} />
-          </div>
+          <ScratchCardFront
+            key={s.id}
+            s={s}
+            session={sessionInfo.session}
+            term={sessionInfo.term}
+            ref={(el) => {
+              if (el) exportRefs.current[String(s.id)] = el;
+            }}
+          />
         ))}
       </div>
     </Container>
   );
 };
 
+export { ScratchCardFront };
 export default ScratchCards;
