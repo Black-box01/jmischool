@@ -60,6 +60,7 @@ function AutoFitText({
   text,
   maxMm,
   minMm,
+  maxLines = 1,
   weight = 800,
   color = BRAND.ink,
   letterSpacing = "0",
@@ -75,22 +76,63 @@ function AutoFitText({
     const el = ref.current;
     if (!el) return;
     const minPx = minMm * MM_PX;
+    const setSize = (value) => {
+      el.style.fontSize = `${value}px`;
+    };
+    const widthFits = () => el.scrollWidth <= el.clientWidth + 0.5;
+    const lineCount = () => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const tops = new Set();
+      for (const rect of range.getClientRects()) {
+        if (rect.width > 0) tops.add(Math.round(rect.top));
+      }
+      return tops.size || 1;
+    };
+
+    // Measure without the line cap so wrapped lines are always counted.
+    el.style.maxHeight = "none";
+
     let size = maxPx;
-    el.style.fontSize = `${size}px`;
-    while (size > minPx && el.scrollWidth > el.clientWidth) {
-      size = Math.max(minPx, size - 0.25);
-      el.style.fontSize = `${size}px`;
+    if (maxLines > 1) {
+      // Prefer one line down to a readable minimum, then allow wrapping.
+      const oneLineMin = Math.max(minPx, Math.min(3.2 * MM_PX, maxPx));
+      el.style.whiteSpace = "nowrap";
+      setSize(size);
+      while (size > oneLineMin && !widthFits()) {
+        size = Math.max(oneLineMin, size - 0.25);
+        setSize(size);
+      }
+      if (!widthFits()) {
+        el.style.whiteSpace = "normal";
+        size = maxPx;
+        setSize(size);
+        while (size > minPx && (lineCount() > maxLines || !widthFits())) {
+          size = Math.max(minPx, size - 0.25);
+          setSize(size);
+        }
+      }
+      el.style.whiteSpace = "normal";
+    } else {
+      setSize(size);
+      while (size > minPx && !widthFits()) {
+        size = Math.max(minPx, size - 0.25);
+        setSize(size);
+      }
     }
-    // scrollWidth clamps to clientWidth when the text fits, so the loop can
-    // stop with the final glyph right on the edge. Nudge one safe step.
+
+    // Nudge one safe step so glyph rounding cannot clip the final line.
     if (size > minPx) {
       size = Math.max(minPx, size - 0.5);
-      el.style.fontSize = `${size}px`;
+      setSize(size);
     }
+
+    el.style.maxHeight =
+      maxLines > 1 ? `${size * lineHeight * maxLines}px` : "";
     // Persist in state so later parent renders cannot restore the max size.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setPx(size);
-  }, [text, maxMm, minMm, maxPx]);
+  }, [text, maxMm, minMm, maxPx, lineHeight, maxLines]);
 
   return (
     <div
@@ -98,15 +140,18 @@ function AutoFitText({
       title={text}
       style={{
         width: "100%",
+        maxHeight:
+          maxLines > 1 ? `${px * lineHeight * maxLines}px` : undefined,
         fontSize: `${px}px`,
         fontWeight: weight,
         color,
         letterSpacing,
         lineHeight,
         textAlign: align,
-        whiteSpace: "nowrap",
+        whiteSpace: maxLines > 1 ? "normal" : "nowrap",
+        overflowWrap: maxLines > 1 ? "break-word" : undefined,
         overflow: "hidden",
-        textOverflow: "ellipsis",
+        textOverflow: maxLines > 1 ? "clip" : "ellipsis",
         ...style,
       }}
     >
@@ -124,7 +169,11 @@ function AutoFitPin({ pin }) {
     const el = ref.current;
     if (!el) return;
     const minPx = 4 * MM_PX;
-    let size = maxPx;
+    // A long name can wrap to a second line and shrink this panel, so cap
+    // the PIN by the available height as well as the available width.
+    const area = el.parentElement;
+    const heightPx = area ? area.clientHeight : 0;
+    let size = Math.min(maxPx, heightPx > 0 ? heightPx - 0.5 : maxPx);
     el.style.fontSize = `${size}px`;
     while (size > minPx && el.scrollWidth > el.clientWidth) {
       size = Math.max(minPx, size - 0.25);
@@ -171,10 +220,6 @@ const ScratchCardFront = React.forwardRef(function ScratchCardFront(
   const pin = (s?.token && String(s.token).trim()) || "------";
   const name = s?.name || "Student Name";
   const studentClass = s?.class || "—";
-  const rawId = String(s?.id ?? "").replace(/[^a-zA-Z0-9]/g, "");
-  const cardNo = rawId
-    ? `JMIS-${rawId.slice(-8).toUpperCase().padStart(6, "0")}`
-    : "JMIS-000000";
   const validity = [term, session].filter(Boolean).join(" · ") || "Current session";
 
   const steps = [
@@ -367,7 +412,7 @@ const ScratchCardFront = React.forwardRef(function ScratchCardFront(
             position: "relative",
             display: "flex",
             flexDirection: "column",
-            padding: "2.2mm 2.2mm 1.8mm",
+            padding: "2mm 2.2mm 1.4mm",
             background: `linear-gradient(180deg, #FFFDF6 0%, ${BRAND.cream} 100%)`,
             overflow: "hidden",
           }}
@@ -408,8 +453,9 @@ const ScratchCardFront = React.forwardRef(function ScratchCardFront(
               </div>
               <AutoFitText
                 text={name}
-                maxMm={4}
+                maxMm={3.6}
                 minMm={2}
+                maxLines={2}
                 weight={800}
                 color={BRAND.forest}
                 lineHeight={1.06}
@@ -447,9 +493,6 @@ const ScratchCardFront = React.forwardRef(function ScratchCardFront(
           <div
             style={{
               position: "relative",
-              display: "flex",
-              alignItems: "center",
-              gap: "1.6mm",
               marginTop: "0.6mm",
               fontSize: "1.5mm",
               lineHeight: 1.2,
@@ -457,21 +500,7 @@ const ScratchCardFront = React.forwardRef(function ScratchCardFront(
               whiteSpace: "nowrap",
             }}
           >
-            <span>
-              CARD NO.{" "}
-              <b style={{ color: BRAND.ink, letterSpacing: "0.12mm" }}>{cardNo}</b>
-            </span>
-            <span
-              style={{
-                width: "0.22mm",
-                height: "2mm",
-                background: "rgba(11, 61, 22, 0.22)",
-                flexShrink: 0,
-              }}
-            />
-            <span>
-              SESSION <b style={{ color: BRAND.ink }}>{session || "—"}</b>
-            </span>
+            SESSION <b style={{ color: BRAND.ink }}>{session || "—"}</b>
           </div>
 
           {/* PIN PANEL */}
@@ -484,8 +513,7 @@ const ScratchCardFront = React.forwardRef(function ScratchCardFront(
               boxSizing: "border-box",
               display: "flex",
               flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
+              alignItems: "stretch",
               overflow: "hidden",
               background: "#FFFFFF",
               border: `0.45mm solid ${BRAND.gold}`,
@@ -495,11 +523,8 @@ const ScratchCardFront = React.forwardRef(function ScratchCardFront(
           >
             <div
               style={{
-                position: "absolute",
-                top: 0,
-                left: 0,
-                right: 0,
-                height: "3.4mm",
+                flexShrink: 0,
+                height: "3.1mm",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -523,11 +548,15 @@ const ScratchCardFront = React.forwardRef(function ScratchCardFront(
 
             <div
               style={{
+                flex: 1,
+                minHeight: 0,
                 width: "100%",
-                paddingTop: "3.4mm",
-                paddingLeft: "1.2mm",
-                paddingRight: "1.2mm",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: "0 1.2mm",
                 boxSizing: "border-box",
+                overflow: "hidden",
               }}
             >
               <AutoFitPin pin={pin} />
@@ -535,8 +564,10 @@ const ScratchCardFront = React.forwardRef(function ScratchCardFront(
 
             <div
               style={{
-                marginTop: "0.55mm",
-                fontSize: "1.25mm",
+                flexShrink: 0,
+                marginTop: "0.3mm",
+                marginBottom: "0.7mm",
+                fontSize: "1.2mm",
                 lineHeight: 1.2,
                 fontWeight: 600,
                 color: BRAND.muted,
