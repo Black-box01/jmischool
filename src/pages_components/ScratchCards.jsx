@@ -122,7 +122,7 @@ function AutoFitPin({ pin }) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const minPx = 5.5 * MM_PX;
+    const minPx = 4 * MM_PX;
     let size = maxPx;
     el.style.fontSize = `${size}px`;
     while (size > minPx && el.scrollWidth > el.clientWidth) {
@@ -408,7 +408,7 @@ const ScratchCardFront = React.forwardRef(function ScratchCardFront(
               <AutoFitText
                 text={name}
                 maxMm={4}
-                minMm={2.2}
+                minMm={2}
                 weight={800}
                 color={BRAND.forest}
                 lineHeight={1.06}
@@ -1283,5 +1283,4 @@ const ScratchCards = () => {
   );
 };
 
-export { ScratchCardFront };
 export default ScratchCards;
