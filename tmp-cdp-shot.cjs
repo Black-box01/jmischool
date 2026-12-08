@@ -2,7 +2,7 @@ const WebSocket = require('ws');
 const fs = require('fs');
 
 (async () => {
-  const res = await fetch('http://127.0.0.1:9222/json/new?http://localhost:3000/scratch_demo?v=4', { method: 'PUT' });
+  const res = await fetch('http://127.0.0.1:9222/json/new?http://localhost:3000/scratch_demo?v=5', { method: 'PUT' });
   const target = await res.json();
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   let id = 0;
