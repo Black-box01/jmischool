@@ -738,6 +738,8 @@ const ScratchCardFront = React.forwardRef(function ScratchCardFront(
               Valid: {validity}
               <br />
               3 logins per term
+              <br />
+              Powered by RHEMA EXPERT SOLUTIONS
             </div>
           </div>
         </div>
